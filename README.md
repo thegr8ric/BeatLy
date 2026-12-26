@@ -12,11 +12,28 @@ Turns an MP3 or FLAC into a drum style (`.sty`) for Yamaha arranger keyboards. R
 |---|---|
 | Space | Play or stop |
 | 1 to 4, Shift+1 to 4 | Main A to D, Fill A to D |
+| X | Swap this part for another from the song |
 | [ and ] | Take the drums from an earlier or later bar |
 | + and − | Tempo |
 | Ctrl/⌘ O, S, Z, C, V | Open, save, undo, copy, paste |
 
-Styles use Yamaha's SFF1 format, with drums on channel 10. They have not been tried on a real keyboard yet.
+Styles use Yamaha's SFF1 format. The drum kit goes on Rhythm 2 (channel 10) and extra percussion, such as claps and shakers, on Rhythm 1 (channel 9). Click the 1 or 2 beside a drum to move it. Styles have not been tried on a real keyboard yet.
+
+## More
+
+- **Swap (X).** Tries another intro, fill, beat, break or ending from the same song.
+- **Beats.** 2/4 to 7/4, 5/8, 6/8, 7/8 and 9/8. BeatLy picks one, and you can change it.
+- **Changing tempo.** Players who speed up or slow down are followed, then evened out.
+- **Percussion.** Congas, bongos, cowbell, shaker, clap and rim get rows of their own when a song has them.
+- **Kit and Sounds.** BeatLy picks the keyboard kit, snare and toms closest to the song. Change any of them, and playback follows.
+- **Volume.** Sets how loud the drums sit on the keyboard. Open a style made for your keyboard and press Match to copy its level.
+- **Open a style.** A `.sty` opens too. Change its drums and save: everything else in the file stays as it was.
+- **Several songs.** Open many at once, then Save all.
+- **Keyboard.** Connect the keyboard by USB to hear the beat with its own drum sounds.
+- **Eye button.** Walks through the hits BeatLy wasn't sure of. Your answers help with songs that use much the same drums, on this computer only.
+- **Build A to D.** Makes Main A to D grow from light to full.
+- **Star.** Keeps a beat to use in any other song.
+- **Updates.** The Windows and Mac programs fetch new versions by themselves and change over when you close them.
 
 ## Work on it
 
@@ -27,9 +44,10 @@ npm test             # check the beat finder and the style writer
 npm run package      # make the program for this computer
 ```
 
-- `src/engine.js` finds the beat and the drums.
-- `src/sty.js` writes the style file.
+- `src/engine.js` finds the beat, the drums and the song's parts.
+- `src/model.js` holds what it has learned about drum sounds.
+- `src/sty.js` writes the style file, `src/open.js` reads one.
 - `src/app.html`, `src/app.js`, `src/icons.js` are the screen.
-- `desktop/` is the Windows and Mac program.
+- `desktop/` is the Windows and Mac program. A new version number in both `package.json` files, pushed to main, becomes a release that installed copies pick up.
 
-Poppins is used under the SIL Open Font License. The icons come from the Notely design system.
+Poppins is used under the SIL Open Font License. The icons come from the Notely design system. BeatLy learned drum sounds from the [Expanded Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/e-gmd) by Google Magenta (CC BY 4.0), and from the open drum kits and percussion that come with Hydrogen, LMMS, Sonic Pi, MuseScore, FreePats, Csound and the OPL-3 sound set. It practised African rhythms on songs made for that, not on commercial recordings.

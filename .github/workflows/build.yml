@@ -28,9 +28,10 @@ jobs:
         run: |
           command -v makensis || choco install nsis -y --no-progress
           export PATH="$PATH:/c/Program Files (x86)/NSIS" MSYS2_ARG_CONV_EXCL='*'
-          makensis -V2 "-DOUT=$(cygpath -w "$PWD/dist/BeatLy-Setup-Windows.exe")" "-DICON=$(cygpath -w "$PWD/desktop/icon.ico")" "-DSRC=$(cygpath -w "$PWD/dist/BeatLy-win32-x64")" desktop/installer.nsi
+          makensis -V2 "-DVER=$(node -p "require('./package.json').version")" "-DOUT=$(cygpath -w "$PWD/dist/BeatLy-Setup-Windows.exe")" "-DICON=$(cygpath -w "$PWD/desktop/icon.ico")" "-DSRC=$(cygpath -w "$PWD/dist/BeatLy-win32-x64")" desktop/installer.nsi
           powershell -Command "Start-Process -Wait -FilePath dist/BeatLy-Setup-Windows.exe -ArgumentList '/S'"
           SHOT=dist/screen.png node test/app.mjs "$LOCALAPPDATA/Programs/BeatLy/BeatLy.exe"
+          node test/update.mjs "$LOCALAPPDATA/Programs/BeatLy/BeatLy.exe" dist/BeatLy-Setup-Windows.exe
           powershell -Command "Start-Process -Wait -FilePath \"\$env:LOCALAPPDATA/Programs/BeatLy/Uninstall BeatLy.exe\" -ArgumentList '/S'"; sleep 8
           test ! -e "$LOCALAPPDATA/Programs/BeatLy/BeatLy.exe"
       - name: Seal the Mac app, test it, and zip it
@@ -40,6 +41,8 @@ jobs:
           codesign --force --deep --sign - "$APP" && codesign --verify --deep --strict "$APP"
           SHOT=dist/screen.png node test/app.mjs "$APP/Contents/MacOS/BeatLy"
           ditto -c -k --keepParent "$APP" "dist/${{ matrix.name }}.zip"
+          mkdir -p "$RUNNER_TEMP/update" && cp -R "$APP" "$RUNNER_TEMP/update/"
+          node test/update.mjs "$RUNNER_TEMP/update/BeatLy.app/Contents/MacOS/BeatLy" "dist/${{ matrix.name }}.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
@@ -47,3 +50,19 @@ jobs:
             dist/BeatLy-Setup-Windows.exe
             dist/${{ matrix.name }}.zip
             dist/screen.png
+  # A new version number on main becomes a release, which is where installed copies look for updates.
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: got }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          if gh release view "$V" >/dev/null 2>&1; then echo "$V is already out"; exit 0; fi
+          gh release create "$V" --target "$GITHUB_SHA" --title "BeatLy ${V#v}" --notes "Windows: BeatLy-Setup-Windows.exe. Mac: AppleSilicon for M1 and newer, Intel for older ones." \
+            got/BeatLy-Windows/BeatLy-Setup-Windows.exe got/BeatLy-Mac-AppleSilicon/BeatLy-Mac-AppleSilicon.zip got/BeatLy-Mac-Intel/BeatLy-Mac-Intel.zip

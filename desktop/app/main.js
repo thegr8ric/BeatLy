@@ -1,5 +1,5 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme } = require('electron');
-const fs = require('fs'), path = require('path');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeTheme, session } = require('electron');
+const fs = require('fs'), path = require('path'), updater = require('./updater');
 const mac = process.platform === 'darwin', memo = () => path.join(app.getPath('userData'), 'window.json');
 let win, saved = new Set(), prefs = {};
 const remember = () => { try { fs.writeFileSync(memo(), JSON.stringify(prefs)); } catch { } };
@@ -12,7 +12,7 @@ function menu() {
   const key = (label, accelerator, name, arg) => mac || !accelerator ? { label, click: send(name, arg) } : item(label, accelerator, name, arg);
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(mac ? [{ role: 'appMenu' }] : []),
-    { label: '&File', submenu: [item('Open song…', 'CmdOrCtrl+O', 'open'), item('Save style…', 'CmdOrCtrl+S', 'save'), { type: 'separator' }, { role: mac ? 'close' : 'quit' }] },
+    { label: '&File', submenu: [item('Open…', 'CmdOrCtrl+O', 'open'), item('Save style…', 'CmdOrCtrl+S', 'save'), { type: 'separator' }, { role: mac ? 'close' : 'quit' }] },
     { label: '&Edit', submenu: [item('Undo', 'CmdOrCtrl+Z', 'undo'), item('Redo', mac ? 'Shift+Cmd+Z' : 'Ctrl+Y', 'redo'), { type: 'separator' }, item('Copy', 'CmdOrCtrl+C', 'copy'), item('Paste', 'CmdOrCtrl+V', 'paste'), key('Clear pattern', 'Delete', 'clear')] },
     { label: '&Play', submenu: [key('Play or stop', 'Space', 'play'), { type: 'separator' }, { label: 'Drums', click: send('mode', 'drums') }, { label: 'Song', click: send('mode', 'song') }, { label: 'Both', click: send('mode', 'both') }, { type: 'separator' }, key('Faster', 'Plus', 'faster'), key('Slower', '-', 'slower')] },
     { label: '&Section', submenu: [...parts.map(([l, k, a]) => key(l, a, 'tab', k)), { type: 'separator' }, key('Earlier bar', '[', 'prev'), key('Later bar', ']', 'next')] },
@@ -34,12 +34,20 @@ ipcMain.handle('save', async (_, name, data) => {
   if (r.canceled || !r.filePath) return null;
   await fs.promises.writeFile(r.filePath, Buffer.from(data)); prefs.dir = path.dirname(r.filePath); remember(); saved.add(r.filePath); return r.filePath;
 });
+ipcMain.handle('saveAll', async (_, files) => {
+  const r = await dialog.showOpenDialog(win, { title: 'Save all styles', defaultPath: prefs.dir && fs.existsSync(prefs.dir) ? prefs.dir : app.getPath('documents'), properties: ['openDirectory', 'createDirectory'] }); if (r.canceled || !r.filePaths[0]) return null; const dir = r.filePaths[0]; let first;
+  // never write over something that is already there
+  for (const [name, data] of files) { const base = path.basename(String(name), '.sty'); let p = path.join(dir, base + '.sty'), k = 2; while (fs.existsSync(p)) p = path.join(dir, `${base} (${k++}).sty`); await fs.promises.writeFile(p, Buffer.from(data)); first = first || p; }
+  prefs.dir = dir; remember(); saved.add(first); return first;
+});
 ipcMain.on('show', (_, file) => { if (saved.has(file)) shell.showItemInFolder(file); });
+ipcMain.on('theme', (_, t) => { if (['light', 'dark'].includes(t)) { nativeTheme.themeSource = prefs.theme = t; remember(); } });
+ipcMain.on('update', () => updater.now());
 ipcMain.on('edit', (e, what) => { if (['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll'].includes(what)) e.sender[what](); });
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { try { prefs = JSON.parse(fs.readFileSync(memo(), 'utf8')); } catch { } menu(); open(); });
-  app.on('activate', () => { if (!win) open(); }); app.on('window-all-closed', () => { if (!mac) app.quit(); });
+  app.whenReady().then(() => { const ok = (_, what) => ['midi'].includes(what); session.defaultSession.setPermissionCheckHandler(ok); session.defaultSession.setPermissionRequestHandler((w, what, done) => done(ok(w, what))); try { prefs = JSON.parse(fs.readFileSync(memo(), 'utf8')); } catch { } if (prefs.theme) nativeTheme.themeSource = prefs.theme; menu(); open(); updater.start(v => { const tell = () => win && win.webContents.send('update', v); if (win && win.webContents.isLoading()) win.webContents.once('did-finish-load', tell); else tell(); }); });
+  app.on('activate', () => { if (!win) open(); }); app.on('window-all-closed', () => { if (!mac) app.quit(); }); app.on('will-quit', () => updater.quitting());
 }

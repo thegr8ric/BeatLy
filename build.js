@@ -1,7 +1,7 @@
 // Puts the parts together into one page: node build.js
 const fs = require('fs'), path = require('path'), src = f => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8');
 let page = src('app.html');
-for (const [k, f] of [['ICONS', 'icons.js'], ['ENGINE', 'engine.js'], ['STY', 'sty.js'], ['APP', 'app.js']]) page = page.replace(`/*${k}*/`, () => src(f));
+for (const [k, f] of [['ICONS', 'icons.js'], ['MODEL', 'model.js'], ['ENGINE', 'engine.js'], ['STY', 'sty.js'], ['OPEN', 'open.js'], ['APP', 'app.js']]) page = page.replace(`/*${k}*/`, () => src(f));
 fs.writeFileSync(path.join(__dirname, 'BeatLy.html'), page); console.log('BeatLy.html', page.length);
 // The desktop program carries its own fonts, so it works without the internet.
 const face = [500, 600].map(w => `@font-face{font-family:Poppins;font-weight:${w};src:url(fonts/Poppins-${w}.ttf)}`).join('');

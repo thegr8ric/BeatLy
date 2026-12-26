@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-require('../src/engine.js'); require('../src/sty.js');
+require('../src/model.js'); require('../src/engine.js'); require('../src/sty.js');
 const { BeatEngine: E, BeatStyle: Y } = globalThis;
 
 // Eight bars of a plain rock beat at 120, made from noise and a falling tone.
@@ -25,3 +25,44 @@ test('writes a complete style file', () => {
   for (const k of ['SFF1', 'SInt', ...Y.ORDER]) assert.ok(txt.includes(k), k);
 });
 test('every section has the length its bars say', () => { for (const [k, v] of Object.entries(s.sections)) for (const r of E.ROWS) assert.equal(v.grid[r].length, v.bars * s.steps, k); });
+
+// Reads the file back with none of the writer's code and holds it to the published format.
+function read(d) {
+  const b = Buffer.from(d), out = { ev: [], ctab: [] }; assert.equal(b.toString('latin1', 0, 4), 'MThd'); assert.equal(b.readUInt32BE(4), 6); assert.equal(b.readUInt16BE(8), 0); assert.equal(b.readUInt16BE(10), 1); out.ppq = b.readUInt16BE(12);
+  let p = 22, t = 0; const end = 22 + b.readUInt32BE(18), num = () => { let v = 0, c; do { c = b[p++]; v = v << 7 | c & 127; } while (c & 128); return v; };
+  while (p < end) { t += num(); const s = b[p++]; assert.ok(s & 128, 'every event carries its own status'); if (s === 255) { const type = b[p++], n = num(); out.ev.push({ t, type, data: b.subarray(p, p + n) }); p += n; } else if (s === 0xF0) { const n = num(); assert.equal(b[p + n - 1], 0xF7); out.ev.push({ t, sysex: [...b.subarray(p, p + n)] }); p += n; } else { const n = (s & 0xF0) === 0xC0 ? 1 : 2; for (let i = 0; i < n; i++) assert.ok(b[p + i] < 128); out.ev.push({ t, cmd: s >> 4, ch: (s & 15) + 1, a: b[p], v: b[p + 1] }); p += n; } }
+  assert.equal(p, end); assert.equal(out.ev.at(-1).type, 0x2F); assert.equal(b.toString('latin1', p, p + 4), 'CASM'); let q = p + 8; assert.equal(q + b.readUInt32BE(p + 4), b.length);
+  assert.equal(b.toString('latin1', q, q + 4), 'CSEG'); q += 8; while (q < b.length) { const id = b.toString('latin1', q, q + 4), n = b.readUInt32BE(q + 4), v = b.subarray(q + 8, q + 8 + n); if (id === 'Sdec') out.sdec = v.toString('latin1').split(','); else { assert.equal(id, 'Ctab'); out.ctab.push([...v]); } q += 8 + n; } assert.equal(q, b.length); return out;
+}
+for (const [meter, sub] of [[4, 4], [4, 3], [3, 4]]) test(`style follows the published format, ${meter} beats in ${sub}s`, () => {
+  const steps = meter * sub, sections = {}; Y.ORDER.forEach((n, k) => { const bars = /Fill/.test(n) ? 1 : 2, grid = E.blank(steps * bars); E.ROWS.forEach((r, i) => grid[r].forEach((_, s) => { if ((s + i + k) % 3 === 0) grid[r][s] = E.LEVEL[r]; })); sections[n] = { bars, grid }; });
+  const f = read(Y.write({ name: 'x', bpm: 97, meter, sub, kit: 8, sections })), bar = meter * f.ppq, marks = f.ev.filter(e => e.type === 6).map(e => [e.data.toString(), e.t]);
+  assert.deepEqual(marks.map(m => m[0]), ['SFF1', 'SInt', ...Y.ORDER]); assert.deepEqual(f.sdec, Y.ORDER); let at = bar;
+  marks.slice(2).forEach(([n, t]) => { assert.equal(t, at, n); at += sections[n].bars * bar; }); assert.equal(f.ev.at(-1).t, at, 'whole bars to the end');
+  const notes = f.ev.filter(e => e.cmd === 9 || e.cmd === 8), open = {}; let on = 0; assert.ok(notes[0].t >= bar, 'bar 1 is setup only');
+  for (const e of notes) { const k = e.ch + '/' + e.a; if (e.cmd === 9) { assert.ok(!open[k]); open[k] = e; on++; } else { assert.ok(open[k]); const s = marks.findLastIndex(m => m[1] <= open[k].t); assert.ok(e.t < (marks[s + 1] || [0, at])[1], 'notes end inside their section'); open[k] = null; } } assert.ok(Object.values(open).every(v => !v));
+  assert.equal(on, Object.values(sections).reduce((a, s) => a + E.ROWS.reduce((c, r) => c + s.grid[r].filter(Boolean).length, 0), 0));
+  assert.deepEqual([...new Set(notes.map(e => e.ch))].sort(), [10, 9].sort()); for (const e of notes) assert.equal(e.ch, [39, 82, 56, 60, 61, 63, 64].includes(e.a) ? 9 : 10);
+  for (const ch of [9, 10]) { const set = f.ev.filter(e => e.ch === ch && e.t < bar); assert.deepEqual(set.slice(0, 3).map(e => [e.cmd, e.a, e.v ?? 0].slice(0, 2)), [[11, 0], [11, 32], [12, 8]]); assert.equal(set[0].v, 127); }
+  // one rule for each rhythm channel: same channel in and out, every note and chord allowed, no transposing
+  assert.deepEqual(f.ctab.map(c => [c[0], c[9]]), [[8, 8], [9, 9]]); for (const c of f.ctab) assert.deepEqual(c.slice(10), [0, 15, 255, 7, 255, 255, 255, 255, 0, 2, 1, 0, 0, 0, 127, 1, 0]);
+});
+test('hits are even in time and loudness', () => { for (const [k, v] of Object.entries(s.sections)) for (const r of E.ROWS) assert.ok(new Set(v.grid[r].filter(Boolean)).size <= 1, k + ' ' + r); });
+
+require('../src/open.js');
+const O = BeatOpen;
+const filled = (meter, sub, unit = 1) => { const S = {}; Y.ORDER.forEach((n, k) => { const bars = /Fill/.test(n) ? 1 : 2, grid = E.blank(meter * sub * bars); E.ROWS.forEach((r, i) => grid[r].forEach((_, s) => { if ((s * 7 + i + k) % 5 === 0) grid[r][s] = E.LEVEL[r]; })); S[n] = { bars, grid }; }); return { name: 'abc', bpm: 97, meter, unit, sub, kit: 8, sections: S }; };
+
+test('opens a style, and saving it again only changes the part that was edited', () => {
+  for (const [meter, sub, unit, time] of [[4, 4, 1, '4/4'], [4, 3, 1, '4/4'], [3, 4, 1, '3/4'], [5, 4, 1, '5/4'], [2, 6, 1.5, '6/8'], [7, 2, .5, '7/8']]) {
+    const st = filled(meter, sub, unit), file = Y.write(st), r = O.read(file);
+    assert.deepEqual([r.bpm, r.meter, r.sub, r.kit, r.unit, r.time], [97, meter, sub, 8, unit, time]);
+    for (const n in st.sections) assert.deepEqual(r.sections[n].grid, st.sections[n].grid, n);
+    r.sections['Main A'].grid.kick[1] = 99;
+    const q = O.read(O.patch(file, r, ['Main A']));
+    assert.equal(q.sections['Main A'].grid.kick[1], 99);
+    for (const n in st.sections) if (n !== 'Main A') assert.deepEqual(q.sections[n].grid, st.sections[n].grid, n);
+  }
+});
+
+test('refuses a file that is not a style', () => { assert.throws(() => O.read(new Uint8Array(400))); });
