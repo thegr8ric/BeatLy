@@ -2,22 +2,64 @@
    SFF1 is the older of Yamaha's two style formats. Newer keyboards convert it when they load it. */
 (function (root) {
   'use strict';
-  const PPQ = 480, NOTES = { crash: 49, ride: 51, open: 46, hat: 42, shaker: 82, tamb: 54, cowbell: 56, timbh: 65, timbl: 66, bongoh: 60, bongol: 61, congah: 63, congal: 64, clap: 39, rim: 37, tomh: 48, toml: 43, snare: 38, kick: 36 };
+  const PPQ = 480, NOTES = { chime: 84, crash: 49, ride: 51, open: 46, hat: 42, shaker: 82, tamb: 54, cowbell: 56, timbh: 65, timbl: 66, bongoh: 60, bongol: 61, congah: 63, congal: 64, clap: 39, rim: 37, tomh: 48, toml: 43, snare: 38, kick: 36 };
   // The kick sits alone on Rhythm 2 (channel 10), everything else on Rhythm 1 (channel 9). Each of the two can use its own
   // kit. No more than two: Yamaha allows drum kits on these two parts only, the others follow the chords.
-  const partOf = (r, own) => (own && own[r]) || (r === 'kick' ? 2 : 1), kitOf = (n, st) => (n === 2 && st.kit2 != null ? st.kit2 : st.kit) | 0;
+  const partOf = (r, own) => (own && own[r]) || (r === 'kick' ? 2 : 1), kitOf = (n, st) => (n === 2 && st.kit2 != null ? st.kit2 : st.kit) | 0, kitFor = (r, st) => kitOf(partOf(r, st.part), st);
   const ORDER = ['Intro A', 'Main A', 'Main B', 'Main C', 'Main D', 'Fill In AA', 'Fill In BB', 'Fill In CC', 'Fill In DD', 'Fill In BA', 'Ending A'];
-  // XG kits: bank 127, the same programs on every XG keyboard
-  const KITS = [['Standard', 0], ['Room', 8], ['Rock', 16], ['Electro', 24], ['Analog', 25], ['Jazz', 32], ['Brush', 40],
-    // and the PSR-SX600's own, from its data list. A keyboard without one plays another kit in its place.
-    ['Real', 91], ['Studio', 86], ['Acoustic', 89], ['Power', 87], ['Hit', 4], ['Dance', 27], ['House', 60], ['Hip hop', 56]];
-  // Other keys of the same kits that can play each drum, named as Yamaha names them.
-  const DRUMS = [[41, 'Floor tom L'], [43, 'Floor tom H'], [45, 'Low tom'], [47, 'Mid tom L'], [48, 'Mid tom H'], [50, 'High tom'], [66, 'Timbale L'], [65, 'Timbale H'], [64, 'Conga L'], [63, 'Conga H'], [61, 'Bongo L'], [60, 'Bongo H']];
-  const SOUNDS = { kick: [[36, 'Kick'], [35, 'Tight'], [33, 'Soft']], snare: [[38, 'Snare'], [40, 'Tight'], [31, 'Soft']], tomh: DRUMS, toml: DRUMS, rim: [[37, 'Side stick'], [34, 'Open rim'], [75, 'Claves']], ride: [[51, 'Ride'], [59, 'Ride 2'], [53, 'Bell']], crash: [[49, 'Crash'], [57, 'Crash 2'], [55, 'Splash']], shaker: [[82, 'Shaker'], [70, 'Maracas'], [69, 'Cabasa']], cowbell: [[56, 'Cowbell'], [67, 'Agogo H'], [68, 'Agogo L'], [75, 'Claves'], [76, 'Wood block']], congah: [[63, 'Open'], [62, 'Mute']] };
+  // The PSR-SX600's drum kits, from its data list: bank 127 and these programs. Kits from 86 up are its own. A keyboard without
+  // one plays another kit in its place.
+  const KITS = [['Standard', 0], ['Standard 2', 1], ['Real', 91], ['Acoustic', 89], ['Studio', 86], ['Power', 87], ['Power 2', 88], ['Rock live', 90], ['Rock', 16], ['Room', 8], ['Hit', 4], ['Jazz', 32], ['Brush', 40], ['Orchestra', 48], ['Break', 57], ['Electro', 24], ['Analog', 25], ['Dance', 27], ['House', 60],
+    // Percussion kits sit in bank 126, marked here by adding 256. Their keys are laid out differently, see PERC.
+    ['African', 307], ['Latin', 299]];
+  const isPerc = kit => kit >= 256, bank = kit => [isPerc(kit) ? 126 : 127, kit & 127];
+  const T6 = [[41, 'Floor tom L'], [43, 'Floor tom H'], [45, 'Low tom'], [47, 'Mid tom L'], [48, 'Mid tom H'], [50, 'High tom']], HANDS = [[66, 'Timbale L'], [65, 'Timbale H'], [64, 'Conga L'], [63, 'Conga H'], [62, 'Conga mute'], [61, 'Bongo L'], [60, 'Bongo H']], DRUMS = [...T6, ...HANDS, [14, 'Surdo open'], [13, 'Surdo mute']];
+  // Every key of a drum kit that can play each drum.
+  const SOUNDS = {
+    kick: [[36, 'Kick'], [35, 'Tight'], [33, 'Soft'], [14, 'Surdo open']], snare: [[38, 'Snare'], [40, 'Tight'], [31, 'Soft'], [34, 'Open rim'], [29, 'Roll'], [27, 'Brush slap'], [25, 'Brush tap'], [28, 'Brush tap swirl']],
+    rim: [[37, 'Side stick'], [34, 'Open rim'], [32, 'Sticks'], [75, 'Claves'], [30, 'Castanet']], tomh: DRUMS, toml: DRUMS,
+    hat: [[42, 'Closed'], [44, 'Pedal']], open: [[46, 'Open'], [44, 'Pedal'], [55, 'Splash']], ride: [[51, 'Ride'], [59, 'Ride 2'], [53, 'Cup'], [52, 'Chinese']], crash: [[49, 'Crash'], [57, 'Crash 2'], [55, 'Splash'], [52, 'Chinese']],
+    clap: [[39, 'Hand clap'], [19, 'Finger snap'], [16, 'Whip slap']], shaker: [[82, 'Shaker'], [70, 'Maracas'], [69, 'Cabasa'], [73, 'Guiro short'], [74, 'Guiro long']], tamb: [[54, 'Tambourine'], [83, 'Jingle bells']],
+    cowbell: [[56, 'Cowbell'], [67, 'Agogo H'], [68, 'Agogo L'], [76, 'Wood block H'], [77, 'Wood block L'], [75, 'Claves'], [58, 'Vibraslap']], timbh: [[65, 'Timbale H'], [66, 'Timbale L'], [60, 'Bongo H'], [63, 'Conga H']], timbl: [[66, 'Timbale L'], [65, 'Timbale H'], [61, 'Bongo L'], [14, 'Surdo open'], [13, 'Surdo mute']],
+    bongoh: [[60, 'Bongo H'], [61, 'Bongo L'], [65, 'Timbale H']], bongol: [[61, 'Bongo L'], [60, 'Bongo H'], [66, 'Timbale L']], congah: [[63, 'Open'], [62, 'Mute'], [64, 'Low'], [60, 'Bongo H']], congal: [[64, 'Low'], [63, 'High'], [62, 'Mute'], [61, 'Bongo L'], [14, 'Surdo open']],
+    chime: [[84, 'Chimes'], [81, 'Triangle'], [80, 'Triangle mute'], [83, 'Jingle bells']] };
+  // Where a kit has its own sound on a key, its own name for it.
+  const OWN = {
+    1: { 31: 'Soft 2', 34: 'Open rim high', 36: 'Short', 38: 'Short', 40: 'Tight high' },
+    4: { 31: 'Electro', 33: 'Tight low', 34: 'Short snare', 35: 'Wet', 36: 'Tight high', 37: 'Light stick', 38: 'Ambient', 40: 'Tight 2', 41: 'Hybrid 1', 43: 'Hybrid 2', 45: 'Hybrid 3', 47: 'Hybrid 4', 48: 'Hybrid 5', 50: 'Hybrid 6' },
+    8: { 34: 'Pitched rim', 37: 'Ambient stick', 38: 'Snappy', 40: 'Tight snappy', 41: 'Room 1', 43: 'Room 2', 45: 'Room 3', 47: 'Room 4', 48: 'Room 5', 50: 'Room 6' },
+    16: { 31: 'Noisy', 35: 'Kick 2', 36: 'Gate', 38: 'Rock', 40: 'Rock tight', 41: 'Rock 1', 43: 'Rock 2', 45: 'Rock 3', 47: 'Rock 4', 48: 'Rock 5', 50: 'Rock 6' },
+    24: { 31: 'Snappy', 33: 'Kick 3', 35: 'Gate 2', 36: 'Gate', 38: 'Noisy 2', 40: 'Noisy 3', 41: 'Electro 1', 43: 'Electro 2', 45: 'Electro 3', 47: 'Electro 4', 48: 'Electro 5', 50: 'Electro 6' },
+    25: { 31: 'Noisy 4', 33: 'Kick 3', 35: 'Short', 36: 'Heavy', 37: 'Analog stick', 38: 'Analog', 40: 'Analog 2', 41: 'Analog 1', 43: 'Analog 2', 45: 'Analog 3', 47: 'Analog 4', 48: 'Analog 5', 50: 'Analog 6' },
+    27: { 25: 'Analog 3', 27: 'Analog 4', 31: 'Techno', 32: 'Dance', 33: 'Techno Q', 34: 'Gated rim', 35: 'Techno low', 36: 'Techno', 37: 'Analog stick', 38: 'Clap snare', 39: 'Dance clap', 40: 'Dry', 54: 'Analog', 41: 'Dance 1', 43: 'Dance 2', 45: 'Dance 3', 47: 'Dance 4', 48: 'Dance 5', 50: 'Dance 6' },
+    32: { 31: 'Jazz high', 36: 'Jazz', 37: 'Light stick', 38: 'Jazz low', 40: 'Jazz mid' },
+    40: { 31: 'Brush slap 2', 36: 'Jazz', 37: 'Light stick', 38: 'Brush slap 3', 40: 'Brush tap 2', 41: 'Brush 1', 43: 'Brush 2', 45: 'Brush 3', 47: 'Brush 4', 48: 'Brush 5', 50: 'Brush 6' },
+    48: { 33: 'Soft 2', 35: 'Gran cassa', 36: 'Gran cassa mute', 38: 'Band', 40: 'Band 2', 49: 'Hand cymbal', 57: 'Hand cymbal 2' },
+    57: { 25: 'Hip', 26: 'Lo-fi', 27: 'Clappy', 28: 'Ludwig', 29: 'Rock roll', 30: 'Gate', 31: 'Mid', 32: 'Break rim', 33: 'Heavy', 34: 'Hip rim 4', 35: 'Break 2', 36: 'Break 1', 37: 'Hip rim 1', 38: 'Break 3', 39: 'Break 1', 40: 'Break 2', 41: 'Break 1', 43: 'Break 2', 45: 'Break 3', 47: 'Break 4', 48: 'Break 5', 50: 'Break 6' },
+    60: { 25: 'T8 rim', 26: 'T8 5', 27: 'Hand clap', 28: 'Garage low', 29: 'Roll', 30: 'T9 3', 31: 'T8 1', 32: 'T9 5', 33: 'T9 1', 34: 'T9 gate', 35: 'T9 2', 36: 'T9 5', 37: 'T9 rim', 38: 'T9 1', 39: 'T9 clap', 40: 'T9 2', 54: 'Hit', 41: 'T9 1', 43: 'T9 2', 45: 'T9 3', 47: 'T9 4', 48: 'T9 5', 50: 'T9 6' },
+    86: { 31: 'Studio 2', 33: 'Ambience high', 35: 'Ambience low', 36: 'Studio', 38: 'Studio mid', 40: 'Studio low' },
+    87: { 31: 'Soft power', 33: 'Ambient', 34: 'Power rim', 35: 'Power open', 36: 'Power mute', 37: 'Power stick', 38: 'Power 1', 39: 'Power clap', 40: 'Rough', 41: 'Power 1', 43: 'Power 2', 45: 'Power 3', 47: 'Power 4', 48: 'Power 5', 50: 'Power 6' },
+    88: { 31: 'Soft power 2', 33: 'Ambient', 34: 'Power rim 2', 35: 'Power open', 36: 'Power mute', 37: 'Power stick', 38: 'Power 2', 39: 'Power clap', 40: 'Loose', 41: 'Power 1', 43: 'Power 2', 45: 'Power 3', 47: 'Power 4', 48: 'Power 5', 50: 'Power 6' },
+    89: { 29: 'Acoustic roll', 31: 'Soft acoustic', 33: 'Soft acoustic', 34: 'Acoustic rim', 35: 'Mute acoustic', 36: 'Open acoustic', 37: 'Acoustic stick', 38: 'Acoustic', 39: 'Power clap', 40: 'Rough acoustic', 41: 'Acoustic 1', 43: 'Acoustic 2', 45: 'Acoustic 3', 47: 'Acoustic 4', 48: 'Acoustic 5', 50: 'Acoustic 6' },
+    90: { 29: 'Rock roll', 31: 'Soft rock', 33: 'Soft rock', 34: 'Rock rim', 35: 'Rock 1', 36: 'Rock 2', 37: 'Rock stick', 38: 'Rock', 40: 'Dry rock', 41: 'Rock 1', 43: 'Rock 2', 45: 'Rock 3', 47: 'Rock 4', 48: 'Rock 5', 50: 'Rock 6' },
+    91: { 29: 'Rock roll', 31: 'Tight', 33: 'Genuine', 34: 'Real rim', 35: 'Real 1', 36: 'Real 2', 37: 'Real stick', 38: 'Real 1', 40: 'Real 2', 41: 'Real 1', 43: 'Real 2', 45: 'Real 3', 47: 'Real 4', 48: 'Real 5', 50: 'Real 6' }
+  };
+  // The two percussion kits: which of their sounds play each drum. Drums missing here can't be played by that kit.
+  const PERC = {
+    307: { congah: [[71, 'Baby talking open'], [53, 'Baby open 1'], [55, 'Baby open 2'], [57, 'Baby open snap'], [67, 'Baby muted'], [69, 'Baby semi damped'], [49, 'Baby dead'], [54, 'Baby roll'], [60, 'Baby scoop up'], [64, 'Baby scoop down']],
+      congal: [[22, 'Mother talking open'], [21, 'Mother slap'], [33, 'Mother muted'], [31, 'Mother semi damped'], [35, 'Mother pitch 1'], [38, 'Mother pitch 4'], [41, 'Mother pitch 7'], [44, 'Mother pitch 10'], [47, 'Mother pitch 13'], [24, 'Mother scoop up'], [28, 'Mother scoop down'], [23, 'Mother roll']],
+      bongoh: [[84, 'Bata open 1'], [85, 'Bata open 2'], [88, 'Bata slap'], [83, 'Bata left slap'], [86, 'Bata damped']], bongol: [[74, 'Bembe open'], [72, 'Bembe mute'], [73, 'Bembe dead'], [77, 'Bembe snap mute'], [79, 'Bembe snap open']],
+      shaker: [[17, 'Shekere hit'], [13, 'Shekere left'], [15, 'Shekere right'], [20, 'Shekere 2 hit'], [18, 'Shekere 2 left'], [19, 'Shekere 2 right'], [91, 'Shekere 3 hit'], [89, 'Shekere 3 left'], [90, 'Shekere 3 right']], tamb: [[76, 'Bembe shekere'], [58, 'Front bells'], [59, 'Rear bells']],
+      cowbell: [[75, 'Agogo black 1'], [78, 'Agogo black 2'], [80, 'Agogo black 3'], [82, 'Agogo silver 1'], [81, 'Agogo silver 2']] },
+    299: { congah: [[24, 'Open'], [22, 'Tip'], [23, 'Heel'], [25, 'Mute'], [26, 'Slap open'], [27, 'Slap'], [28, 'Slap mute']], congal: [[31, 'Open'], [29, 'Tip'], [30, 'Heel'], [32, 'Mute'], [33, 'Slap open'], [34, 'Slap'], [35, 'Slide']],
+      bongoh: [[36, 'Open'], [37, 'Open three finger'], [38, 'Rim'], [39, 'Tip'], [40, 'Heel'], [41, 'Slap']], bongol: [[42, 'Open'], [43, 'Open three finger'], [44, 'Rim'], [45, 'Tip'], [46, 'Heel'], [47, 'Slap']], timbh: [[54, 'Timbale H'], [59, 'Paila H']], timbl: [[48, 'Timbale L'], [53, 'Paila L'], [13, 'Cajon low'], [14, 'Cajon slap'], [15, 'Cajon tip']],
+      rim: [[16, 'Claves high'], [17, 'Claves low'], [21, 'Castanet']], clap: [[18, 'Hand clap'], [20, 'Finger snap']], cowbell: [[60, 'Cowbell']], chime: [[84, 'Chimes'], [82, 'Triangle'], [81, 'Triangle mute']] } };
+  // The sounds a kit offers for a drum, and the key that plays it: the one chosen, or the kit's usual one.
+  const choices = (r, kit) => isPerc(kit) ? (PERC[kit] || {})[r] || [] : (SOUNDS[r] || []).map(([k, n]) => [k, (OWN[kit] || {})[k] && !(r === 'clap' && k !== 39) ? OWN[kit][k] : n]);
   // The cymbal a roll ends on belongs to the next bar's one, but the next part must not repeat it every time round. So it is
   // written a hair before the bar line, too close to hear, and rings over it.
   const lands = (s, r, i) => !!s.land && r === 'crash' && i === s.grid.crash.length - 1, HAIR = 20;
-  const noteOf = (r, own) => (own && own[r]) || NOTES[r];
+  const noteOf = (r, own, kit) => { const k = own && own[r]; if (!isPerc(kit)) return k || NOTES[r]; const l = choices(r, kit); return l.some(c => c[0] === k) ? k : l.length ? l[0][0] : null; };
   const VOLUME = 90; // the middle of what keyboards ship with: styles converted at full volume are known to come out too loud
   const text = s => Array.from(s, c => c.charCodeAt(0) & 127), u32 = n => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255], u16 = n => [n >> 8 & 255, n & 255];
   const chunk = (id, data) => [...text(id), ...u32(data.length), ...data];
@@ -36,12 +78,12 @@
     // Both rhythm parts are drum kits. Channel 9 isn't one by default, so it is told to be.
     [[8, 3], [9, 2]].forEach(([ch, set], n) => {
       add(240 + n * 10, 0, sysex([0x43, 0x10, 0x4C, 8, ch, 7, set]));
-      [[0xB0, 0, 127], [0xB0, 32, 0], [0xC0, kitOf(n + 1, style)], [0xB0, 7, style.volume || VOLUME], [0xB0, 10, 64], [0xB0, 11, 127], [0xB0, 91, 24], [0xB0, 93, 0]].forEach((m, i) => add(480 + n * 120 + i * 10, 0, [m[0] | ch, ...m.slice(1)]));
+      [[0xB0, 0, bank(kitOf(n + 1, style))[0]], [0xB0, 32, 0], [0xC0, bank(kitOf(n + 1, style))[1]], [0xB0, 7, style.volume || VOLUME], [0xB0, 10, 64], [0xB0, 11, 127], [0xB0, 91, 24], [0xB0, 93, 0]].forEach((m, i) => add(480 + n * 120 + i * 10, 0, [m[0] | ch, ...m.slice(1)]));
     });
     let at = bar;
     for (const n of names) {
       const s = style.sections[n], len = s.bars * bar, taken = new Set(); add(at, 1, meta(6, text(n)));
-      for (const r in NOTES) { const ch = 7 + partOf(r, style.part), key = noteOf(r, style.sounds); (s.grid[r] || []).forEach((v, i) => {
+      for (const r in NOTES) { const ch = 7 + partOf(r, style.part), key = noteOf(r, style.sounds, kitFor(r, style)); if (key != null) (s.grid[r] || []).forEach((v, i) => {
         const t = lands(s, r, i) ? len - HAIR : Math.round((i + (i % 2 && style.sub !== 3 ? s.swing ?? style.swing ?? 0 : 0)) * step); if (!v || t >= len || taken.has(ch + '/' + key + '/' + i)) return; taken.add(ch + '/' + key + '/' + i);
         add(at + t, 2, [0x90 | ch, key, Math.max(1, Math.min(127, Math.round(v)))]); add(Math.min(at + t + Math.min(step, 120) - 10, at + len - 1), 0, [0x80 | ch, key, 64]);
       }); }
@@ -68,5 +110,5 @@
     const start = at; push(Uint8Array.from(dir)); push(Uint8Array.from([0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...l16(files.length), ...l16(files.length), ...l32(dir.length), ...l32(start), 0, 0]));
     const all = new Uint8Array(at); for (const b of out) { all.set(b, size); size += b.length; } return all;
   }
-  root.BeatStyle = { write, zip, zipAll, plain, ORDER, KITS, NOTES, SOUNDS, noteOf, partOf, kitOf, lands, HAIR, VOLUME };
+  root.BeatStyle = { write, zip, zipAll, plain, ORDER, KITS, NOTES, SOUNDS, PERC, choices, isPerc, bank, noteOf, partOf, kitOf, kitFor, lands, HAIR, VOLUME };
 })(globalThis);

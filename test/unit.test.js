@@ -83,6 +83,15 @@ test('rolls end in a cymbal on the next one, and it survives opening the file ag
   for (const n of ['Main A', 'Main B', 'Main C', 'Main D']) assert.ok(!s.sections[n].land && !s.sections[n].grid.crash.some(Boolean), n);
   const back = O.read(O.patch(d, r, ['Fill In DD'])); assert.deepEqual(back.sections['Fill In DD'], r.sections['Fill In DD']);
 });
+test('percussion kits use their own bank and keys, and survive opening the file again', () => {
+  const grid = E.blank(16), use = ['kick', 'snare', 'congah', 'congal', 'shaker']; for (const r of use) grid[r][4] = E.LEVEL[r];
+  const st = { name: 'x', bpm: 100, meter: 4, sub: 4, kit: 307, kit2: 91, part: { snare: 2 }, sounds: { congah: 60, snare: 40 }, sections: { 'Main A': { bars: 1, grid } } }, d = Y.write(st), f = read(d), r = O.read(d);
+  assert.deepEqual(f.ev.filter(e => e.cmd === 11 && e.a === 0).map(e => [e.ch, e.v]), [[9, 126], [10, 127]]); assert.deepEqual(f.ev.filter(e => e.cmd === 12).map(e => e.a), [51, 91]);
+  assert.deepEqual(f.ev.filter(e => e.cmd === 9).map(e => e.ch + '/' + e.a).sort(), ['10/36', '10/40', '9/17', '9/22', '9/60'].sort());
+  assert.deepEqual([r.kit, r.kit2], [307, 91]); assert.deepEqual(r.sections['Main A'].grid, grid);
+  const back = O.read(O.patch(d, { ...r, kit: 8, rekit: true }, ['Main A'])); assert.deepEqual([back.kit, back.kit2], [8, 91]);
+  for (const [, kit] of Y.KITS) for (const row of E.ROWS) { const l = Y.choices(row, kit); assert.equal(new Set(l.map(c => c[0])).size, l.length); assert.ok(!l.length || l.some(c => c[0] === Y.noteOf(row, {}, kit)), kit + ' ' + row); }
+});
 test('refuses a file that is not a style', () => { assert.throws(() => O.read(new Uint8Array(400))); });
 test('keeps the swing in the style, and leaves a straight song straight', () => {
   assert.equal(s.swing, 0);

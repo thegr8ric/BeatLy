@@ -1,7 +1,7 @@
 {
   const $ = id => document.getElementById(id), all = (q, r = document) => r.querySelectorAll(q), E = BeatEngine, Y = BeatStyle, hosted = !!window.claude?.use, calm = matchMedia('(prefers-reduced-motion:reduce)'), desk = matchMedia('(min-width:1000px)'), shell = window.beatly || null;
   const draw = root => all('[data-icon]', root).forEach(e => { e.innerHTML = Icons[e.dataset.icon]; e.setAttribute('aria-hidden', 'true'); });
-  const NAMES = { shaker: 'Shaker', tamb: 'Tambourine', cowbell: 'Cowbell', timbh: 'High timbale', timbl: 'Low timbale', bongoh: 'High bongo', bongol: 'Low bongo', congah: 'High conga', congal: 'Low conga', clap: 'Clap', rim: 'Rim', crash: 'Crash', ride: 'Ride', open: 'Open hat', hat: 'Closed hat', tomh: 'High tom', toml: 'Low tom', snare: 'Snare', kick: 'Kick' };
+  const NAMES = { chime: 'Chimes', shaker: 'Shaker', tamb: 'Tambourine', cowbell: 'Cowbell', timbh: 'High timbale', timbl: 'Low timbale', bongoh: 'High bongo', bongol: 'Low bongo', congah: 'High conga', congal: 'Low conga', clap: 'Clap', rim: 'Rim', crash: 'Crash', ride: 'Ride', open: 'Open hat', hat: 'Closed hat', tomh: 'High tom', toml: 'Low tom', snare: 'Snare', kick: 'Kick' };
   // Laid out like the keyboard's own buttons: each fill sits under its main.
   const TABS = { 'Intro A': 'Intro', 'Main A': 'Main A', 'Main B': 'Main B', 'Main C': 'Main C', 'Main D': 'Main D', 'Fill In BA': 'Break', 'Fill In AA': 'Fill A', 'Fill In BB': 'Fill B', 'Fill In CC': 'Fill C', 'Fill In DD': 'Fill D', 'Ending A': 'End' }, KEYS = Object.keys(TABS);
   const clone = o => JSON.parse(JSON.stringify(o)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), time = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -32,7 +32,7 @@
   const whole = s => { s.unit = s.unit || 1; s.time = s.time || s.meter + '/4'; for (const k in s.sections) { const g = s.sections[k].grid; for (const r of E.ROWS) g[r] = g[r] || g.kick.map(() => 0); } return s; };
   // Percussion only takes up space when this song has it.
   // Drums most songs don't use get a row when the song has them, or when they are added.
-  const EXTRA = ['congah', 'congal', 'bongoh', 'bongol', 'timbh', 'timbl', 'shaker', 'tamb', 'cowbell', 'clap'], played = r => Object.values(st.sections).some(s => s.grid[r].some(v => v)), shown1 = r => !EXTRA.includes(r) || (st.rows || []).includes(r) || played(r), rows = () => E.ROWS.filter(shown1);
+  const EXTRA = ['congah', 'congal', 'bongoh', 'bongol', 'timbh', 'timbl', 'shaker', 'tamb', 'chime', 'cowbell', 'clap'], played = r => Object.values(st.sections).some(s => s.grid[r].some(v => v)), shown1 = r => !EXTRA.includes(r) || (st.rows || []).includes(r) || played(r), rows = () => E.ROWS.filter(shown1);
   const view = v => { if (v === 'edit' && document.body.dataset.view !== 'edit') again($('edit'), 'in'); document.body.dataset.view = v; $('hello').inert = v === 'edit'; $('edit').inert = v !== 'edit'; $('begin').inert = v !== 'start'; hero(v !== 'edit'); };
 
   // ---------- small parts ----------
@@ -202,15 +202,27 @@
   const SKIN = { 60: [420, 20], 61: [300, 17], 62: [240, 42], 63: [230, 13], 64: [165, 11], 65: [330, 11], 66: [220, 9] };
   function voice(ac, key, kit) {
     const sr = ac.sampleRate, mk = (len, f) => { const b = ac.createBuffer(1, Math.ceil(len * sr), sr), d = b.getChannelData(0); let hp = 0, last = 0; const noise = c => { const n = Math.random() * 2 - 1; hp = c * (hp + n - last); last = n; return hp; }; for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = f(t, noise) * Math.min(1, (len - t) * 60); } return b; }, sin = p => Math.sin(2 * Math.PI * p), exp = Math.exp;
+    if (kit >= 256) return hand(mk, key, kit, sin, exp);
+    // A recording where there is one: the kit's own, or the standard one, a little higher, lower or shorter from kit to kit.
+    const set = { 16: 16, 87: 16, 88: 16, 90: 16, 24: 24, 27: 24, 60: 24, 25: 25, 56: 25, 32: 32, 91: 32, 40: 40, 48: 48, 8: 8, 86: 8 }[kit] ?? 0, tune = { 1: 1.07, 4: 1.1, 27: 1.14, 60: .93, 86: .95, 87: .96, 88: 1.04, 89: .97, 90: .92, 91: 1.05, 57: 1.12 }[kit] || 1;
+    const play = (name, rate = 1, damp = 0, gain = 1) => { const q = BeatDrums.drum(name), x = q.data, step = q.rate / sr * rate, g = q.level * gain; return mk(Math.min(3, x.length / q.rate / rate), t => { const p = t * sr * step, i = p | 0, a = x[i] || 0; return (a + ((x[i + 1] || 0) - a) * (p - i)) * exp(-t * damp) * g; }); }, has = name => BeatDrums.drum(name);
     const metal = t => (sin(t * 3173) + sin(t * 4019 + 1.3) + sin(t * 4787 + 2.1) + sin(t * 5381 + .7) + sin(t * 6263 + 2.9) + sin(t * 7127 + 1.9) + sin(t * 8089 + .4) + sin(t * 9311 + 2.4)) / 8, bell = (a, b, d) => mk(.3, t => (Math.sign(sin(a * t)) + Math.sign(sin(b * t))) * .22 * exp(-t * d)), wood = (f, d) => mk(.12, (t, n) => sin(f * t) * exp(-t * d) * .8 + n(.5) * exp(-t * 300) * .2), shake = (c, up, d, len = .16) => mk(len, (t, n) => n(c) * Math.min(1, t * up) * exp(-t * d) * .9);
     const old = kit === 25 || kit === 56 || kit === 60, plug = kit === 24 || kit === 27, big = kit === 16 || kit === 87 || kit === 4, soft = kit === 32 || kit === 40, wet = kit === 8 || kit === 86;
     const kick = (f, d, click) => mk(old ? .7 : .45, (t, n) => sin(f * t + (plug ? 4.5 : 2.6) * (1 - exp(-t * (plug ? 55 : 38)))) * exp(-t * d) + n(.6) * exp(-t * 300) * click), K = [old ? 44 : plug ? 58 : soft ? 52 : big ? 46 : 47, old ? 5 : big ? 7 : soft ? 12 : 9, old ? .1 : big ? .6 : soft ? .18 : .4];
     // Recorded skins, tuned to the pitch asked for (Hz) and damped: high, dry and cracking, the way African church kits are tuned.
-    const skin = (name, f, damp, len) => { const x = BeatDrums.drum(name), step = f / BeatDrums.pitch[name] * BeatDrums.rate / sr; return mk(len, (t, n) => { const p = t * sr * step, i = p | 0, a = x[i] || 0; return (a + ((x[i + 1] || 0) - a) * (p - i)) * exp(-t * damp) * .85; }); };
-    const live = !old && !plug && kit !== 40, damp = big ? 4 : wet ? 3 : 7;
+    const skin = (name, f, damp, len) => { const { data: x, rate } = BeatDrums.drum(name), step = f / BeatDrums.pitch[name] * rate / sr; return mk(len, (t, n) => { const p = t * sr * step, i = p | 0, a = x[i] || 0; return (a + ((x[i + 1] || 0) - a) * (p - i)) * exp(-t * damp) * .85; }); };
+    const live = !old && !plug && kit !== 40 && kit !== 48, damp = big || kit === 90 ? 4 : wet ? 3 : kit === 1 ? 12 : 7;
     const snare = (f, d, c, body) => mk(.45, (t, n) => n(c) * exp(-t * d) * .75 + sin(f * t + .6 * (1 - exp(-t * 60))) * exp(-t * 26) * body), W = old ? [240, 24, .45, .5] : plug ? [205, 15, .6, .5] : big ? [180, 11, .7, .6] : wet ? [192, 10, .72, .5] : kit === 32 ? [205, 20, .78, .5] : [188, 17, .72, .55];
-    if (live && E.TOMS[0][key]) { const f = E.TOMS[0][key] * 1.3; return skin(f > 165 ? 'high' : 'low', f, damp * .7, .5); }
-    if (live && (key === 38 || key === 40 || key === 31)) return key === 38 ? skin('snare', big ? 215 : 232, damp, .36) : key === 40 ? skin('crisp', big ? 275 : 298, damp, .3) : skin('snare', 225, damp + 9, .25);
+    if (live && E.TOMS[0][key]) { const f = E.TOMS[0][key] * 1.3 * tune; return skin(f > 165 ? 'high' : 'low', f, damp * .7, .5); }
+    if (live && (key === 38 || key === 40 || key === 31)) return key === 31 ? skin('snare', 225 * tune, damp + 9, .25) : (kit === 32 || kit === 91 || kit === 86) && key === 38 ? play(kit === 86 ? '8/38' : '32/38', 1.12 * tune, damp * .5) : key === 38 ? skin('snare', (big ? 215 : 232) * tune, damp, .36) : skin('crisp', (big ? 275 : 298) * tune, damp, .3);
+    if (set === 24 && E.TOMS[0][key]) { const f = E.TOMS[24][key] * tune; return play(f > 230 ? '24/50' : '24/45', f / BeatDrums.pitch[f > 230 ? '24/50' : '24/45']); }
+    if ((key === 36 || key === 35) && has(set + '/' + key)) return play(set + '/' + key, tune, 0, 1); if (key === 33 && set === 16) return play('16/36', tune * 1.05, 6, .8);
+    if ((key === 38 || key === 40) && set && has(set + '/' + key)) return play(set + '/' + key, tune); if (key === 40 && set === 48) return play('48/38', 1.15);
+    if (set === 25 && has('25/' + key)) return play('25/' + key, tune);
+    if (key === 13 || key === 14) return mk(.9, (t, n) => sin(68 * t + .5 * (1 - exp(-t * 40))) * exp(-t * (key === 13 ? 13 : 4)) * .8 + n(.4) * exp(-t * 150) * .15);
+    if (key === 29) return mk(.5, (t, n) => n(.7) * exp(-(t % .042) * 38) * exp(-t * 4) * .5); if (key === 27 || key === 25 || key === 28) return play('40/' + (key === 28 ? 40 : 38), key === 25 ? 1.2 : 1, key === 25 ? 14 : 3, .8);
+    if (key === 30) return play('0/75', 1.25, 0, .8); if (key === 19 || key === 16) return play(key === 19 ? '0/75' : '0/39', key === 19 ? .8 : 1.3, key === 19 ? 0 : 10, .8);
+    if (!E.TOMS[0][key] && key < 85 && key !== 36 && key !== 35 && key !== 33 && key !== 38 && key !== 40 && key !== 31 && has('0/' + key)) return play('0/' + key, /^(37|34|32|39|54|56)$/.test(key) ? tune : 1, 0, key === 37 ? .85 : 1);
     if (E.TOMS[0][key]) { const f = (E.TOMS[old ? 25 : plug ? 24 : 0])[key] * .97, d = old ? 7 : plug ? 10 : big || wet ? 6.5 : 8.5; return mk(.6, (t, n) => sin(f * t + (plug ? 30 : old ? 5 : 11) * (1 - exp(-t * 22)) * f / 110 * (old || plug ? .5 : 1)) * exp(-t * d) * .8 + n(.5) * exp(-t * 90) * (old || plug ? .05 : .2)); }
     if (SKIN[key]) { const [f, d] = SKIN[key]; return mk(.4, (t, n) => sin(f * t + 1.1 * (1 - exp(-t * 55))) * exp(-t * d) * .75 + n(.4) * exp(-t * 190) * .3); }
     switch (key) {
@@ -225,9 +237,21 @@
     }
     return snare(...W);
   }
+  // The African and Latin percussion kits. A talking drum's pitch is squeezed up as it rings; the bata and bembe are plain skins.
+  function hand(mk, key, kit, sin, exp) {
+    const drum = (f, d, bend = 0, slap = .25, len = .6) => mk(len, (t, n) => sin(f * (t + bend * (t - (1 - exp(-t * 9)) / 9)) + .8 * (1 - exp(-t * 60))) * exp(-t * d) * .7 + sin(f * 1.6 * t) * exp(-t * d * 2.6) * .2 + n(.45) * exp(-t * 200) * slap), beads = (up, d, len = .22) => mk(len, (t, n) => n(.12) * Math.min(1, t * up) * exp(-t * d) * .8), iron = (f, d) => mk(.35, t => (sin(f * t) * .3 + sin(f * 2.71 * t) * .16 + sin(f * 5.2 * t) * .06) * exp(-t * d)), roll = f => mk(.6, (t, n) => sin(f * t) * exp(-(t % .055) * 22) * exp(-t * 3) * .6 + n(.4) * exp(-(t % .055) * 200) * .15);
+    if (kit === 307) {
+      if (key < 21 || key > 88) return beads(key % 3 ? 70 : 140, key === 17 || key === 20 || key === 91 ? 18 : 30); if (key >= 35 && key <= 47) return drum(105 * Math.pow(2, (key - 35) / 12), 7);
+      const S = { 21: [150, 26, 0, .6], 22: [118, 7], 33: [120, 24], 31: [120, 14], 24: [105, 5, .5], 28: [165, 5, -.35], 71: [235, 10], 53: [215, 10], 55: [255, 10], 57: [265, 11, .2, .5], 67: [240, 30], 69: [240, 18], 49: [230, 40], 60: [205, 7, .6], 64: [310, 7, -.35], 84: [330, 14], 85: [280, 13], 88: [360, 32, 0, .8], 83: [300, 32, 0, .8], 86: [320, 30], 74: [135, 9], 72: [140, 28], 73: [135, 40], 77: [170, 30, 0, .7], 79: [165, 11, 0, .7] }[key];
+      if (key === 23) return roll(118); if (key === 54) return roll(230); if (S) return drum(...S); if (key === 76) return beads(90, 22, .28); if (key === 58 || key === 59) return play2(mk, '0/83', key === 58 ? 1 : 1.15); return iron({ 75: 620, 78: 760, 80: 910, 82: 840, 81: 1040 }[key] || 700, 14);
+    }
+    const S = { 24: [230, 13], 22: [260, 38, 0, .4], 23: [170, 34], 25: [250, 34], 26: [300, 16, 0, .9], 27: [310, 34, 0, .9], 28: [320, 48, 0, .9], 31: [165, 11], 29: [190, 38, 0, .4], 30: [130, 34], 32: [175, 32], 33: [220, 16, 0, .9], 34: [225, 34, 0, .9], 35: [165, 8, .4], 36: [420, 20], 37: [415, 17], 38: [470, 30, 0, .7], 39: [440, 48, 0, .4], 40: [360, 44], 41: [480, 36, 0, .9], 42: [300, 17], 43: [295, 15], 44: [340, 28, 0, .7], 45: [320, 46, 0, .4], 46: [255, 42], 47: [345, 34, 0, .9], 54: [330, 11], 59: [380, 12], 48: [220, 9], 53: [260, 10], 13: [78, 13], 14: [210, 28, 0, 1], 15: [240, 46, 0, .7] }[key];
+    if (S) return drum(...S); return play2(mk, { 16: '0/75', 17: '0/75', 21: '0/75', 18: '0/39', 20: '0/75', 60: '0/56', 84: '0/84', 82: '0/81', 81: '0/80' }[key] || '0/75', { 17: .85, 21: 1.25, 20: .8 }[key] || 1);
+  }
+  const play2 = (mk, name, rate) => { const q = BeatDrums.drum(name), x = q.data; return mk(x.length / q.rate / rate, t => (x[t * q.rate * rate | 0] || 0) * q.level); };
   // The keyboard's own drums, over USB. While it is on, BeatLy sends notes and stays quiet itself.
   let port = null, access = null; const clock = t => performance.now() + Math.max(0, t - ac.currentTime) * 1000, keysOn = () => { const b = $('keys'); b.classList.toggle('on', !!port); b.setAttribute('aria-pressed', !!port); };
-  const sendKit = () => { if (!port || !st) return; for (const n of [1, 2]) for (const m of [[0xB7 + n, 0, 127], [0xB7 + n, 32, 0], [0xC7 + n, Y.kitOf(n, st)], [0xB7 + n, 7, volume(st)]]) port.send(m); };
+  const sendKit = () => { if (!port || !st) return; for (const n of [1, 2]) for (const m of [[0xB7 + n, 0, Y.bank(Y.kitOf(n, st))[0]], [0xB7 + n, 32, 0], [0xC7 + n, Y.bank(Y.kitOf(n, st))[1]], [0xB7 + n, 7, volume(st)]]) port.send(m); };
   const findKeys = () => { const l = [...access.outputs.values()].filter(o => o.state !== 'disconnected' && !/microsoft|wavetable|iac|through|network/i.test(o.name || '')); return l.find(o => /psr|sx\d|yamaha|genos|tyros|digital keyboard|dgx|cvp|e\d{3}/i.test(`${o.manufacturer} ${o.name}`)) || l[0] || null; };
   async function keyboard() {
     if (port) { port = null; keysOn(); return say('Playing here'); } if (!navigator.requestMIDIAccess) return say('Use BeatLy for Windows or Mac for this');
@@ -235,8 +259,8 @@
     keysOn(); if (!port) return say('Connect the keyboard by USB', 'Try again', keyboard); ready(); sendKit(); say('Playing on ' + (port.name || 'your keyboard'));
   }
   const ready = () => { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); } if (ac.state !== 'running') ac.resume(); };
-  const kitFor = r => Y.kitOf(Y.partOf(r, st.part), st), sound = (key, kit) => kitBuf[kit + '/' + key] = kitBuf[kit + '/' + key] || voice(ac, key, kit);
-  const hit = (r, v, t, out) => { if (port) { const at = clock(t || 0), n = Y.noteOf(r, st.sounds); try { const c = 7 + Y.partOf(r, st.part); port.send([0x90 | c, n, Math.round(v)], at); port.send([0x80 | c, n, 0], at + 90); } catch (e) { port = null; keysOn(); } return; } const b = ac.createBufferSource(), a = ac.createGain(); b.buffer = sound(Y.noteOf(r, st.sounds), kitFor(r)); a.gain.value = Math.pow(v / 127, 1.5) * .8; b.connect(a).connect(out || ac.destination); b.start(t || 0); };
+  const kitFor = r => Y.kitFor(r, st), keyOf = r => Y.noteOf(r, st.sounds, kitFor(r)), sound = (key, kit) => kitBuf[kit + '/' + key] = kitBuf[kit + '/' + key] || voice(ac, key, kit);
+  const hit = (r, v, t, out) => { if (keyOf(r) == null) return; if (port) { const at = clock(t || 0), n = keyOf(r); try { const c = 7 + Y.partOf(r, st.part); port.send([0x90 | c, n, Math.round(v)], at); port.send([0x80 | c, n, 0], at + 90); } catch (e) { port = null; keysOn(); } return; } const b = ac.createBufferSource(), a = ac.createGain(); b.buffer = sound(keyOf(r), kitFor(r)); a.gain.value = Math.pow(v / 127, 1.5) * .8; b.connect(a).connect(out || ac.destination); b.start(t || 0); };
   const songPart = () => { const s = sec(), a = st.bars[s.from], b = st.bars[s.from + s.bars - 1]; return buffer && s.origin === 'song' && a ? { t0: a.t0, t1: (b || a).t1 } : null; };
   const effMode = () => songPart() ? mode : 'drums';
   function start(at = 0) {
@@ -294,7 +318,7 @@
   // Tap a drum to switch it off everywhere: it goes quiet here and is left out of the saved file.
   const off = r => !!(st.mute && st.mute[r]);
   const lanes = () => all('[data-lane]').forEach(b => { const o = off(b.dataset.lane); b.classList.toggle('off', o); b.setAttribute('aria-pressed', !o); cells[b.dataset.lane].forEach(c => c.classList.toggle('mute', o)); }), parts = () => all('[data-part]').forEach(b => { const p = Y.partOf(b.dataset.part, st.part); b.textContent = p; b.classList.toggle('one', p === 2); b.title = 'Rhythm ' + p; b.setAttribute('aria-label', `${NAMES[b.dataset.part]}: Rhythm ${p}`); });
-  const movePart = p => { const r = p.dataset.part, n = 3 - Y.partOf(r, st.part); st.part = { ...st.part, [r]: n }; st.moved = true; parts(); voices(); again(p, 'hit'); ready(); if (!playing) hit(r, 110); say(`${NAMES[r]} on Rhythm ${n}`); keep(); };
+  const movePart = p => { const r = p.dataset.part, n = 3 - Y.partOf(r, st.part); if (!Y.choices(r, Y.kitOf(n, st)).length) return say(`That kit has no ${NAMES[r].toLowerCase()}`); st.part = { ...st.part, [r]: n }; st.moved = true; parts(); voices(); again(p, 'hit'); ready(); if (!playing) hit(r, 110); say(`${NAMES[r]} on Rhythm ${n}`); keep(); };
   $('lanes').onclick = e => { const p = e.target.closest('[data-part]'); if (p) return movePart(p);
     const b = e.target.closest('[data-lane]'); if (!b) return; const r = b.dataset.lane; st.mute = { ...st.mute, [r]: !off(r) }; ready(); if (!off(r)) { if (!playing) hit(r, 110); again(b, 'hit'); } buzz(8); lanes(); say(NAMES[r] + (off(r) ? ' off' : ' on')); keep(); };
 
@@ -333,18 +357,36 @@
   const nudge = d => retime({ shift: (st.shift + d + st.meter * 2) % (st.meter * 2) }); $('earlier').onclick = () => nudge(-1); $('later').onclick = () => nudge(1);
   $('name').oninput = e => { st.name = e.target.value; label(); keep(); };
   // The kit and the keys that play each drum. BeatLy picks the ones closest to the song; every pick can be changed.
-  const kitName = n => (k => (Y.KITS.find(q => q[1] === k) || ['Kit ' + (k + 1)])[0])(Y.kitOf(n, st)), picks = r => Y.SOUNDS[r] || [], pickName = r => (picks(r).find(k => k[0] === Y.noteOf(r, st.sounds)) || ['', 'Key ' + Y.noteOf(r, st.sounds)])[1];
+  const kitName = n => (k => (Y.KITS.find(q => q[1] === k) || ['Kit ' + (k + 1)])[0])(Y.kitOf(n, st)), picks = r => Y.choices(r, kitFor(r)), pickName = r => (picks(r).find(k => k[0] === keyOf(r)) || ['', 'Key ' + keyOf(r)])[1];
   function voices() {
-    $('kit').textContent = Y.kitOf(1, st) === Y.kitOf(2, st) ? kitName(1) : 'Mixed'; $('kitA').textContent = kitName(1); $('kitB').textContent = kitName(2); $('matched').hidden = !st.match || st.kit === st.match.kit && Y.kitOf(2, st) === st.match.kit && E.ROWS.every(r => Y.noteOf(r, st.sounds) === Y.noteOf(r, st.match.notes)); const used = E.ROWS.slice().reverse().filter(r => Object.values(st.sections).some(s => s.grid[r].some(Boolean)));
-    if ($('sounds').dataset.rows !== used.join()) { $('sounds').dataset.rows = used.join(); $('sounds').innerHTML = used.map(r => `<div class="opt${picks(r).length ? '' : ' one'}"><i data-icon="${r}"></i><span>${NAMES[r]}</span><button class="part" data-part="${r}"></button><div class="step"><button class="round" data-pick="${r}" data-d="-1" aria-label="${NAMES[r]}: sound before"><i data-icon="Back"></i></button><button class="now" data-play="${r}"></button><button class="round" data-pick="${r}" data-d="1" aria-label="${NAMES[r]}: next sound"><i data-icon="Next"></i></button></div></div>`).join(''); draw($('sounds')); }
-    all('[data-play]').forEach(b => { b.textContent = picks(b.dataset.play).length ? pickName(b.dataset.play) : 'Play'; }); parts();
+    $('kit').textContent = Y.kitOf(1, st) === Y.kitOf(2, st) ? kitName(1) : 'Mixed'; $('kitA').textContent = kitName(1); $('kitB').textContent = kitName(2); $('matched').hidden = !st.match || st.kit === st.match.kit && Y.kitOf(2, st) === st.match.kit && E.ROWS.every(r => keyOf(r) === Y.noteOf(r, st.match.notes)); const used = E.ROWS.slice().reverse().filter(r => Object.values(st.sections).some(s => s.grid[r].some(Boolean)));
+    if ($('sounds').dataset.rows !== used.join()) { $('sounds').dataset.rows = used.join(); $('sounds').innerHTML = used.map(r => `<div class="opt" data-row="${r}"><i data-icon="${r}"></i><span>${NAMES[r]}</span><button class="part" data-part="${r}"></button><div class="step"><button class="round" data-pick="${r}" data-d="-1" aria-label="${NAMES[r]}: sound before"><i data-icon="Back"></i></button><button class="now" data-play="${r}" aria-label="${NAMES[r]}: every sound"></button><button class="round" data-pick="${r}" data-d="1" aria-label="${NAMES[r]}: next sound"><i data-icon="Next"></i></button></div></div>`).join(''); draw($('sounds')); }
+    all('[data-play]').forEach(b => { b.textContent = pickName(b.dataset.play); }); parts(); shelf();
   }
-  const picked = () => { sendKit(); voices(); label(); keep(); }, nextKit = (d, n) => {
-    const l = Y.KITS.map(k => k[1]), i = l.indexOf(Y.kitOf(n || 1, st)), k = l[(i + d + l.length) % l.length]; if (n === 2) st.kit2 = k; else { if (n) st.kit2 = Y.kitOf(2, st); else st.kit2 = k; st.kit = k; } ready(); picked(); for (const id of n === 2 ? ['kitB'] : n ? ['kitA'] : ['kit']) again($(id), d > 0 ? 'down' : 'up');
-    if (!playing) ['kick', 'snare', 'tomh'].filter(r => !n || Y.partOf(r, st.part) === n).forEach((r, i) => hit(r, 108, ac.currentTime + i * .22)); };
-  $('kitDn').onclick = () => nextKit(-1); $('kitUp').onclick = () => nextKit(1); all('[data-kit]').forEach(b => { b.onclick = () => nextKit(+b.dataset.d, +b.dataset.kit); }); $('toSounds').onclick = () => { $('saveS').close(); voices(); const d = $('soundS'); if (!d.open) d.showModal(); };
-  $('sounds').onclick = e => { const m = e.target.closest('[data-part]'); if (m) return movePart(m); const p = e.target.closest('[data-play]'); if (p) { ready(); return hit(p.dataset.play, 110); } const b = e.target.closest('[data-pick]'); if (!b) return; const r = b.dataset.pick, d = +b.dataset.d, l = picks(r), i = l.findIndex(k => k[0] === Y.noteOf(r, st.sounds)), n = l[(i + d + l.length) % l.length][0]; st.sounds = { ...st.sounds, [r]: n }; if (st.style) st.moved = true; picked(); again(b.parentNode.children[1], d > 0 ? 'down' : 'up'); ready(); if (!playing) hit(r, 110); };
-  $('matched').onclick = () => { st.kit = st.match.kit; delete st.kit2; st.sounds = { ...st.match.notes }; picked(); say('Back to the song’s own sounds'); };
+  // Every kit, or every sound a drum can have, laid out under its line. A tap plays it and keeps it.
+  let unfolded = null;
+  function shelf() {
+    document.querySelector('.shelf')?.remove(); if (!unfolded) return; const kit = /^kit/.test(unfolded), n = +unfolded.slice(3), row = kit ? $('kit' + 'AB'[n - 1]).closest('.opt') : document.querySelector(`#sounds [data-row="${unfolded}"]`); if (!row) { unfolded = null; return; }
+    const l = kit ? Y.KITS.map(([name, k]) => [k, name]) : picks(unfolded), now = kit ? Y.kitOf(n, st) : keyOf(unfolded), d = document.createElement('div'); d.className = 'shelf'; d.setAttribute('role', 'group');
+    d.innerHTML = l.map(([k, name]) => `<button data-key="${k}" aria-pressed="${k === now}">${name}</button>`).join(''); row.after(d);
+    d.onclick = e => { const b = e.target.closest('[data-key]'); if (!b) return; const k = +b.dataset.key; if (kit) setKit(k, n); else setSound(unfolded, k); };
+  }
+  const setSound = (r, k) => { st.sounds = { ...st.sounds, [r]: k }; if (st.style) st.moved = true; ready(); picked(); if (!playing) hit(r, 110); };
+  /* A percussion kit has no snare, hats or toms. Drums it can't play go to the other rhythm part, and come back when a drum
+     kit returns. */
+  function setKit(k, n) {
+    const other = 3 - n, keep = Y.kitOf(other, st); if (Y.isPerc(k) && Y.isPerc(keep)) return say('Keep a drum kit on one of them');
+    if (n === 2) st.kit2 = k; else { st.kit2 = keep; st.kit = k; } if (st.style) st.moved = st.rekit = true;
+    const gone = Y.isPerc(k) ? E.ROWS.filter(r => Y.partOf(r, st.part) === n && !Y.choices(r, k).length) : [];
+    if (gone.length) { st.home = st.home || { ...st.part }; st.part = { ...st.part, ...Object.fromEntries(gone.map(r => [r, other])) }; } else if (!Y.isPerc(k) && !Y.isPerc(keep) && st.home) { st.part = st.home; delete st.home; }
+    ready(); picked(); const heard = E.ROWS.filter(r => Y.partOf(r, st.part) === n && played(r)).reverse().slice(0, 4); if (gone.some(played)) say(`Drums this kit doesn’t have are on Rhythm ${other}`);
+    if (!playing) heard.forEach((r, i) => hit(r, 108, ac.currentTime + i * .22));
+  }
+  const picked = () => { sendKit(); voices(); label(); keep(); };
+  const nextKit = (d, n) => { const l = Y.KITS.map(k => k[1]).filter(k => n || !Y.isPerc(k)), i = l.indexOf(Y.kitOf(n || 1, st)), k = l[(i + d + l.length) % l.length]; if (n) { setKit(k, n); again($('kit' + 'AB'[n - 1]), d > 0 ? 'down' : 'up'); return; } st.kit = st.kit2 = k; if (st.home) { st.part = st.home; delete st.home; } if (st.style) st.moved = st.rekit = true; ready(); picked(); again($('kit'), d > 0 ? 'down' : 'up'); if (!playing) ['kick', 'snare', 'tomh'].forEach((r, i) => hit(r, 108, ac.currentTime + i * .22)); };
+  $('kitDn').onclick = () => nextKit(-1); $('kitUp').onclick = () => nextKit(1); all('[data-kit]').forEach(b => { b.onclick = () => nextKit(+b.dataset.d, +b.dataset.kit); }); all('#kitA,#kitB').forEach((b, i) => { b.onclick = () => { unfolded = unfolded === 'kit' + (i + 1) ? null : 'kit' + (i + 1); shelf(); }; }); $('toSounds').onclick = () => { unfolded = null; $('saveS').close(); voices(); const d = $('soundS'); if (!d.open) d.showModal(); };
+  $('sounds').onclick = e => { const m = e.target.closest('[data-part]'); if (m) return movePart(m); const p = e.target.closest('[data-play]'); if (p) { const r = p.dataset.play; unfolded = unfolded === r ? null : r; shelf(); ready(); if (!playing) hit(r, 110); if (unfolded) document.querySelector('.shelf')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; } const b = e.target.closest('[data-pick]'); if (!b) return; const r = b.dataset.pick, d = +b.dataset.d, l = picks(r), i = l.findIndex(k => k[0] === keyOf(r)); setSound(r, l[(i + d + l.length) % l.length][0]); again(b.parentNode.children[1], d > 0 ? 'down' : 'up'); };
+  $('matched').onclick = () => { st.kit = st.match.kit; delete st.kit2; if (st.home) { st.part = st.home; delete st.home; } st.sounds = { ...st.match.notes }; picked(); say('Back to the song’s own sounds'); };
   const faster = d => { st.bpm = clamp(st.bpm + d, 30, 260); tempo(); again($('bpm'), d > 0 ? 'down' : 'up'); $('bpm').classList.remove(d > 0 ? 'up' : 'down'); label(); if (effMode() === 'drums') carry(); keep(); };
   const hold = (b, fn) => { let t, w; const end = () => { clearTimeout(w); clearInterval(t); }; b.onpointerdown = () => { ready(); fn(); w = setTimeout(() => { t = setInterval(fn, 70); }, 400); }; b.onpointerup = b.onpointerleave = b.onpointercancel = end; b.onclick = e => { if (e.detail === 0) fn(); }; };
   hold($('slower'), () => faster(-1)); hold($('faster'), () => faster(1));
