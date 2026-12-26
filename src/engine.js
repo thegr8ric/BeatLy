@@ -199,7 +199,7 @@
 
   // ---------- whole song ----------
   const pct = (a, p) => { const s = Float32Array.from(a).sort(); return s[Math.min(s.length - 1, Math.floor(p * s.length))] || 0; };
-  const gridOf = (beats, sub) => { const g = []; for (let k = 0; k < beats.length - 1; k++) for (let s = 0; s < sub; s++) g.push(beats[k] + (beats[k + 1] - beats[k]) * s / sub); return g; };
+  const gridOf = (beats, sub) => { const g = []; for (let k = 0; k < beats.length - 1; k++) for (let s = 0; s < sub; s++) g.push(beats[k] + (beats[k + 1] - beats[k]) * (s + (s % 2 && beats.lean ? beats.lean[k] || 0 : 0)) / sub); return g; };
   // Straight or triplet: where between the beats the drums land.
   function feel(S, beats) {
     const at = f => { let s = 0; for (let k = 0; k < beats.length - 1; k++) { const c = Math.round(beats[k] + (beats[k + 1] - beats[k]) * f); s += Math.max(S.env[c - 1] || 0, S.env[c] || 0, S.env[c + 1] || 0); } return s; };
@@ -318,6 +318,11 @@
       bars.push({ raw, beat: k, at: k * sub, t0: Math.max(0, beats[k] / FPS), t1: beats[k + meter] / FPS, soft });
     } return tidy(bars); };
     let bars = collect(h), built = build(bars, steps, sub, meter);
+    // In a part that swings, the steps between are listened for where they really land.
+    if (sub !== 3 && bars.length > 7) {
+      const all = lilt(S, bars, steps), l = built.parts.label, own = {}, lean = new Float32Array(beats.length).fill(all); for (const k of new Set(l)) if (k >= 0) own[k] = lilt(S, bars.filter((_, i) => l[i] === k), steps, all);
+      bars.forEach((b, i) => { for (let j = 0; j < meter; j++) lean[b.beat + j] = own[l[i]] ?? all; }); for (let i = 0; i < lean.length; i++) if (lean[i] < CH.lean) lean[i] = 0; if (lean.some(v => v)) { beats.lean = lean; bars = collect(h = hits(S, beats, sub)); built = build(bars, steps, sub, meter); }
+    }
     if (S.mind && bars.length > 7) { const P = relearn(S, gridOf(beats, sub), { bars, steps, parts: built.parts }); bars = collect(h = hits({ ...S, P }, beats, sub)); built = build(bars, steps, sub, meter); }
     const bpm = rate * (unit === 1.5 ? 1.5 : 1), swing = sub === 3 ? 0 : lilt(S, bars, steps); if (sub !== 3) for (const k in built.sections) { const q = built.sections[k]; if (!k.startsWith('Main') || q.origin !== 'song') continue; const l = built.parts.label; q.swing = lilt(S, bars.filter((_, i) => l[i] === l[q.from]), steps, swing); }
     return { swing, bpm: Math.round(bpm * 100) / 100, tracked: unit === 1.5 ? rate : best.bpm, steady: best.steady, mind: S.mind && notes(S, gridOf(beats, sub), bars, steps), sub, meter, unit, time, steps, shift: half, bars, clarity: clear(h, sub), sounds: sounds(S, gridOf(beats, sub), bars, steps), ...built };
@@ -332,6 +337,8 @@
       if (two[0].length > 5 && two[1].length > 5) { const m = pct(two[0], .5); for (const v of two[1]) on.push(v - m); }
       else if (r === 'snare' && two[1].length > 20) for (const v of two[1]) off.push(v);
     }
+    // Steps under a tenth of a second are too short to tell swing from chance.
+    if (!bars.length || (bars[0].t1 - bars[0].t0) / steps < .1) return other;
     const l = on.length >= 24 ? on : off.length >= 24 ? off : null; if (!l) return other; const m = pct(l, .5); return m < .11 ? 0 : Math.min(.34, Math.round(m * 100) / 100);
   }
   const SEBENE = [...'...x..x...xx....'].map(c => c === 'x' ? 1 : 0);
@@ -400,7 +407,7 @@
   }
   /* A rim, a conga or a snare deep in a busy band never sounds certain on any one hit. But when it lands in the same places
      bar after bar and nowhere else, it is there. This looks for that over all the bars that share a beat. */
-  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ n: 6, lift: .1, times: 2.2, sure: 1.85, apart: 2.5, same: .6, hand: .16, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
+  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ n: 6, lift: .1, times: 2.2, sure: 1.85, apart: 2.5, same: .6, hand: .16, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65, lean: .1 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
   /* Kicks, snares and toms throw a faint shadow on the rows of quieter drums, and it repeats just as neatly as a real part.
      A quiet drum that is really there is also heard between them, so that is where its place in the band is measured. */
   const PLACE = { rim: .06, shaker: .12, cowbell: .15, congah: .115, congal: .115, bongoh: .115, bongol: .115 }, SKINS = ['congah', 'congal', 'bongoh', 'bongol'];
