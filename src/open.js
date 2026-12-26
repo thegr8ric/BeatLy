@@ -3,7 +3,7 @@
   'use strict';
   const Y = root.BeatStyle, PARTS = ['Intro A', 'Intro B', 'Intro C', 'Intro D', 'Main A', 'Main B', 'Main C', 'Main D', 'Fill In AA', 'Fill In BB', 'Fill In CC', 'Fill In DD', 'Fill In BA', 'Ending A', 'Ending B', 'Ending C', 'Ending D'];
   // Every drum key of a Yamaha kit that belongs to one of the rows.
-  const KEYS = { kick: [36, 35, 33], snare: [38, 40, 31, 34, 29, 25, 26], rim: [37], clap: [39], hat: [42, 44], open: [46], ride: [51, 59, 53], crash: [49, 57, 55, 52], tomh: [48, 50, 47], toml: [43, 45, 41], shaker: [82, 70, 69, 54], cowbell: [56, 67, 68], bongoh: [60], bongol: [61], congah: [63, 62], congal: [64] }, ROW = {};
+  const KEYS = { kick: [36, 35, 33], snare: [38, 40, 31, 34, 29, 25, 26], rim: [37], clap: [39], hat: [42, 44], open: [46], ride: [51, 59, 53], crash: [49, 57, 55, 52], tomh: [48, 50, 47], toml: [43, 45, 41], shaker: [82, 70, 69], tamb: [54], timbh: [65], timbl: [66], cowbell: [56, 67, 68], bongoh: [60], bongol: [61], congah: [63, 62], congal: [64] }, ROW = {};
   for (const r in KEYS) for (const k of KEYS[r]) ROW[k] = r;
   const str = (d, a, n) => String.fromCharCode(...d.subarray(a, a + n)), u32 = (d, p) => (d[p] << 24 | d[p + 1] << 16 | d[p + 2] << 8 | d[p + 3]) >>> 0;
 
@@ -29,7 +29,7 @@
     const tempo = f.ev.find(e => e.type === 0x51), sig = f.ev.find(e => e.type === 0x58), nn = sig ? sig.data[0] : 4, dd = sig ? 1 << sig.data[1] : 4, unit = dd === 8 ? (nn % 3 ? .5 : 1.5) : 4 / dd, meter = unit === 1.5 ? nn / 3 : nn, time = nn + '/' + dd, bpm = tempo ? 6e7 / (tempo.data[0] << 16 | tempo.data[1] << 8 | tempo.data[2]) : 120, last = f.ev[f.ev.length - 1].t, parts = [];
     marks.forEach((m, i) => { const to = marks[i + 1] ? marks[i + 1].t : last, map = f.ctab[m.text] || { 8: 1, 9: 2 }; parts.push({ name: m.text, t: m.t, to, map, notes: f.ev.filter(e => e.cmd === 9 && e.v && e.t >= m.t && e.t < to && map[e.ch] && ROW[e.a]) }); });
     // straight or triplet: whichever grid the notes sit closer to
-    const miss = n => { let s = 0; for (const p of parts) for (const e of p.notes) { const x = (e.t - p.t) / f.ppq * n; s += Math.abs(x - Math.round(x)) / n; } return s; }, sub = unit === 1.5 ? 6 : unit === .5 ? 2 : miss(3) < miss(4) * .6 ? 3 : 4, beat = f.ppq * unit, part = {}, used = {}, sections = {}, kit = f.ev.find(e => e.cmd === 12 && e.ch === 9);
+    const miss = n => { let s = 0; for (const p of parts) for (const e of p.notes) { const x = (e.t - p.t) / f.ppq * n; s += Math.abs(x - Math.round(x)) / n; } return s; }, sub = unit === 1.5 ? 6 : unit === .5 ? 2 : miss(3) < miss(4) * .6 ? 3 : 4, beat = f.ppq * unit, part = {}, used = {}, sections = {}, kits = [8, 9].map(c => f.ev.find(e => e.cmd === 12 && e.ch === c)?.a), kit = kits[0] ?? kits[1] ?? 0;
     for (const p of parts) {
       const steps = meter * sub, bars = Math.max(1, Math.round((p.to - p.t) / beat / meter)), grid = root.BeatEngine.blank(steps * bars);
       for (const e of p.notes) { const s = Math.min(steps * bars - 1, Math.round((e.t - p.t) / beat * sub)), r = ROW[e.a]; grid[r][s] = Math.max(grid[r][s], e.v); (part[r] = part[r] || [0, 0, 0])[p.map[e.ch]]++; const u = used[r] = used[r] || {}; u[e.a] = (u[e.a] || 0) + 1; }
@@ -38,7 +38,7 @@
     for (const r in part) part[r] = part[r][1] > part[r][2] ? 1 : 2;
     // which key each drum mostly plays, so added hits sound like the ones already there
     const sounds = {}; for (const r in used) { const k = +Object.keys(used[r]).reduce((a, b) => used[r][b] > used[r][a] ? b : a); if (k !== Y.NOTES[r]) sounds[r] = k; }
-    return { name: (f.ev.find(e => e.type === 3) || {}).text || '', bpm: Math.round(bpm), meter, unit, time, sub, kit: kit ? kit.a : 0, part, sounds, sections, volume: loudness(f, parts) };
+    return { name: (f.ev.find(e => e.type === 3) || {}).text || '', bpm: Math.round(bpm), meter, unit, time, sub, kit, kit2: kits[1] ?? kit, part, sounds, sections, volume: loudness(f, parts) };
   }
   /* How loud a style's drums play: the volume its rhythm channel is set to, and how hard the kick and snare are hit.
      BeatLy can then set its own styles level with it. */

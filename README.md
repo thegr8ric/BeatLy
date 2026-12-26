@@ -25,8 +25,10 @@ Styles use Yamaha's SFF1 format. The drum kit goes on Rhythm 2 (channel 10) and 
 - **Beats.** 2/4 to 7/4, 5/8, 6/8, 7/8 and 9/8. BeatLy picks one, and you can change it.
 - **Changing tempo.** Players who speed up or slow down are followed, then evened out.
 - **Swing.** A swung or shuffled song keeps its swing, in playback and in the style. Everything is still in time.
-- **Percussion.** Congas, bongos, cowbell, shaker, clap and rim get rows of their own when a song has them.
+- **Percussion.** Congas, bongos, cowbell, shaker, clap and rim get rows of their own when a song has them. Press + Drum to add any of them, or timbales and tambourine, yourself.
 - **Kit and Sounds.** BeatLy picks the keyboard kit, snare and toms closest to the song. Change any of them, and playback follows.
+- **Two kits.** The kick plays on Rhythm 2 and everything else on Rhythm 1. Each can use its own kit, and the 1 or 2 beside a drum moves it across. Yamaha allows drum kits on those two parts only.
+- **Fills.** Rolls come from the song. When it has none that work, BeatLy makes one in its style. Main A opens on the rim, and the snare joins at B.
 - **Volume.** Sets how loud the drums sit on the keyboard. Open a style made for your keyboard and press Match to copy its level.
 - **Open a style.** A `.sty` opens too. Change its drums and save: everything else in the file stays as it was.
 - **Several songs.** Open many at once, then Save all.
@@ -47,6 +49,7 @@ npm run package      # make the program for this computer
 
 - `src/engine.js` finds the beat, the drums and the song's parts.
 - `src/model.js` holds what it has learned about drum sounds.
+- `src/drums.js` holds the recorded snares and toms you hear in BeatLy, from MuseScore General (MIT licence).
 - `src/sty.js` writes the style file, `src/open.js` reads one.
 - `src/app.html`, `src/app.js`, `src/icons.js` are the screen.
 - `desktop/` is the Windows and Mac program. A new version number in both `package.json` files, pushed to main, becomes a release that installed copies pick up.

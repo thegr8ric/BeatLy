@@ -2,9 +2,10 @@
    SFF1 is the older of Yamaha's two style formats. Newer keyboards convert it when they load it. */
 (function (root) {
   'use strict';
-  const PPQ = 480, NOTES = { crash: 49, ride: 51, open: 46, hat: 42, shaker: 82, cowbell: 56, bongoh: 60, bongol: 61, congah: 63, congal: 64, clap: 39, rim: 37, tomh: 48, toml: 43, snare: 38, kick: 36 };
-  // Yamaha plays extra percussion on Rhythm 1 (channel 9) and the drum kit itself on Rhythm 2 (channel 10).
-  const PART = { shaker: 1, clap: 1, cowbell: 1, bongoh: 1, bongol: 1, congah: 1, congal: 1 }, partOf = (r, own) => (own && own[r]) || PART[r] || 2;
+  const PPQ = 480, NOTES = { crash: 49, ride: 51, open: 46, hat: 42, shaker: 82, tamb: 54, cowbell: 56, timbh: 65, timbl: 66, bongoh: 60, bongol: 61, congah: 63, congal: 64, clap: 39, rim: 37, tomh: 48, toml: 43, snare: 38, kick: 36 };
+  // The kick sits alone on Rhythm 2 (channel 10), everything else on Rhythm 1 (channel 9). Each of the two can use its own
+  // kit. No more than two: Yamaha allows drum kits on these two parts only, the others follow the chords.
+  const partOf = (r, own) => (own && own[r]) || (r === 'kick' ? 2 : 1), kitOf = (n, st) => (n === 2 && st.kit2 != null ? st.kit2 : st.kit) | 0;
   const ORDER = ['Intro A', 'Main A', 'Main B', 'Main C', 'Main D', 'Fill In AA', 'Fill In BB', 'Fill In CC', 'Fill In DD', 'Fill In BA', 'Ending A'];
   // XG kits: bank 127, the same programs on every XG keyboard
   const KITS = [['Standard', 0], ['Room', 8], ['Rock', 16], ['Electro', 24], ['Analog', 25], ['Jazz', 32], ['Brush', 40],
@@ -12,7 +13,7 @@
     ['Real', 91], ['Studio', 86], ['Acoustic', 89], ['Power', 87], ['Hit', 4], ['Dance', 27], ['House', 60], ['Hip hop', 56]];
   // Other keys of the same kits that can play each drum, named as Yamaha names them.
   const DRUMS = [[41, 'Floor tom L'], [43, 'Floor tom H'], [45, 'Low tom'], [47, 'Mid tom L'], [48, 'Mid tom H'], [50, 'High tom'], [66, 'Timbale L'], [65, 'Timbale H'], [64, 'Conga L'], [63, 'Conga H'], [61, 'Bongo L'], [60, 'Bongo H']];
-  const SOUNDS = { kick: [[36, 'Kick'], [35, 'Tight'], [33, 'Soft']], snare: [[38, 'Snare'], [40, 'Tight'], [31, 'Soft']], tomh: DRUMS, toml: DRUMS, rim: [[37, 'Side stick'], [34, 'Open rim'], [75, 'Claves']], clap: [[39, 'Clap'], [54, 'Tambourine']], ride: [[51, 'Ride'], [59, 'Ride 2'], [53, 'Bell']], crash: [[49, 'Crash'], [57, 'Crash 2'], [55, 'Splash']], shaker: [[82, 'Shaker'], [70, 'Maracas'], [69, 'Cabasa'], [54, 'Tambourine']], cowbell: [[56, 'Cowbell'], [67, 'Agogo H'], [68, 'Agogo L'], [75, 'Claves'], [76, 'Wood block']], congah: [[63, 'Open'], [62, 'Mute']] };
+  const SOUNDS = { kick: [[36, 'Kick'], [35, 'Tight'], [33, 'Soft']], snare: [[38, 'Snare'], [40, 'Tight'], [31, 'Soft']], tomh: DRUMS, toml: DRUMS, rim: [[37, 'Side stick'], [34, 'Open rim'], [75, 'Claves']], ride: [[51, 'Ride'], [59, 'Ride 2'], [53, 'Bell']], crash: [[49, 'Crash'], [57, 'Crash 2'], [55, 'Splash']], shaker: [[82, 'Shaker'], [70, 'Maracas'], [69, 'Cabasa']], cowbell: [[56, 'Cowbell'], [67, 'Agogo H'], [68, 'Agogo L'], [75, 'Claves'], [76, 'Wood block']], congah: [[63, 'Open'], [62, 'Mute']] };
   const noteOf = (r, own) => (own && own[r]) || NOTES[r];
   const VOLUME = 90; // the middle of what keyboards ship with: styles converted at full volume are known to come out too loud
   const text = s => Array.from(s, c => c.charCodeAt(0) & 127), u32 = n => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255], u16 = n => [n >> 8 & 255, n & 255];
@@ -21,7 +22,7 @@
   const meta = (type, data) => [255, type, ...vlq(data.length), ...data], sysex = d => [0xF0, ...vlq(d.length + 1), ...d, 0xF7];
   const plain = (s, n) => s.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
 
-  /* style: {name, bpm (quarter notes a minute), meter (beats in a bar), unit (quarter notes in a beat), sub, kit, volume, part: {clap: 1}, sounds: {tomh: 63}, sections: {'Main A': {bars, grid: {kick: [velocity per step]}}}} */
+  /* style: {name, bpm (quarter notes a minute), meter (beats in a bar), unit (quarter notes in a beat), sub, kit (Rhythm 1), kit2 (Rhythm 2, the same when left out), volume, part: {clap: 1}, sounds: {tomh: 63}, sections: {'Main A': {bars, grid: {kick: [velocity per step]}}}} */
   function write(style) {
     const unit = style.unit || 1, bar = style.meter * unit * PPQ, step = unit * PPQ / style.sub, sign = unit === 1.5 ? [style.meter * 3, 3, 36, 8] : unit === .5 ? [style.meter, 3, 12, 8] : [style.meter, 2, 24, 8], ev = [], add = (t, rank, bytes) => ev.push({ t, rank, i: ev.length, bytes });
     const name = plain(style.name, 24) || 'BeatLy', us = Math.round(6e7 / style.bpm), names = ORDER.filter(n => style.sections[n]);
@@ -32,7 +33,7 @@
     // Both rhythm parts are drum kits. Channel 9 isn't one by default, so it is told to be.
     [[8, 3], [9, 2]].forEach(([ch, set], n) => {
       add(240 + n * 10, 0, sysex([0x43, 0x10, 0x4C, 8, ch, 7, set]));
-      [[0xB0, 0, 127], [0xB0, 32, 0], [0xC0, style.kit | 0], [0xB0, 7, style.volume || VOLUME], [0xB0, 10, 64], [0xB0, 11, 127], [0xB0, 91, 24], [0xB0, 93, 0]].forEach((m, i) => add(480 + n * 120 + i * 10, 0, [m[0] | ch, ...m.slice(1)]));
+      [[0xB0, 0, 127], [0xB0, 32, 0], [0xC0, kitOf(n + 1, style)], [0xB0, 7, style.volume || VOLUME], [0xB0, 10, 64], [0xB0, 11, 127], [0xB0, 91, 24], [0xB0, 93, 0]].forEach((m, i) => add(480 + n * 120 + i * 10, 0, [m[0] | ch, ...m.slice(1)]));
     });
     let at = bar;
     for (const n of names) {
@@ -64,5 +65,5 @@
     const start = at; push(Uint8Array.from(dir)); push(Uint8Array.from([0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...l16(files.length), ...l16(files.length), ...l32(dir.length), ...l32(start), 0, 0]));
     const all = new Uint8Array(at); for (const b of out) { all.set(b, size); size += b.length; } return all;
   }
-  root.BeatStyle = { write, zip, zipAll, plain, ORDER, KITS, NOTES, SOUNDS, noteOf, partOf, VOLUME };
+  root.BeatStyle = { write, zip, zipAll, plain, ORDER, KITS, NOTES, SOUNDS, noteOf, partOf, kitOf, VOLUME };
 })(globalThis);

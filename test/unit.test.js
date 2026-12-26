@@ -42,12 +42,18 @@ for (const [meter, sub] of [[4, 4], [4, 3], [3, 4]]) test(`style follows the pub
   const notes = f.ev.filter(e => e.cmd === 9 || e.cmd === 8), open = {}; let on = 0; assert.ok(notes[0].t >= bar, 'bar 1 is setup only');
   for (const e of notes) { const k = e.ch + '/' + e.a; if (e.cmd === 9) { assert.ok(!open[k]); open[k] = e; on++; } else { assert.ok(open[k]); const s = marks.findLastIndex(m => m[1] <= open[k].t); assert.ok(e.t < (marks[s + 1] || [0, at])[1], 'notes end inside their section'); open[k] = null; } } assert.ok(Object.values(open).every(v => !v));
   assert.equal(on, Object.values(sections).reduce((a, s) => a + E.ROWS.reduce((c, r) => c + s.grid[r].filter(Boolean).length, 0), 0));
-  assert.deepEqual([...new Set(notes.map(e => e.ch))].sort(), [10, 9].sort()); for (const e of notes) assert.equal(e.ch, [39, 82, 56, 60, 61, 63, 64].includes(e.a) ? 9 : 10);
+  assert.deepEqual([...new Set(notes.map(e => e.ch))].sort(), [10, 9].sort()); for (const e of notes) assert.equal(e.ch, e.a === 36 ? 10 : 9, 'the kick alone on Rhythm 2');
   for (const ch of [9, 10]) { const set = f.ev.filter(e => e.ch === ch && e.t < bar); assert.deepEqual(set.slice(0, 3).map(e => [e.cmd, e.a, e.v ?? 0].slice(0, 2)), [[11, 0], [11, 32], [12, 8]]); assert.equal(set[0].v, 127); }
   // one rule for each rhythm channel: same channel in and out, every note and chord allowed, no transposing
   assert.deepEqual(f.ctab.map(c => [c[0], c[9]]), [[8, 8], [9, 9]]); for (const c of f.ctab) assert.deepEqual(c.slice(10), [0, 15, 255, 7, 255, 255, 255, 255, 0, 2, 1, 0, 0, 0, 127, 1, 0]);
 });
-test('hits are even in time and loudness', () => { for (const [k, v] of Object.entries(s.sections)) for (const r of E.ROWS) assert.ok(new Set(v.grid[r].filter(Boolean)).size <= 1, k + ' ' + r); });
+test('hits are even in time and loudness', () => { for (const [k, v] of Object.entries(s.sections)) for (const r of E.ROWS) { const l = v.grid[r].filter(Boolean); if (/Main/.test(k)) assert.ok(new Set(l).size <= 1, k + ' ' + r); else if (l.length) assert.ok(Math.max(...l) <= Math.min(...l) * 1.2, k + ' ' + r); } });
+test('fills are rolls without holes, and only Main A leaves the snare out', () => {
+  for (const f of ['AA', 'BB', 'CC', 'DD']) { const g = s.sections['Fill In ' + f].grid, n = g.kick.length; for (let i = n * 3 / 4; i < n - 1; i++) assert.ok(E.ROWS.some(r => r !== 'kick' && (g[r][i] || g[r][i + 1])), f + ' ' + i); }
+  const has = (m, r) => s.sections[m].grid[r].some(Boolean);
+  assert.ok(!has('Main A', 'snare') && !has('Main A', 'tomh') && !has('Main A', 'toml'));
+  for (const m of ['Main B', 'Main C', 'Main D']) assert.ok(has(m, 'snare') || has(m, 'clap'), m);
+});
 
 require('../src/open.js');
 const O = BeatOpen;
@@ -65,6 +71,12 @@ test('opens a style, and saving it again only changes the part that was edited',
   }
 });
 
+test('the two rhythm parts can use different kits, and it survives opening the file again', () => {
+  const sections = { 'Main A': { bars: 1, grid: E.blank(16) } }; for (const r of ['kick', 'snare', 'rim', 'congah', 'tamb', 'timbh']) sections['Main A'].grid[r][4] = E.LEVEL[r];
+  const kits = o => read(Y.write({ name: 'x', bpm: 100, meter: 4, sub: 4, sections, ...o })).ev.filter(e => e.cmd === 12).map(e => [e.ch, e.a]);
+  assert.deepEqual(kits({ kit: 91, kit2: 16 }), [[9, 91], [10, 16]]); assert.deepEqual(kits({ kit: 8 }), [[9, 8], [10, 8]]);
+  const r = O.read(Y.write({ name: 'x', bpm: 100, meter: 4, sub: 4, sections, kit: 91, kit2: 16 })); assert.deepEqual([r.kit, r.kit2], [91, 16]); assert.deepEqual(r.part, { kick: 2, snare: 1, rim: 1, congah: 1, tamb: 1, timbh: 1 }); assert.deepEqual(r.sections['Main A'].grid, sections['Main A'].grid);
+});
 test('refuses a file that is not a style', () => { assert.throws(() => O.read(new Uint8Array(400))); });
 test('keeps the swing in the style, and leaves a straight song straight', () => {
   assert.equal(s.swing, 0);

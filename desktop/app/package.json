@@ -1,1 +1,1 @@
-{ "name": "beatly", "productName": "BeatLy", "version": "1.2.1", "description": "Turns songs into Yamaha drum styles", "main": "main.js" }
+{ "name": "beatly", "productName": "BeatLy", "version": "1.3.0", "description": "Turns songs into Yamaha drum styles", "main": "main.js" }
