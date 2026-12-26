@@ -14,6 +14,9 @@
   // Other keys of the same kits that can play each drum, named as Yamaha names them.
   const DRUMS = [[41, 'Floor tom L'], [43, 'Floor tom H'], [45, 'Low tom'], [47, 'Mid tom L'], [48, 'Mid tom H'], [50, 'High tom'], [66, 'Timbale L'], [65, 'Timbale H'], [64, 'Conga L'], [63, 'Conga H'], [61, 'Bongo L'], [60, 'Bongo H']];
   const SOUNDS = { kick: [[36, 'Kick'], [35, 'Tight'], [33, 'Soft']], snare: [[38, 'Snare'], [40, 'Tight'], [31, 'Soft']], tomh: DRUMS, toml: DRUMS, rim: [[37, 'Side stick'], [34, 'Open rim'], [75, 'Claves']], ride: [[51, 'Ride'], [59, 'Ride 2'], [53, 'Bell']], crash: [[49, 'Crash'], [57, 'Crash 2'], [55, 'Splash']], shaker: [[82, 'Shaker'], [70, 'Maracas'], [69, 'Cabasa']], cowbell: [[56, 'Cowbell'], [67, 'Agogo H'], [68, 'Agogo L'], [75, 'Claves'], [76, 'Wood block']], congah: [[63, 'Open'], [62, 'Mute']] };
+  // The cymbal a roll ends on belongs to the next bar's one, but the next part must not repeat it every time round. So it is
+  // written a hair before the bar line, too close to hear, and rings over it.
+  const lands = (s, r, i) => !!s.land && r === 'crash' && i === s.grid.crash.length - 1, HAIR = 20;
   const noteOf = (r, own) => (own && own[r]) || NOTES[r];
   const VOLUME = 90; // the middle of what keyboards ship with: styles converted at full volume are known to come out too loud
   const text = s => Array.from(s, c => c.charCodeAt(0) & 127), u32 = n => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255], u16 = n => [n >> 8 & 255, n & 255];
@@ -39,7 +42,7 @@
     for (const n of names) {
       const s = style.sections[n], len = s.bars * bar, taken = new Set(); add(at, 1, meta(6, text(n)));
       for (const r in NOTES) { const ch = 7 + partOf(r, style.part), key = noteOf(r, style.sounds); (s.grid[r] || []).forEach((v, i) => {
-        const t = Math.round((i + (i % 2 && style.sub !== 3 ? s.swing ?? style.swing ?? 0 : 0)) * step); if (!v || t >= len || taken.has(ch + '/' + key + '/' + i)) return; taken.add(ch + '/' + key + '/' + i);
+        const t = lands(s, r, i) ? len - HAIR : Math.round((i + (i % 2 && style.sub !== 3 ? s.swing ?? style.swing ?? 0 : 0)) * step); if (!v || t >= len || taken.has(ch + '/' + key + '/' + i)) return; taken.add(ch + '/' + key + '/' + i);
         add(at + t, 2, [0x90 | ch, key, Math.max(1, Math.min(127, Math.round(v)))]); add(Math.min(at + t + Math.min(step, 120) - 10, at + len - 1), 0, [0x80 | ch, key, 64]);
       }); }
       at += len;
@@ -65,5 +68,5 @@
     const start = at; push(Uint8Array.from(dir)); push(Uint8Array.from([0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...l16(files.length), ...l16(files.length), ...l32(dir.length), ...l32(start), 0, 0]));
     const all = new Uint8Array(at); for (const b of out) { all.set(b, size); size += b.length; } return all;
   }
-  root.BeatStyle = { write, zip, zipAll, plain, ORDER, KITS, NOTES, SOUNDS, noteOf, partOf, kitOf, VOLUME };
+  root.BeatStyle = { write, zip, zipAll, plain, ORDER, KITS, NOTES, SOUNDS, noteOf, partOf, kitOf, lands, HAIR, VOLUME };
 })(globalThis);

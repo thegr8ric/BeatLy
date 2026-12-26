@@ -77,6 +77,12 @@ test('the two rhythm parts can use different kits, and it survives opening the f
   assert.deepEqual(kits({ kit: 91, kit2: 16 }), [[9, 91], [10, 16]]); assert.deepEqual(kits({ kit: 8 }), [[9, 8], [10, 8]]);
   const r = O.read(Y.write({ name: 'x', bpm: 100, meter: 4, sub: 4, sections, kit: 91, kit2: 16 })); assert.deepEqual([r.kit, r.kit2], [91, 16]); assert.deepEqual(r.part, { kick: 2, snare: 1, rim: 1, congah: 1, tamb: 1, timbh: 1 }); assert.deepEqual(r.sections['Main A'].grid, sections['Main A'].grid);
 });
+test('rolls end in a cymbal on the next one, and it survives opening the file again', () => {
+  const d = Y.write({ name: 'x', bpm: 100, meter: 4, sub: 4, kit: 0, sections: s.sections }), f = read(d), marks = f.ev.filter(e => e.type === 6), r = O.read(d);
+  for (const n of ['Fill In AA', 'Fill In BB', 'Fill In CC', 'Fill In DD', 'Intro A']) { const k = marks.findIndex(m => m.data.toString() === n), end = marks[k + 1].t; assert.equal(f.ev.filter(e => e.cmd === 9 && e.a === 49 && end - e.t === 20).length, 1, n); assert.ok(r.sections[n].land, n); assert.equal(r.sections[n].grid.crash.at(-1), s.sections[n].grid.crash.at(-1)); }
+  for (const n of ['Main A', 'Main B', 'Main C', 'Main D']) assert.ok(!s.sections[n].land && !s.sections[n].grid.crash.some(Boolean), n);
+  const back = O.read(O.patch(d, r, ['Fill In DD'])); assert.deepEqual(back.sections['Fill In DD'], r.sections['Fill In DD']);
+});
 test('refuses a file that is not a style', () => { assert.throws(() => O.read(new Uint8Array(400))); });
 test('keeps the swing in the style, and leaves a straight song straight', () => {
   assert.equal(s.swing, 0);

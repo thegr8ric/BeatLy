@@ -28,7 +28,7 @@ Styles use Yamaha's SFF1 format. The drum kit goes on Rhythm 2 (channel 10) and 
 - **Percussion.** Congas, bongos, cowbell, shaker, clap and rim get rows of their own when a song has them. Press + Drum to add any of them, or timbales and tambourine, yourself.
 - **Kit and Sounds.** BeatLy picks the keyboard kit, snare and toms closest to the song. Change any of them, and playback follows.
 - **Two kits.** The kick plays on Rhythm 2 and everything else on Rhythm 1. Each can use its own kit, and the 1 or 2 beside a drum moves it across. Yamaha allows drum kits on those two parts only.
-- **Fills.** Rolls come from the song. When it has none that work, BeatLy makes one in its style. Main A opens on the rim, and the snare joins at B.
+- **Fills.** Rolls come from the song. When it has none that work, BeatLy makes one in its style. Every roll ends in a cymbal on the next one. Main A opens on the rim, and the snare joins at B.
 - **Volume.** Sets how loud the drums sit on the keyboard. Open a style made for your keyboard and press Match to copy its level.
 - **Open a style.** A `.sty` opens too. Change its drums and save: everything else in the file stays as it was.
 - **Several songs.** Open many at once, then Save all.

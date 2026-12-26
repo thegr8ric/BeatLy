@@ -127,7 +127,7 @@
     return new Promise((ok, no) => { const id = ++job, w = engine(); w.onerror = no; w.onmessage = e => { if (e.data.id !== id) return; if (e.data.p != null) { if (!quietly) progress(e.data.p < .7 ? 'Listening' : 'Finding the drums', .12 + .86 * e.data.p); } else if (e.data.error) no(e.data.error); else ok(e.data.song); }; w.postMessage({ x, opts, id }, x ? [x.buffer] : []); });
   }
   const late = s => st.sub === 3 ? 0 : s.swing ?? st.swing ?? 0;
-  const EAR = 5; // goes up when the converter hears better, so older songs can be offered another listen
+  const EAR = 6; // goes up when the converter hears better, so older songs can be offered another listen
   const put = song => Object.assign(st, facts(song)), facts = song => ({ ear: EAR, found: Math.round(song.bpm), bpm: Math.round(song.bpm), sub: song.sub, meter: song.meter, unit: song.unit, time: song.time, swing: song.swing, swaps: song.swaps, shift: song.shift, tracked: song.tracked, clarity: song.clarity, bars: pack(song), sections: song.sections });
   const pickFile = () => { ready(); all('dialog[open]').forEach(d => d.close()); $('file').click(); };
   const decode = async f => new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, E.SR).decodeAudioData(await f.arrayBuffer());
@@ -243,7 +243,7 @@
     ready(); const s = sec(), m = effMode(), p = songPart(), n = s.bars * steps(), dur = m === 'drums' ? s.bars * st.meter * st.unit * 60 / st.bpm : p.t1 - p.t0, i0 = at % n, me = playing = { m, p, n, dur, t0: ac.currentTime + .06 - i0 / n * dur, next: i0, src: [] };
     const out = me.out = ac.createGain(); out.connect(ac.destination); me.lag = ac.outputLatency || ac.baseLatency || 0;
     if (m !== 'drums') { const b = ac.createBufferSource(); b.buffer = buffer; b.loop = true; b.loopStart = p.t0; b.loopEnd = p.t1; const g = ac.createGain(); g.gain.value = m === 'both' ? .5 : .9; b.connect(g).connect(out); b.start(ac.currentTime + .06, p.t0 + i0 / n * dur); me.src.push(b); }
-    const tick = () => { if (playing !== me) return; const g = sec().grid; while (me.t0 + me.next * dur / n < ac.currentTime + .15) { const i = me.next % n, t = me.t0 + (me.next + (i % 2 ? late(sec()) : 0)) * dur / n; if (m !== 'song') for (const r of E.ROWS) if (g[r][i] && !off(r)) hit(r, g[r][i], Math.max(t, ac.currentTime), out); me.next++; } };
+    const tick = () => { if (playing !== me) return; const g = sec().grid; while (me.t0 + me.next * dur / n < ac.currentTime + .15) { const i = me.next % n, t = me.t0 + (me.next + (i % 2 ? late(sec()) : 0)) * dur / n; if (m !== 'song') for (const r of E.ROWS) if (g[r][i] && !off(r)) hit(r, g[r][i], Math.max(Y.lands(sec(), r, i) ? me.t0 + (me.next + 1) * dur / n - .02 : t, ac.currentTime), out); me.next++; } };
     me.timer = setInterval(tick, 30); tick(); me.shown = -1; $('head').classList.add('on'); $('play').classList.add('on'); $('play').setAttribute('aria-label', 'Stop');
     const frame = () => {
       if (playing !== me) return; const el = Math.max(0, ac.currentTime - me.lag - me.t0) % dur, f = el / dur * n, i = Math.min(n - 1, Math.floor(f)); me.i = i;
@@ -371,7 +371,7 @@
   const saver = hosted ? Promise.resolve(window.claude.use('downloads')).catch(() => null) : null;
   const nameOf = st => Y.plain(st.name, 24).replace(/^\.+/, '') || 'BeatLy';
   async function bytes(st) {
-    const sections = Object.fromEntries(Object.entries(st.sections).map(([k, s]) => [k, { bars: s.bars, grid: Object.fromEntries(E.ROWS.filter(r => !(st.mute && st.mute[r])).map(r => [r, s.grid[r]])) }]));
+    const sections = Object.fromEntries(Object.entries(st.sections).map(([k, s]) => [k, { bars: s.bars, land: s.land, grid: Object.fromEntries(E.ROWS.filter(r => !(st.mute && st.mute[r])).map(r => [r, s.grid[r]])) }]));
     if (!st.style) return Y.write({ name: nameOf(st), bpm: st.bpm, meter: st.meter, unit: st.unit, sub: st.sub, swing: st.swing, kit: st.kit, kit2: st.kit2, volume: volume(st), part: st.part, sounds: st.sounds, sections });
     const f = (await db.get('files', st.id))?.file; if (!f) throw Error('the original style is gone'); return BeatOpen.patch(await f.arrayBuffer(), { ...st, sections }, st.mute || st.moved ? Object.keys(sections) : st.changed || []);
   }

@@ -33,7 +33,8 @@
     for (const p of parts) {
       const steps = meter * sub, bars = Math.max(1, Math.round((p.to - p.t) / beat / meter)), grid = root.BeatEngine.blank(steps * bars);
       for (const e of p.notes) { const s = Math.min(steps * bars - 1, Math.round((e.t - p.t) / beat * sub)), r = ROW[e.a]; grid[r][s] = Math.max(grid[r][s], e.v); (part[r] = part[r] || [0, 0, 0])[p.map[e.ch]]++; const u = used[r] = used[r] || {}; u[e.a] = (u[e.a] || 0) + 1; }
-      sections[p.name] = { grid, bars, from: 0, used: 0, origin: 'style' };
+      const land = p.notes.some(e => ROW[e.a] === 'crash' && p.to - e.t <= f.ppq * Y.HAIR / 480 + 1);
+      sections[p.name] = { grid, bars, ...(land ? { land: 1 } : {}), from: 0, used: 0, origin: 'style' };
     }
     for (const r in part) part[r] = part[r][1] > part[r][2] ? 1 : 2;
     // which key each drum mostly plays, so added hits sound like the ones already there
@@ -54,7 +55,7 @@
     marks.forEach((m, i) => {
       if (!changed.includes(m.text) || !st.sections[m.text]) return; const to = marks[i + 1] ? marks[i + 1].t : last, map = f.ctab[m.text] || { 8: 1, 9: 2 }, chan = n => { const c = Object.keys(map).find(c => map[c] === n); return c == null ? +Object.keys(map)[0] : +c; };
       f.ev.forEach((e, k) => { if ((e.cmd === 9 || e.cmd === 8) && e.t >= m.t && e.t < to && map[e.ch] && ROW[e.a]) drop.add(k); });
-      for (const r in KEYS) (st.sections[m.text].grid[r] || []).forEach((v, s) => { if (!v) return; const t = m.t + Math.round(s * f.ppq * (st.unit || 1) / st.sub), ch = chan(Y.partOf(r, st.part)), key = Y.noteOf(r, st.sounds); if (t >= to) return; add.push({ t, raw: [0x90 | ch, key, Math.round(v)] }, { t: Math.min(to - 1, t + Math.max(1, Math.round(f.ppq / 5))), off: 1, raw: [0x80 | ch, key, 64] }); });
+      for (const r in KEYS) (st.sections[m.text].grid[r] || []).forEach((v, s) => { if (!v) return; const t = Y.lands(st.sections[m.text], r, s) ? to - Math.round(f.ppq * Y.HAIR / 480) : m.t + Math.round(s * f.ppq * (st.unit || 1) / st.sub), ch = chan(Y.partOf(r, st.part)), key = Y.noteOf(r, st.sounds); if (t >= to) return; add.push({ t, raw: [0x90 | ch, key, Math.round(v)] }, { t: Math.min(to - 1, t + Math.max(1, Math.round(f.ppq / 5))), off: 1, raw: [0x80 | ch, key, 64] }); });
     });
     // note ends go first, then what the file had at that moment, then new hits
     const all = f.ev.map((e, k) => ({ t: e.t, o: 1, k, raw: e.type === 0x51 ? [255, 0x51, 3, us >> 16 & 255, us >> 8 & 255, us & 255] : e.raw, gone: drop.has(k), end: e.type === 0x2F })).filter(e => !e.gone).concat(add.map((e, k) => ({ t: e.t, o: e.off ? 0 : 2, k, raw: e.raw }))).sort((a, b) => a.t - b.t || (a.end ? 1 : 0) - (b.end ? 1 : 0) || a.o - b.o || a.k - b.k), trk = []; let at = 0; for (const e of all) { trk.push(...vlq(e.t - at), ...e.raw); at = e.t; }
