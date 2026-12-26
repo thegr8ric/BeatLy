@@ -38,7 +38,7 @@
     for (const n of names) {
       const s = style.sections[n], len = s.bars * bar, taken = new Set(); add(at, 1, meta(6, text(n)));
       for (const r in NOTES) { const ch = 7 + partOf(r, style.part), key = noteOf(r, style.sounds); (s.grid[r] || []).forEach((v, i) => {
-        const t = i * step; if (!v || t >= len || taken.has(ch + '/' + key + '/' + i)) return; taken.add(ch + '/' + key + '/' + i);
+        const t = Math.round((i + (i % 2 && style.sub !== 3 ? s.swing ?? style.swing ?? 0 : 0)) * step); if (!v || t >= len || taken.has(ch + '/' + key + '/' + i)) return; taken.add(ch + '/' + key + '/' + i);
         add(at + t, 2, [0x90 | ch, key, Math.max(1, Math.min(127, Math.round(v)))]); add(Math.min(at + t + Math.min(step, 120) - 10, at + len - 1), 0, [0x80 | ch, key, 64]);
       }); }
       at += len;

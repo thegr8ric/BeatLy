@@ -24,6 +24,7 @@ Styles use Yamaha's SFF1 format. The drum kit goes on Rhythm 2 (channel 10) and 
 - **Swap (X).** Tries another intro, fill, beat, break or ending from the same song.
 - **Beats.** 2/4 to 7/4, 5/8, 6/8, 7/8 and 9/8. BeatLy picks one, and you can change it.
 - **Changing tempo.** Players who speed up or slow down are followed, then evened out.
+- **Swing.** A swung or shuffled song keeps its swing, in playback and in the style. Everything is still in time.
 - **Percussion.** Congas, bongos, cowbell, shaker, clap and rim get rows of their own when a song has them.
 - **Kit and Sounds.** BeatLy picks the keyboard kit, snare and toms closest to the song. Change any of them, and playback follows.
 - **Volume.** Sets how loud the drums sit on the keyboard. Open a style made for your keyboard and press Match to copy its level.

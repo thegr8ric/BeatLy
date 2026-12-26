@@ -310,7 +310,7 @@
     // Sixteenths in 6/8 only when someone plays them.
     if (unit === 1.5) { const fine = hits(S, beats, 6); let on = 0, odd = 0; for (let i = 0; i < fine.n; i++) if (Math.max(fine.kick[i], fine.back[i], fine.hat[i], fine.open[i]) >= .5) { on++; odd += i % 2; } sub = opts.sub === 6 || opts.sub == null && odd > on * .08 ? 6 : 3; h = sub === 6 ? fine : hits(S, beats, 3); }
     if (unit === .5) { const fine = []; beats.forEach((b, i) => { fine.push(b); if (i + 1 < beats.length) fine.push((b + beats[i + 1]) / 2); }); beats = fine; sub = 2; h = hits(S, beats, sub); }
-    let line = barStarts(S, h, beats, sub, meter);
+    const line = barStarts(S, h, beats, sub, meter); if (CH.hold) line.pos = hold(h, line.pos, meter, sub);
     const shift = (Math.floor(half / 2) % meter + meter) % meter; if (half % 2) { beats = beats.slice(1).map((b, i) => (b + beats[i]) / 2); h = hits(S, beats, sub); }
     const steps = meter * sub, collect = h => { const bars = []; for (let k = 0; k + meter < beats.length; k++) {
       if (line.pos[k] !== shift) continue; let ok = true; for (let j = 1; j < meter; j++) if (line.pos[k + j] !== (shift + j) % meter) ok = false; if (!ok) continue;
@@ -319,8 +319,41 @@
     } return tidy(bars); };
     let bars = collect(h), built = build(bars, steps, sub, meter);
     if (S.mind && bars.length > 7) { const P = relearn(S, gridOf(beats, sub), { bars, steps, parts: built.parts }); bars = collect(h = hits({ ...S, P }, beats, sub)); built = build(bars, steps, sub, meter); }
-    const bpm = rate * (unit === 1.5 ? 1.5 : 1);
-    return { bpm: Math.round(bpm * 100) / 100, tracked: unit === 1.5 ? rate : best.bpm, steady: best.steady, mind: S.mind && notes(S, gridOf(beats, sub), bars, steps), sub, meter, unit, time, steps, shift: half, bars, clarity: clear(h, sub), sounds: sounds(S, gridOf(beats, sub), bars, steps), ...built };
+    const bpm = rate * (unit === 1.5 ? 1.5 : 1), swing = sub === 3 ? 0 : lilt(S, bars, steps); if (sub !== 3) for (const k in built.sections) { const q = built.sections[k]; if (!k.startsWith('Main') || q.origin !== 'song') continue; const l = built.parts.label; q.swing = lilt(S, bars.filter((_, i) => l[i] === l[q.from]), steps, swing); }
+    return { swing, bpm: Math.round(bpm * 100) / 100, tracked: unit === 1.5 ? rate : best.bpm, steady: best.steady, mind: S.mind && notes(S, gridOf(beats, sub), bars, steps), sub, meter, unit, time, steps, shift: half, bars, clarity: clear(h, sub), sounds: sounds(S, gridOf(beats, sub), bars, steps), ...built };
+  }
+  /* With a kick on every beat, nothing says where a bar starts except the pattern on top. Bands also drop or add a beat live.
+     While the same pattern goes on, its bars must keep starting at the same place in it, so a slip shows up as the pattern turned round. */
+  /* How late the steps between land, as a share of a step: 0 is straight, a third is a full shuffle. Quantizing keeps every
+     hit in time, and this keeps the feel. Less than a tenth is only how players and recordings are. */
+  function lilt(S, bars, steps, other = 0) {
+    const C = net.drums.length, on = [], off = []; for (const r of ['kick', 'snare', 'rim', 'hat', 'shaker', 'congah', 'congal']) {
+      const c = net.drums.indexOf(r), two = [[], []]; if (c < 0) continue; for (const b of bars) { const w = (b.t1 - b.t0) * FPS / steps; for (let s = 0; s < steps; s++) if (b.soft[r][s] >= .6) { const t = b.t0 * FPS + s * w, a = Math.round(t), reach = Math.max(2, Math.round(w * .45)); let q = a; for (let k = a - reach; k <= a + reach; k++) if (k >= 0 && k < S.T && S.P[k * C + c] > S.P[Math.min(q, S.T - 1) * C + c]) q = k; two[s % 2].push((q - t) / w); } }
+      if (two[0].length > 5 && two[1].length > 5) { const m = pct(two[0], .5); for (const v of two[1]) on.push(v - m); }
+      else if (r === 'snare' && two[1].length > 20) for (const v of two[1]) off.push(v);
+    }
+    const l = on.length >= 24 ? on : off.length >= 24 ? off : null; if (!l) return other; const m = pct(l, .5); return m < .11 ? 0 : Math.min(.34, Math.round(m * 100) / 100);
+  }
+  const SEBENE = [...'...x..x...xx....'].map(c => c === 'x' ? 1 : 0);
+  function hold(h, pos, meter, sub) {
+    const n = pos.length, rows = ['kick', 'snare', 'clap', 'rim', 'hat', 'open', 'ride'].filter(r => h[r]), hop = meter * 4, wide = meter * 8, K = rows.length * sub; if (n < wide * 3) return pos;
+    const face = from => { const o = Array.from({ length: meter }, () => new Float32Array(K)); let c = 0; for (let k = from; k + meter <= Math.min(n, from + wide); k += meter) { c++; for (let p = 0; p < meter; p++) rows.forEach((r, i) => { for (let q = 0; q < sub; q++) o[(k + p) % meter][i * sub + q] += h[r][(k + p) * sub + q]; }); } for (let i = 0; i < K; i++) { let m = 0; for (const a of o) m += a[i] / meter; for (const a of o) a[i] = (a[i] - m) / c; } return o; };
+    const near = (a, b, z) => { let x = 0, y = 1e-6, w = 1e-6; for (let p = 0; p < meter; p++) for (let i = 0; i < K; i++) { const u = a[p][i], v = b[(p + z) % meter][i]; x += u * v; y += u * u; w += v * v; } return x / Math.sqrt(y * w); };
+    const W = []; for (let k = 0; k + wide <= n; k += hop) W.push(face(k)); const turn = [0], part = [0]; let ref = [W[0]], odd = 0;
+    const mid = () => { const o = Array.from({ length: meter }, () => new Float32Array(K)); for (const f of ref) for (let p = 0; p < meter; p++) for (let i = 0; i < K; i++) o[p][i] += f[p][i]; return o; };
+    // turned by z, beat p of this stretch lies where beat p + z lies in the pattern so far
+    for (let i = 1; i < W.length; i++) {
+      const m = mid(), last = turn[i - 1], at = Array.from({ length: meter }, (_, z) => near(W[i], m, z)), top = at.indexOf(Math.max(...at)), next = W[i + 1] && Array.from({ length: meter }, (_, z) => near(W[i + 1], m, z)); let z = last, p = part[i - 1];
+      if (top !== last && at[top] > CH.hold && at[top] > at[last] + .3 && next && next[top] > CH.hold && next[top] > next[last] + .3) z = top;
+      if (Math.max(...at) < .35) { if (++odd > 2) { p++; ref = []; odd = 0; } } else odd = 0;
+      turn.push(z); part.push(p); if (!ref.length || at[z] > .35) { const f = W[i]; ref.push(Array.from({ length: meter }, (_, q) => f[(q - z + meter) % meter])); if (ref.length > 6) ref.shift(); }
+    }
+    const which = k => Math.min(W.length - 1, Math.max(0, Math.round((k - wide / 2) / hop))), out = pos.slice ? pos.slice() : Array.from(pos), sets = {}; for (let k = 0; k < n; k++) (sets[part[which(k)]] = sets[part[which(k)]] || []).push(k);
+    for (const p in sets) { if (sets[p].length < wide * 2) continue; const vote = new Array(meter).fill(0); for (const k of sets[p]) vote[(pos[k] - k - turn[which(k)] + (Math.ceil(n / meter) + 2) * meter * 2) % meter]++; let v = vote.indexOf(Math.max(...vote));
+      // The snare of a sebene is a signature of its own, and it says where the bar starts.
+      if (meter === 4 && sub === 4) { const u = new Float32Array(16); for (const k of sets[p]) for (let q = 0; q < 4; q++) u[(k + turn[which(k)]) % 4 * 4 + q] += Math.max(h.snare[k * 4 + q], h.rim ? h.rim[k * 4 + q] : 0); const m = u.reduce((a, b) => a + b, 0) / 16, sd = Math.sqrt(u.reduce((a, b) => a + (b - m) ** 2, 0)) || 1, fit = [0, 1, 2, 3].map(z => { let t = 0; for (let x = 0; x < 16; x++) t += (u[(x + z * 4) % 16] - m) * (SEBENE[x] - .25); return t / sd / Math.sqrt(3); }), top = Math.max(...fit), other = Math.max(...fit.filter(x => x !== top)); if (top > CH.signature && top > other + .3) v = (4 - fit.indexOf(top)) % 4; }
+      for (const k of sets[p]) out[k] = (k + turn[which(k)] + v) % meter; }
+    return out;
   }
   // What the network noticed at every step, packed small, so a later correction can teach it something.
   function notes(S, grid, bars, steps) { const h = net.h, f = new Float32Array(bars.length * steps * h), C = net.drums.length; bars.forEach((b, k) => { for (let s = 0; s < steps; s++) { const c = Math.round(grid[b.at + s]); let t = Math.min(c, S.T - 1), top = -1; for (let q = Math.max(0, c - 2); q <= c + 2 && q < S.T; q++) { let m = 0; for (let i = 0; i < C; i++) m += S.P[q * C + i]; if (m > top) { top = m; t = q; } } f.set(S.mind.subarray(t * h, t * h + h), (k * steps + s) * h); } }); let scale = 1e-6; for (const v of f) if (v > scale) scale = v; return { h, scale, data: Uint8Array.from(f, v => Math.round(v / scale * 255)) }; }
@@ -367,16 +400,16 @@
   }
   /* A rim, a conga or a snare deep in a busy band never sounds certain on any one hit. But when it lands in the same places
      bar after bar and nowhere else, it is there. This looks for that over all the bars that share a beat. */
-  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ n: 6, lift: .1, times: 2.2, sure: 1.85, apart: 2.5, same: .6, hand: .16, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
+  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ n: 6, lift: .1, times: 2.2, sure: 1.85, apart: 2.5, same: .6, hand: .16, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
   /* Kicks, snares and toms throw a faint shadow on the rows of quieter drums, and it repeats just as neatly as a real part.
      A quiet drum that is really there is also heard between them, so that is where its place in the band is measured. */
   const PLACE = { rim: .06, shaker: .12, cowbell: .15, congah: .115, congal: .115, bongoh: .115, bongol: .115 }, SKINS = ['congah', 'congal', 'bongoh', 'bongol'];
   function room(bars) {
     const out = {}; for (const set of [['rim'], ['shaker'], ['cowbell'], SKINS]) { let t = 0, c = 0; for (const { soft, raw } of bars) if (raw) for (let s = 0; s < soft.kick.length; s++) if (soft.kick[s] < .15 && soft.snare[s] < .15 && soft.tomh[s] < .15 && soft.toml[s] < .15) { let m = 0; for (const r of set) m = Math.max(m, raw[r][s]); t += m; c++; } for (const r of set) out[r] = c ? t / c : 0; } return out;
   }
+  const like = (a, b) => { const m = l => l.reduce((x, y) => x + y, 0) / l.length, p = m(a), q = m(b); let x = 0, y = 1e-9, z = 1e-9; for (let i = 0; i < a.length; i++) { x += (a[i] - p) * (b[i] - q); y += (a[i] - p) ** 2; z += (b[i] - q) ** 2; } return x / Math.sqrt(y * z); };
   function chorus(odd, avg, near) {
     if (odd[0].length + odd[1].length < CH.n * 2 || odd[0] === odd[1]) return; const n = avg[0].kick.length, half = (l, h) => l.filter((_, i) => l.length < 4 || (i < l.length / 2) === h), prof = (r, pick) => { const o = new Float32Array(n * 2); odd.forEach((l, p) => { const q = pick(l); for (const b of q) for (let s = 0; s < n; s++) o[p * n + s] += b[r][s] / q.length; }); return o; };
-    const like = (a, b) => { const m = l => l.reduce((x, y) => x + y, 0) / l.length, p = m(a), q = m(b); let x = 0, y = 1e-9, z = 1e-9; for (let i = 0; i < a.length; i++) { x += (a[i] - p) * (b[i] - q); y += (a[i] - p) ** 2; z += (b[i] - q) ** 2; } return x / Math.sqrt(y * z); };
     const found = [], foot = Float32Array.from({ length: n * 2 }, (_, i) => avg[i / n | 0].kick[i % n]), bright = Float32Array.from({ length: n * 2 }, (_, i) => { const a = avg[i / n | 0], s = i % n; return Math.max(a.hat[s], a.open[s], a.ride[s]); });
     for (const r of QUIET) {
       if (near[r] < PLACE[r] * CH.place) continue;
@@ -400,7 +433,7 @@
   // ---------- style sections ----------
   // Kick and snare lead; the rim and the hand percussion lie behind them.
   // Every drum has one loudness, so no hit jumps out. Hits only differ when someone changes them by hand.
-  const LEVEL = { kick: 112, snare: 110, clap: 100, rim: 66, tomh: 102, toml: 104, hat: 76, open: 82, ride: 80, crash: 104, shaker: 70, cowbell: 72, congah: 76, congal: 78, bongoh: 74, bongol: 76 };
+  const LEVEL = { kick: 112, snare: 110, clap: 100, rim: 66, tomh: 102, toml: 104, hat: 76, open: 82, ride: 68, crash: 104, shaker: 70, cowbell: 72, congah: 76, congal: 78, bongoh: 74, bongol: 76 };
   const blank = steps => { const g = {}; for (const r of ROWS) g[r] = new Array(steps).fill(0); return g; };
   function toGrid(softs, steps, toms) {
     const g = blank(steps * softs.length);
@@ -428,10 +461,10 @@
     }
     /* A long stretch can keep its kick while the band around it changes: a snare comes in, the hats move to the ride. Where
        the drums in use change for good, it becomes two parts. */
-    const busy = bars.map(b => ROWS.map(r => { let t = 0; for (const v of (b.raw && b.raw[r]) || b.soft[r]) t += v; return t; }));
+    const SNARES = new Set(['kick', 'snare', 'clap', 'rim', 'congah', 'congal', 'cowbell']), face = bars.map(b => { const o = new Float32Array(ROWS.length * steps); ROWS.forEach((r, k) => { const v = b.raw && b.raw[r] || b.soft[r], w = SNARES.has(r) ? 1 : .5; for (let s = 0; s < steps; s++) o[k * steps + s] = v[s] * w; }); return o; });
     for (let g = 0; g < groups.length && groups.length < 9; g++) {
-      const m = groups[g].m.sort((a, b) => a - b), N = m.length; if (N < 24) continue; let top = CH.split, at = 0; const tot = ROWS.map((_, k) => m.reduce((a, i) => a + busy[i][k], 0)), left = ROWS.map(() => 0);
-      for (let c = 1; c < N; c++) { let d = 0, w = 1e-6; ROWS.forEach((_, k) => { left[k] += busy[m[c - 1]][k]; const a = left[k] / c, b = (tot[k] - left[k]) / (N - c); d += Math.abs(a - b); w += Math.max(a, b); }); if (c >= 10 && N - c >= 10 && d / w > top) { top = d / w; at = c; } }
+      const m = groups[g].m.sort((a, b) => a - b), N = m.length, K = ROWS.length * steps; if (N < 24) continue; let top = CH.split, at = 0; const tot = new Float32Array(K), left = new Float32Array(K); for (const i of m) for (let k = 0; k < K; k++) tot[k] += face[i][k];
+      for (let c = 1; c < N; c++) { let d = 0, w = 1e-6; const f = face[m[c - 1]]; for (let k = 0; k < K; k++) { left[k] += f[k]; const a = left[k] / c, b = (tot[k] - left[k]) / (N - c); d += Math.abs(a - b); w += Math.max(a, b); } if (c >= 10 && N - c >= 10 && d / w - .5 / Math.sqrt(Math.min(c, N - c)) > top) { top = d / w - .5 / Math.sqrt(Math.min(c, N - c)); at = c; } }
       if (!at) continue; const part = l => { const c = new Float32Array(wide[0].length); for (const i of l) for (let k = 0; k < c.length; k++) c[k] += wide[i][k] / l.length; return { m: l, c }; }; groups.splice(g, 1, part(m.slice(0, at)), part(m.slice(at))); g--;
     }
     const label = new Int16Array(n).fill(-1); groups.sort((a, b) => b.m.length - a.m.length); groups.forEach((g, i) => { for (const m of g.m) label[m] = i; });
@@ -473,9 +506,15 @@
       chorus(odd.map(l => l.map(b => raws.get(b))), avg, near);
       /* Bands vary from bar to bar, and an average keeps only what never changes. So the part is copied from a real pair of
          bars: the pair with the most drums clearly played. The other bars only have a veto, on hits that none of them share. */
+      const usual = avg.map(a => Object.fromEntries(ROWS.map(r => [r, a[r].slice()])));
       let from = long[0], bd = -1e9; const shared = (r, s, q) => avg[q][r][s] >= (PLACE[r] ? CH.faint : CH.share), own = (i, q) => { let v = 0; for (const r of ROWS) if (r !== 'crash') for (let s = 0; s < steps; s++) if (soft[i][r][s] >= .5) v += shared(r, s, q) ? (FULL[r] || 1) : -.7; else if (avg[q][r][s] >= .6) v -= .5; return v; };
       for (const r of runs) for (let q = 0; q + 1 < r.length; q += 2) if (r[q + 1] === r[q] + 1) { const v = own(r[q], 0) + own(r[q + 1], 1); if (v > bd) { bd = v; from = r[q]; } }
       if (bd > -1e9) for (let q = 0; q < 2; q++) { const b = soft[from + q], a = avg[q]; for (const r of ROWS) for (let s = 0; s < steps; s++) if (b[r][s] >= .5 && shared(r, s, q)) a[r][s] = Math.max(a[r][s], b[r][s]); else if (b[r][s] < .3 && a[r][s] < .56) a[r][s] = Math.min(a[r][s], .49); for (let s = 0; s < steps; s++) one(a, s); }
+      // Players decorate, so the copied bar can hold a snare that belongs to that bar alone. What the other bars hold strongest stays.
+      if (CH.agree) for (const r of ['snare', 'clap', 'rim']) {
+        const p = usual.map(a => a[r]), same = like(p[0], p[1]) > .7, lvl = (q, s) => same ? (p[0][s] + p[1][s]) / 2 : p[q][s], hit = []; for (let q = 0; q < 2; q++) for (let s = 0; s < steps; s++) if (avg[q][r][s] >= .5) hit.push(lvl(q, s)); if (hit.length < 4) continue; hit.sort((x, y) => x - y); const mid = hit[hit.length >> 1];
+        for (let q = 0; q < 2; q++) for (let s = 0; s < steps; s++) { const v = lvl(q, s); if (avg[q][r][s] >= .5 && v < mid * CH.lone) avg[q][r][s] = .39; else if (avg[q][r][s] < .5 && v >= mid * CH.agree && v > CH.least) avg[q][r][s] = .64; } for (const a of avg) for (let s = 0; s < steps; s++) one(a, s);
+      }
       // A shaker that only ever plays along with the hats, and is hardly heard elsewhere, is the hats' own hiss.
       if (near.shaker < CH.hiss) { let on = 0, all = 0; for (const b of avg) for (let s = 0; s < steps; s++) if (b.shaker[s] >= .5) { all++; if (Math.max(b.hat[s], b.open[s], b.ride[s]) >= .5) on++; } if (on >= all * .75) for (const b of avg) for (let s = 0; s < steps; s++) b.shaker[s] = Math.min(b.shaker[s], .39); }
       // the crash that opens a section belongs to the fill before it, not to a loop

@@ -66,3 +66,8 @@ test('opens a style, and saving it again only changes the part that was edited',
 });
 
 test('refuses a file that is not a style', () => { assert.throws(() => O.read(new Uint8Array(400))); });
+test('keeps the swing in the style, and leaves a straight song straight', () => {
+  assert.equal(s.swing, 0);
+  const grid = E.blank(16); grid.hat[0] = grid.hat[1] = 80; const at = swing => { const d = Y.write({ name: 'a', bpm: 100, meter: 4, sub: 4, kit: 0, swing, sections: { 'Main A': { grid, bars: 1 } } }); let n = 0; for (let i = 0; i < d.length - 2; i++) if (d[i] >= 0x90 && d[i] <= 0x9F && d[i + 1] === 42) n = Buffer.from(d.slice(i - 2, i + 3)).toString('hex') + n; return n; };
+  assert.notEqual(at(0), at(.3));
+});

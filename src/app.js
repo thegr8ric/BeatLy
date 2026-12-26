@@ -125,8 +125,9 @@
   function hearing(x, opts, quietly) {
     return new Promise((ok, no) => { const id = ++job, w = engine(); w.onerror = no; w.onmessage = e => { if (e.data.id !== id) return; if (e.data.p != null) { if (!quietly) progress(e.data.p < .7 ? 'Listening' : 'Finding the drums', .12 + .86 * e.data.p); } else if (e.data.error) no(e.data.error); else ok(e.data.song); }; w.postMessage({ x, opts, id }, x ? [x.buffer] : []); });
   }
-  const EAR = 3; // goes up when the converter hears better, so older songs can be offered another listen
-  const put = song => Object.assign(st, facts(song)), facts = song => ({ ear: EAR, found: Math.round(song.bpm), bpm: Math.round(song.bpm), sub: song.sub, meter: song.meter, unit: song.unit, time: song.time, swaps: song.swaps, shift: song.shift, tracked: song.tracked, clarity: song.clarity, bars: pack(song), sections: song.sections });
+  const late = s => st.sub === 3 ? 0 : s.swing ?? st.swing ?? 0;
+  const EAR = 4; // goes up when the converter hears better, so older songs can be offered another listen
+  const put = song => Object.assign(st, facts(song)), facts = song => ({ ear: EAR, found: Math.round(song.bpm), bpm: Math.round(song.bpm), sub: song.sub, meter: song.meter, unit: song.unit, time: song.time, swing: song.swing, swaps: song.swaps, shift: song.shift, tracked: song.tracked, clarity: song.clarity, bars: pack(song), sections: song.sections });
   const pickFile = () => { ready(); all('dialog[open]').forEach(d => d.close()); $('file').click(); };
   const decode = async f => new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, E.SR).decodeAudioData(await f.arrayBuffer());
   const mono = buf => { const x = new Float32Array(buf.length); for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += d[i] / buf.numberOfChannels; } return x; };
@@ -144,7 +145,7 @@
   // Listens to a song without leaving the one on the screen.
   async function quiet(file, show) {
     const id = file.name + '|' + file.size, old = await db.get('songs', id); if (old && good(old.st) && (old.st.ear || 1) >= EAR) { if (show) await load(old.st, file); return true; }
-    let made, mind; if (isStyle(file)) made = await fromStyle(file, id); else { while (busy) await new Promise(r => setTimeout(r, 200)); const buf = await decode(file); if (buf.duration < 8 || buf.duration > 1200) return false; const song = await listen(mono(buf), await opts(), true); if (!song || !song.bars.length) return false; heard = id; mind = song.mind; made = record(song, id, file, buf.duration); }
+    let made, mind; if (isStyle(file)) made = await fromStyle(file, id); else { while (busy) await new Promise(r => setTimeout(r, 200)); const buf = await decode(file); if (buf.duration < 8 || buf.duration > 2400) return false; const song = await listen(mono(buf), await opts(), true); if (!song || !song.bars.length) return false; heard = id; mind = song.mind; made = record(song, id, file, buf.duration); }
     await db.put('files', { id, file, mind }); await db.put('songs', { id, at: Date.now(), st: made }); if (show) await load(made, file); return true;
   }
   const title = file => file.name.replace(/\.[^.]+$/, ''), opts = async () => ({ fixes: (await db.all('fixes')).filter(f => f.model === BeatModel.id).sort((a, b) => b.at - a.at).slice(0, 600) }), record = (song, id, file, dur) => Object.assign(example(), facts(song), { kit: song.sounds.kit, sounds: { ...song.sounds.notes }, match: { kit: song.sounds.kit, notes: song.sounds.notes, heard: song.sounds.heard } }, { id, file: file.name, dur, name: Y.plain(title(file), 24) || 'My style', tab: 'Main B' });
@@ -156,7 +157,7 @@
     const back = t => { busy = false; st = prior; view(st ? 'edit' : 'start'); progress('', 0); say(t, 'Open', pickFile); };
     try {
       if (isStyle(file)) { const s = await fromStyle(file, id); busy = false; await db.put('files', { id, file }); await load(s, file); if (s.volume) say('Match your songs to its volume', 'Match', () => matchTo(s.volume)); return; }
-      const buf = await decode(file); if (buf.duration < 8) return back('That song is too short'); if (buf.duration > 1200) return back('That file is over 20 minutes');
+      const buf = await decode(file); if (buf.duration < 8) return back('That song is too short'); if (buf.duration > 2400) return back('That file is over 40 minutes');
       progress('Listening', .1); const song = await listen(mono(buf), await opts()); if (!song || !song.bars.length) return back('No steady beat found');
       clearTimeout(keepT); loading = false; st = record(song, id, file, buf.duration); buffer = buf; peaks = outline(buf); heard = id; fresh();
       progress('Done', 1); buzz(12); await new Promise(r => setTimeout(r, calm.matches ? 0 : 380)); busy = false; view('edit'); render(); keep(); progress('', 0); mind = song.mind; db.put('files', { id, file, mind });
@@ -200,7 +201,7 @@
   const SKIN = { 60: [420, 20], 61: [300, 17], 62: [240, 42], 63: [230, 13], 64: [165, 11], 65: [330, 11], 66: [220, 9] };
   function voice(ac, key, kit) {
     const sr = ac.sampleRate, mk = (len, f) => { const b = ac.createBuffer(1, Math.ceil(len * sr), sr), d = b.getChannelData(0); let hp = 0, last = 0; const noise = c => { const n = Math.random() * 2 - 1; hp = c * (hp + n - last); last = n; return hp; }; for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = f(t, noise) * Math.min(1, (len - t) * 60); } return b; }, sin = p => Math.sin(2 * Math.PI * p), exp = Math.exp;
-    const metal = t => (Math.sign(sin(t * 3170)) + Math.sign(sin(t * 4211)) + Math.sign(sin(t * 5433)) + Math.sign(sin(t * 6907))) / 4, bell = (a, b, d) => mk(.3, t => (Math.sign(sin(a * t)) + Math.sign(sin(b * t))) * .22 * exp(-t * d)), wood = (f, d) => mk(.12, (t, n) => sin(f * t) * exp(-t * d) * .8 + n(.5) * exp(-t * 300) * .2), shake = (c, up, d, len = .16) => mk(len, (t, n) => n(c) * Math.min(1, t * up) * exp(-t * d) * .9);
+    const metal = t => (sin(t * 3173) + sin(t * 4019 + 1.3) + sin(t * 4787 + 2.1) + sin(t * 5381 + .7) + sin(t * 6263 + 2.9) + sin(t * 7127 + 1.9) + sin(t * 8089 + .4) + sin(t * 9311 + 2.4)) / 8, bell = (a, b, d) => mk(.3, t => (Math.sign(sin(a * t)) + Math.sign(sin(b * t))) * .22 * exp(-t * d)), wood = (f, d) => mk(.12, (t, n) => sin(f * t) * exp(-t * d) * .8 + n(.5) * exp(-t * 300) * .2), shake = (c, up, d, len = .16) => mk(len, (t, n) => n(c) * Math.min(1, t * up) * exp(-t * d) * .9);
     const old = kit === 25 || kit === 56 || kit === 60, plug = kit === 24 || kit === 27, big = kit === 16 || kit === 87 || kit === 4, soft = kit === 32 || kit === 40, wet = kit === 8 || kit === 86;
     const kick = (f, d, click) => mk(old ? .7 : .45, (t, n) => sin(f * t + (plug ? 4.5 : 2.6) * (1 - exp(-t * (plug ? 55 : 38)))) * exp(-t * d) + n(.6) * exp(-t * 300) * click), K = [old ? 44 : plug ? 58 : soft ? 52 : big ? 46 : 47, old ? 5 : big ? 7 : soft ? 12 : 9, old ? .1 : big ? .6 : soft ? .18 : .4];
     const snare = (f, d, c, body) => mk(.45, (t, n) => n(c) * exp(-t * d) * .75 + sin(f * t + .6 * (1 - exp(-t * 60))) * exp(-t * 26) * body), W = old ? [240, 24, .45, .5] : plug ? [205, 15, .6, .5] : big ? [180, 11, .7, .6] : wet ? [192, 10, .72, .5] : kit === 32 ? [205, 20, .78, .5] : [188, 17, .72, .55];
@@ -210,9 +211,9 @@
       case 36: return kick(...K); case 35: return kick(K[0] * 1.08, K[1] * 1.7, K[2]); case 33: return kick(K[0], K[1] * 1.15, K[2] * .3);
       case 38: return kit === 40 ? mk(.4, (t, n) => n(.5) * Math.min(1, t * 90) * exp(-t * 11) * .6 + sin(200 * t) * exp(-t * 40) * .15) : snare(...W); case 40: return snare(W[0] * 1.35, W[1] * 1.35, W[2] * .85, W[3]); case 31: return snare(W[0] * .95, W[1] * 1.5, W[2], W[3] * .7);
       case 42: return mk(.09, (t, n) => (n(.25) * (old ? .4 : 1.1) + metal(t) * (old ? .5 : .12)) * exp(-t * 60) * .7); case 46: return mk(.5, (t, n) => (n(.25) * (old ? .4 : 1.1) + metal(t) * (old ? .5 : .12)) * exp(-t * 8) * .6);
-      case 51: case 59: return mk(.8, (t, n) => (n(.2) * .5 + metal(t * (key === 59 ? 1.12 : 1)) * .2) * exp(-t * 6) * .4 + sin(2900 * t) * exp(-t * 14) * .1); case 53: return mk(.8, (t, n) => sin(1950 * t) * exp(-t * 7) * .3 + sin(3180 * t) * exp(-t * 9) * .2 + n(.2) * exp(-t * 30) * .2);
+      case 51: case 59: return mk(.8, (t, n) => (n(.12) * .8 + metal(t * (key === 59 ? 1.12 : 1)) * .12) * exp(-t * 9) * .8 + n(.3) * exp(-t * 120) * .2); case 53: return mk(.8, (t, n) => sin(1950 * t) * exp(-t * 7) * .3 + sin(3180 * t) * exp(-t * 9) * .2 + n(.2) * exp(-t * 30) * .2);
       case 49: case 57: return mk(1.6, (t, n) => (n(key === 57 ? .35 : .45) * .9 + metal(t) * .1) * exp(-t * 3) * .7); case 55: return mk(.7, (t, n) => (n(.3) * .9 + metal(t) * .1) * exp(-t * 8) * .7);
-      case 39: return mk(.3, (t, n) => n(.55) * (t < .03 ? exp(-(t % .01) * 260) : exp(-(t - .03) * 20)) * .8); case 37: return mk(.08, (t, n) => (sin(1720 * t) * .5 + sin(480 * t) * .4 + n(.5) * .3) * exp(-t * 75)); case 34: return mk(.3, (t, n) => n(.7) * exp(-t * 18) * .6 + (sin(420 * t) + sin(1250 * t)) * .3 * exp(-t * 30));
+      case 39: return mk(.3, (t, n) => n(.55) * (t < .03 ? exp(-(t % .01) * 260) : exp(-(t - .03) * 20)) * .8); case 37: return mk(.08, (t, n) => (sin(1650 * t) * .16 + sin(480 * t) * .5 + n(.55) * .4) * exp(-t * 80)); case 34: return mk(.3, (t, n) => n(.7) * exp(-t * 18) * .6 + (sin(420 * t) + sin(1250 * t)) * .3 * exp(-t * 30));
       case 56: return bell(562, 845, 16); case 67: return bell(900, 1370, 14); case 68: return bell(670, 1010, 13); case 75: return wood(2450, 55); case 76: return wood(980, 60);
       case 82: return shake(.15, 60, 34); case 70: return shake(.12, 140, 60); case 69: return shake(.2, 45, 26); case 54: return mk(.25, (t, n) => (n(.15) * .5 + metal(t * 1.6) * .4) * exp(-t * 18) * .8);
     }
@@ -236,7 +237,7 @@
     ready(); const s = sec(), m = effMode(), p = songPart(), n = s.bars * steps(), dur = m === 'drums' ? s.bars * st.meter * st.unit * 60 / st.bpm : p.t1 - p.t0, i0 = at % n, me = playing = { m, p, n, dur, t0: ac.currentTime + .06 - i0 / n * dur, next: i0, src: [] };
     const out = me.out = ac.createGain(); out.connect(ac.destination); me.lag = ac.outputLatency || ac.baseLatency || 0;
     if (m !== 'drums') { const b = ac.createBufferSource(); b.buffer = buffer; b.loop = true; b.loopStart = p.t0; b.loopEnd = p.t1; const g = ac.createGain(); g.gain.value = m === 'both' ? .5 : .9; b.connect(g).connect(out); b.start(ac.currentTime + .06, p.t0 + i0 / n * dur); me.src.push(b); }
-    const tick = () => { if (playing !== me) return; const g = sec().grid; while (me.t0 + me.next * dur / n < ac.currentTime + .15) { const i = me.next % n, t = me.t0 + me.next * dur / n; if (m !== 'song') for (const r of E.ROWS) if (g[r][i] && !off(r)) hit(r, g[r][i], Math.max(t, ac.currentTime), out); me.next++; } };
+    const tick = () => { if (playing !== me) return; const g = sec().grid; while (me.t0 + me.next * dur / n < ac.currentTime + .15) { const i = me.next % n, t = me.t0 + (me.next + (i % 2 ? late(sec()) : 0)) * dur / n; if (m !== 'song') for (const r of E.ROWS) if (g[r][i] && !off(r)) hit(r, g[r][i], Math.max(t, ac.currentTime), out); me.next++; } };
     me.timer = setInterval(tick, 30); tick(); me.shown = -1; $('head').classList.add('on'); $('play').classList.add('on'); $('play').setAttribute('aria-label', 'Stop');
     const frame = () => {
       if (playing !== me) return; const el = Math.max(0, ac.currentTime - me.lag - me.t0) % dur, f = el / dur * n, i = Math.min(n - 1, Math.floor(f)); me.i = i;
@@ -360,7 +361,7 @@
   const nameOf = st => Y.plain(st.name, 24).replace(/^\.+/, '') || 'BeatLy';
   async function bytes(st) {
     const sections = Object.fromEntries(Object.entries(st.sections).map(([k, s]) => [k, { bars: s.bars, grid: Object.fromEntries(E.ROWS.filter(r => !(st.mute && st.mute[r])).map(r => [r, s.grid[r]])) }]));
-    if (!st.style) return Y.write({ name: nameOf(st), bpm: st.bpm, meter: st.meter, unit: st.unit, sub: st.sub, kit: st.kit, volume: volume(st), part: st.part, sounds: st.sounds, sections });
+    if (!st.style) return Y.write({ name: nameOf(st), bpm: st.bpm, meter: st.meter, unit: st.unit, sub: st.sub, swing: st.swing, kit: st.kit, volume: volume(st), part: st.part, sounds: st.sounds, sections });
     const f = (await db.get('files', st.id))?.file; if (!f) throw Error('the original style is gone'); return BeatOpen.patch(await f.arrayBuffer(), { ...st, sections }, st.mute || st.moved ? Object.keys(sections) : st.changed || []);
   }
   // How loud the drums sit on the keyboard. Opening one of the keyboard's own styles gives a level to match.
