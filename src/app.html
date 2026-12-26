@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BeatLy</title>
+<meta name="claude:search" content="An app that turns an MP3 or FLAC song into a drum style file (STY) for Yamaha arranger keyboards. You open a song, it finds the beat, and you play, draw and correct the drums for Intro, Main A to D, fills, break and ending on a touch step grid, like a drum machine or beat sequencer. Full-screen, laid out for a computer window, soft grey rounded look with a coral accent, light and dark themes.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&display=swap">
+<style>
+/* Colours, sizes and icons come from the Notely design system */
+:root{color-scheme:light dark;--paper:light-dark(#fafafc,#000);--card:light-dark(#f0f0f5,#131316);--raised:light-dark(#e5e5ec,#212126);--lift:light-dark(#fff,#34343c);--ink:light-dark(#1c1c26,#f4f4f7);--soft:light-dark(#666676,#a4a4b0);--faint:light-dark(#9695a5,#71717e);--line:light-dark(#e2e2e9,#2c2c32);--accent:#ed5240;--tint:#ed524029;
+--spring:cubic-bezier(.3,1.5,.5,1);--out:cubic-bezier(.2,.8,.2,1);--pad:16px;--gap:10px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--paper);color:var(--ink);font:500 15px/20px Poppins,system-ui,sans-serif;letter-spacing:-.1px;user-select:none;-webkit-user-select:none}
+button,input{font:inherit;letter-spacing:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;padding:0;transition:transform .22s var(--spring),background-color .2s,color .2s,opacity .2s}
+button:active:not(:disabled,.cell){transform:scale(.9);transition-duration:.06s}
+button:disabled{opacity:.35;cursor:default}
+:is(button,input):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+i{display:block;flex:none;width:24px;height:24px}i svg{width:100%;height:100%;display:block}
+h1,h2{margin:0;font-weight:600}
+.round{display:grid;place-items:center;width:44px;height:44px;border-radius:99px;color:var(--soft)}.round.fill{background:var(--raised)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:99px;background:var(--raised);white-space:nowrap}
+.pill i{width:20px;height:20px}.pill.main{background:var(--accent);color:#fff}
+.view{position:fixed;inset:0;margin:auto;width:100%;max-width:1040px;opacity:0;visibility:hidden;transition:opacity .16s,visibility 0s .16s}
+[data-view=start] #hello,[data-view=listen] #hello,[data-view=edit] #edit{opacity:1;visibility:visible;transition:opacity .3s .08s,visibility 0s}
+
+/* first screen and listening screen */
+#hello{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(24px,6vh,44px);padding:var(--pad)}
+#hello h1{font-size:34px;line-height:40px;letter-spacing:-.8px}
+#hero{display:grid;gap:8px;width:min(100%,460px)}
+#hero div{display:grid;grid-template-columns:44px repeat(16,1fr);gap:4px;align-items:center;height:clamp(40px,8vh,56px)}
+#hero i{width:30px;height:30px;color:var(--soft)}
+#hero b{height:100%;border-radius:6px;background:var(--raised);transition:background-color .5s,transform .5s var(--out)}
+#hero b.x{background:color-mix(in srgb,var(--ink) 26%,var(--raised))}#hero b.on{background:var(--accent);transform:scaleY(1.12);transition-duration:.04s}
+#hero b.got{background:var(--ink)}
+#hero i.hit{animation:kick .24s var(--out)}
+.act{position:relative;width:min(100%,300px);height:108px}
+.act>div{position:absolute;inset:0;display:grid;gap:10px;align-content:start;transition:opacity .25s,transform .35s var(--out),visibility .25s}
+.act .pill{width:100%;height:49px;font-size:16px}.act .pill:last-child{background:none;color:var(--soft)}
+#prog{justify-items:center;text-align:center}#pct{font-size:44px;line-height:52px;font-weight:600;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}#prog small{font-size:14px;color:var(--soft)}
+[data-view=start] #prog,[data-view=listen] #begin{opacity:0;visibility:hidden;transform:translateY(12px)}
+
+/* editor */
+#edit{display:grid;grid-template-rows:auto auto auto auto minmax(236px,1fr) auto;gap:var(--gap);padding:10px var(--pad) 8px;overflow-y:auto}
+#edit>*{--i:0}[data-view=edit] #edit.in>*{animation:rise .45s calc(var(--i)*45ms) var(--out) backwards}
+#band{--i:1!important}#from{--i:2!important}#edit>#tabs{--i:3}#edit>#board{--i:4}#edit>footer{--i:5}
+header{display:flex;align-items:center;gap:12px}
+#open{width:44px;height:44px;border-radius:14px;background:var(--raised);color:var(--accent);display:grid;place-items:center}
+header>div:not(.step){flex:1}header>div>b,header small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header>div>b{font-weight:600;font-size:16px}#tempo{width:142px;flex:none}#tempo b{overflow:visible;font-size:16px}#tempo b.up{animation:tick .16s var(--out)}#tempo b.down{animation:tick .16s var(--out) reverse}header small{font-size:13px;line-height:18px;color:var(--soft)}
+#band{position:relative;height:clamp(40px,8vh,64px)}
+#wave{display:block;width:100%;height:100%;cursor:pointer;touch-action:none}
+#again{position:absolute;inset:0;width:100%;height:100%;border-radius:14px}
+#from{display:flex;align-items:center;justify-content:space-between;height:44px}
+#pick{display:flex;align-items:center;margin-left:-10px}#pick span{min-width:78px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}#pick span.alone{margin-left:10px;text-align:left}
+/* a tray of choices with a thumb that slides to the chosen one */
+.tray{position:relative;display:grid;gap:4px;padding:4px;border-radius:16px;background:var(--card)}
+.tray button{position:relative;z-index:1;height:36px;border-radius:12px;font-size:13px;color:var(--soft);white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
+.tray button[aria-selected=true],.tray button[aria-pressed=true]{color:var(--ink)}
+.thumb{position:absolute;left:0;top:0;border-radius:12px;background:var(--lift);box-shadow:0 1px 4px rgb(0 0 0/.14);transition:transform .32s var(--out),width .32s var(--out),height .32s var(--out)}
+#mode{grid-template-columns:repeat(3,auto)}#mode button{padding:0 12px}#mode i{width:20px;height:20px}
+#tabs{grid-template-columns:repeat(6,minmax(0,1fr))}#tabs button:last-of-type{grid-column:6;grid-row:1/3;height:auto}
+#tabs .thumb{background:var(--ink);box-shadow:none}#tabs button[aria-selected=true]{color:var(--paper)}
+#board{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px 6px;max-height:560px}
+#lanes{display:grid;grid-template-rows:repeat(8,minmax(0,1fr));gap:4px}
+#lanes button{white-space:nowrap;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--soft);border-radius:10px;transform-origin:22px 50%}#lanes i{width:26px;height:26px;margin-left:9px}#lanes span{display:none}
+#lanes button.off{opacity:.35}.cell.mute{opacity:.35}
+#lanes .hit i{animation:kick .2s var(--out)}
+#view{position:relative;overflow:hidden;touch-action:none;margin:-3px;padding:3px}
+#track{position:relative;display:flex;gap:12px;height:100%;transition:transform .34s var(--out)}
+.barp{flex:0 0 100%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:100%}
+.beat{display:grid;grid-template-rows:repeat(8,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px 3px}
+.cell{position:relative;border-radius:6px;background:var(--raised);cursor:pointer;transition:background-color .2s}
+.beat:nth-child(even) .cell{background:color-mix(in srgb,var(--raised) 62%,var(--card))}
+.cell::before{content:"";position:absolute;inset:0;border-radius:6px;background:var(--ink);clip-path:inset(var(--c,100%) 0 0 0 round 6px);transition:clip-path .22s var(--out)}
+#track.pop .cell.h::before{animation:pop .3s calc(var(--x)*9ms) var(--out) backwards}
+.cell.hit::before{animation:flash .32s ease-out}
+.cell.hold{z-index:4;transform:scale(1.18);transition:transform .2s var(--spring)}.cell.hold::before{background:var(--accent)}
+#head{position:absolute;z-index:3;top:-3px;bottom:-3px;left:0;border-radius:8px;background:var(--tint);opacity:0;pointer-events:none;will-change:transform;transition:opacity .2s}#head.on{opacity:1}
+#pages{grid-column:2;grid-template-columns:repeat(2,1fr);padding:3px;border-radius:12px}#pages button{height:28px;border-radius:9px;font-size:12px}#pages .thumb{border-radius:9px}#pages.one{grid-template-columns:1fr}
+footer{display:grid;grid-template-columns:repeat(5,1fr);align-items:center;justify-items:center;max-width:460px;width:100%;margin:auto}
+footer .round{width:52px;height:52px;color:var(--ink)}
+#play{position:relative;width:68px;height:68px;border-radius:99px;display:grid;place-items:center}
+#play>span{position:absolute;inset:7px;border-radius:99px;background:var(--accent);transition:inset .25s var(--spring)}#play.on>span{inset:9px}
+#play i{grid-area:1/1;position:relative;width:27px;height:27px;color:#fff;transition:transform .28s var(--spring),opacity .15s}
+#play i:last-of-type,#play.on i:first-of-type{opacity:0;transform:scale(.3) rotate(-50deg)}#play.on i:last-of-type{opacity:1;transform:none}
+#play>svg{position:absolute;inset:0;transform:rotate(-90deg)}#play circle{fill:none;stroke-width:3;stroke:var(--raised)}#play:not(.on) circle+circle{opacity:0}#play circle+circle{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
+#bub{position:fixed;z-index:9;left:0;top:0;padding:6px 12px;border-radius:99px;background:var(--ink);color:var(--paper);font-size:13px;pointer-events:none;opacity:0;transition:opacity .15s}#bub.on{opacity:1}
+
+/* sheets and messages */
+dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:440px;max-height:92%;overflow-y:auto;border:0;padding:8px 20px 24px;border-radius:26px 26px 0 0;background:var(--paper);color:inherit;transform:translateY(100%);transition:transform .32s var(--out),overlay .32s allow-discrete,display .32s allow-discrete}
+:root[data-theme=dark] dialog{background:var(--card)}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) dialog{background:var(--card)}}
+dialog::backdrop{background:rgb(0 0 0/.42);opacity:0;transition:opacity .3s,overlay .3s allow-discrete,display .3s allow-discrete}
+dialog[open]{transform:translateY(var(--drag,0px))}dialog[open]::backdrop{opacity:1}
+@starting-style{dialog[open]{transform:translateY(100%)}dialog[open]::backdrop{opacity:0}}
+.grab{height:22px;margin:-8px -20px 4px;display:grid;place-items:center;touch-action:none;cursor:grab}.grab::before{content:"";width:40px;height:4px;border-radius:9px;background:var(--faint);opacity:.55}
+h2{font-size:18px;line-height:28px;margin-bottom:8px;touch-action:none}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) 208px;align-items:center;min-height:60px}
+.opt .tray{grid-template-columns:1fr 1fr}.opt .tray button{font-size:14px}dialog .tray,dialog .pill:not(.main),dialog input{background:var(--raised)}
+.step{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;border-radius:99px;background:var(--raised);height:44px}.step .round{color:var(--ink);font-size:16px}.step b{font-weight:600;font-variant-numeric:tabular-nums}
+input{height:50px;border:0;border-radius:99px;padding:0 20px;font-size:16px;width:100%;caret-color:var(--accent);user-select:text;-webkit-user-select:text}
+#kits{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}#kits .pill{height:40px;padding:0 15px;font-size:14px}#kits .pill[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#add{width:100%;height:52px;font-size:16px;margin-top:12px}.song{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;transition:opacity .2s}.song .menu{height:60px;text-align:left}.song span{min-width:0}.song b,.song small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.song b{font-weight:500}.song small{font-size:13px;color:var(--soft)}.song.on .menu i{color:var(--accent)}
+#save{width:100%;height:52px;font-size:16px;margin-top:10px}#save.ok i{animation:kick .4s var(--spring)}
+#hint{margin:12px 0 0;text-align:center;font-size:13px;color:var(--soft)}
+.menu{display:flex;align-items:center;gap:14px;width:100%;height:52px;border-radius:14px}.menu i{color:var(--soft)}
+.load{position:absolute;left:0;right:0;top:0;height:3px;transform-origin:0;transform:scaleX(0);background:var(--accent);transition:transform .2s,opacity .3s;opacity:0}
+#toast{position:fixed;z-index:20;left:50%;bottom:92px;display:flex;align-items:center;gap:4px;max-width:calc(100% - 32px);min-height:48px;padding:6px 18px;border-radius:24px;background:var(--ink);color:var(--paper);font-size:14px;opacity:0;visibility:hidden;transform:translate(-50%,20px) scale(.96);transition:opacity .2s,transform .3s var(--out),visibility .2s}
+#toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}#toast button{height:36px;padding:0 0 0 14px;font-weight:600;color:light-dark(#ff8a78,#c8321f)}
+.drag #hero,.drag #band{outline:2px dashed var(--accent);outline-offset:8px;border-radius:12px}
+
+aside{display:none}kbd{margin-left:auto;font:500 12px/18px Poppins,system-ui,sans-serif;color:var(--faint);display:none}
+.two .barp{flex-basis:calc(50% - 6px)}.two #track.single .barp{flex-basis:100%}.two #pages{display:none}
+@media(min-width:760px){:root{--pad:24px;--gap:14px}#board{grid-template-columns:118px minmax(0,1fr)}#lanes span{display:inline}#tabs button,#mode button{font-size:14px}dialog{inset:0;margin:auto;height:fit-content;border-radius:26px;padding-bottom:24px;transform:translateY(24px) scale(.97);opacity:0;transition:transform .28s var(--out),opacity .2s,overlay .28s allow-discrete,display .28s allow-discrete}dialog[open]{opacity:1}@starting-style{dialog[open]{transform:translateY(24px) scale(.97);opacity:0}}.grab{visibility:hidden}}
+/* computer window: songs on the left, settings on the right */
+@media(min-width:1000px){
+#edit{max-width:none;padding:0;gap:12px 0;grid-template:"left head right" 72px "left band right" auto "left from right" auto "left tabs right" auto "left board right" minmax(236px,1fr) "left . right" 8px/208px minmax(0,1fr) 256px;overflow:hidden}
+#edit>:not(aside){margin-inline:24px}
+header{grid-area:head;grid-row:1}#edit>footer{grid-area:head;grid-row:1;width:auto;display:flex;gap:6px;justify-self:center;margin:0}#band{grid-area:band;height:clamp(48px,9vh,84px)}#from{grid-area:from}#tabs{grid-area:tabs}#board{grid-area:board;max-height:none}
+header,footer{align-self:center}#open,#toSave,#toTime,#toMore{display:none}#undo{order:-1}#play{order:0}#redo{order:1}footer #play{width:60px;height:60px}footer .round{width:44px;height:44px}
+aside{display:flex;flex-direction:column;background:var(--card);padding:16px 12px;overflow-y:auto;scrollbar-width:thin}#left{grid-area:left;border-right:1px solid var(--line)}#right{grid-area:right;border-left:1px solid var(--line);gap:4px;padding:16px}
+#edit.in>#left{animation-name:fromL}#edit.in>#right{animation-name:fromR}
+aside h2{font-size:15px;margin:0 0 8px;padding-left:4px}#left h2{padding:2px 10px 0}#songs{flex:1;overflow-y:auto;scrollbar-width:none;margin-bottom:12px}#add{height:44px;font-size:14px;background:var(--raised)!important;color:var(--ink)!important;margin:0}
+.song{border-radius:12px;grid-template-columns:minmax(0,1fr) 34px;margin-bottom:2px}.song .menu{height:52px;padding-left:10px;gap:10px;font-size:14px}.song .round{width:32px;height:32px;opacity:0}.song .round i{width:18px;height:18px}.song:hover .round,.song .round:focus-visible{opacity:1}.song:hover{background:color-mix(in srgb,var(--raised) 60%,transparent)}.song.on{background:var(--raised)}
+#p1,#p2,#p3{position:relative;padding-bottom:14px;border-radius:14px}#p3{margin-top:auto;padding-bottom:0}#p1 .load{top:-6px;border-radius:9px}
+#right .opt{grid-template-columns:minmax(0,1fr) 128px;min-height:48px;font-size:14px;padding-left:4px}#right .step,#right .opt .tray{height:40px}#right .opt .tray{padding:3px;border-radius:14px}#right .opt .tray button{height:34px;font-size:13px}#right .opt .thumb{border-radius:11px}#right .step{grid-template-columns:38px 1fr 38px}#right .step .round{width:38px;height:38px}#right .step i{width:20px;height:20px}
+#right .menu{height:40px;padding:0 10px 0 6px;font-size:14px;gap:10px}#right .menu i{width:21px;height:21px}kbd{display:block}
+#right input{height:44px;font-size:15px}#kits{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 0}#kits .pill{height:34px;padding:0;font-size:13px}#save{height:48px;font-size:15px}#hint{margin:8px 0 0;font-size:12px}
+#toast{bottom:24px}
+@media(max-height:730px){#hint{display:none}#p1,#p2{padding-bottom:6px}#right .opt{min-height:44px}#right .menu{height:36px}}
+.wink{animation:wink 1s var(--out)}
+}
+@media(hover:hover){.round:hover:not(:disabled),.menu:hover:not(:disabled){background:color-mix(in srgb,var(--raised) 75%,transparent)}.step .round:hover:not(:disabled){background:var(--lift)}.tray button:hover:not(:disabled){color:var(--ink)}.tray button[aria-selected=true]:hover{color:var(--paper)}.pill.main:hover:not(:disabled){filter:brightness(1.07)}.cell:hover{box-shadow:inset 0 0 0 1.5px var(--faint)}#lanes button:hover{color:var(--ink)}}
+@keyframes fromL{from{opacity:0;transform:translateX(-24px)}}@keyframes fromR{from{opacity:0;transform:translateX(24px)}}@keyframes wink{30%{box-shadow:0 0 0 6px var(--tint);background:var(--tint)}}
+@media(max-width:759px){#toSave{width:44px;padding:0}#toSave span{display:none}header{gap:10px}#tempo{width:132px}#tabs button{font-size:12.5px;letter-spacing:-.3px}#mode span{display:none}#mode button{width:44px;padding:0}}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes pop{from{opacity:0;transform:scale(.2)}}
+@keyframes tick{from{opacity:.2;transform:translateY(-9px)}}
+@keyframes kick{40%{transform:scale(1.28)}}
+@keyframes flash{0%{background:var(--accent);transform:scale(1.14)}60%{background:var(--accent)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::backdrop{animation:none!important;transition:none!important}}
+</style></head><body data-view="start">
+<input type="file" id="file" accept="audio/mpeg,audio/flac,audio/x-flac,.mp3,.flac" hidden>
+<div class="view" id="hello"><h1>BeatLy</h1><div id="hero" aria-hidden="true"></div>
+  <div class="act"><div id="begin"><button class="pill main" id="choose"><i data-icon="Wave"></i>Open MP3 or FLAC</button><button class="pill" id="demo">Try a demo</button></div>
+    <div id="prog" role="status"><span id="pct">0%</span><small id="what"></small></div></div></div>
+
+<div class="view" id="edit">
+  <aside id="left"></aside><aside id="right"><section id="p1"></section><section id="p2"></section><section id="p3"></section></aside>
+  <header><button id="open" aria-label="Songs"><i data-icon="Folder"></i></button><div><b id="title"></b><small id="meta"></small></div><div class="step" id="tempo" role="group" aria-label="Tempo"><button class="round" id="slower" aria-label="Slower"><i data-icon="Minus"></i></button><b id="bpm"></b><button class="round" id="faster" aria-label="Faster"><i data-icon="Plus"></i></button></div><button class="pill main" id="toSave" aria-label="Save"><i data-icon="Save"></i><span>Save</span></button></header>
+  <div id="band"><canvas id="wave" aria-label="Song. Tap a place to take this section's drums from there."></canvas><button class="pill" id="again"><i data-icon="Wave"></i><span></span></button></div>
+  <div id="from"><div id="pick"><button class="round" id="prev" aria-label="Earlier bar"><i data-icon="Back"></i></button><span id="origin"></span><button class="round" id="next" aria-label="Later bar"><i data-icon="Next"></i></button></div>
+    <div class="tray" id="mode" role="group" aria-label="Listen to"><button data-mode="drums" aria-label="Drums"><i data-icon="snare"></i><span>Drums</span></button><button data-mode="song" aria-label="Song"><i data-icon="Wave"></i><span>Song</span></button><button data-mode="both" aria-label="Both"><i data-icon="Cards"></i><span>Both</span></button></div></div>
+  <div class="tray" id="tabs" role="tablist" aria-label="Sections"></div>
+  <div id="board"><div id="lanes"></div><div id="view"><div id="track"></div></div><div class="tray" id="pages" role="group" aria-label="Bar shown"></div></div>
+  <footer><button class="round" id="undo" aria-label="Undo"><i data-icon="Undo"></i></button><button class="round" id="redo" aria-label="Redo"><i data-icon="Redo"></i></button>
+    <button id="play" aria-label="Play"><svg viewBox="0 0 68 68"><circle cx="34" cy="34" r="32"/><circle id="ring" cx="34" cy="34" r="32" pathLength="100"/></svg><span></span><i data-icon="Play"></i><i data-icon="Pause"></i></button>
+    <button class="round" id="toTime" aria-label="Timing"><i data-icon="Settings"></i></button><button class="round" id="toMore" aria-label="More"><i data-icon="More"></i></button></footer>
+</div>
+
+<dialog id="timeS" aria-label="Timing"><div class="grab"></div><div class="load" id="load"></div><h2>Timing</h2>
+  <div class="opt">Speed<div class="step"><button class="round" id="half" aria-label="Half speed">½</button><b id="found"></b><button class="round" id="dbl" aria-label="Double speed">×2</button></div></div>
+  <div class="opt">Feel<div class="tray" id="feel"><button data-sub="4">Straight</button><button data-sub="3">Triplet</button></div></div>
+  <div class="opt">Beats<div class="tray" id="beats"><button data-meter="4">4</button><button data-meter="3">3</button></div></div>
+  <div class="opt">Bar line<div class="step"><button class="round" id="earlier" aria-label="Half a beat earlier"><i data-icon="Back"></i></button><b id="moved"></b><button class="round" id="later" aria-label="Half a beat later"><i data-icon="Next"></i></button></div></div></dialog>
+<dialog id="saveS" aria-label="Save style"><div class="grab"></div><h2>Save style</h2>
+  <input type="text" id="name" maxlength="24" autocomplete="off" aria-label="Style name"><div id="kits" role="group" aria-label="Drum kit on the keyboard"></div>
+  <button class="pill main" id="save"><i></i><span></span></button><p id="hint"></p></dialog>
+<dialog id="moreS" aria-label="More"><div class="grab"></div>
+  <button class="menu" id="copy"><i data-icon="Copy"></i><span>Copy</span><kbd data-key="C"></kbd></button><button class="menu" id="paste"><i data-icon="Paste"></i><span>Paste</span><kbd data-key="V"></kbd></button><button class="menu" id="clear"><i data-icon="Eraser"></i><span>Clear</span><kbd>Del</kbd></button></dialog>
+<dialog id="songS" aria-label="Songs"><div class="grab"></div><h2>Songs</h2><div id="songs"></div><button class="pill main" id="add"><i data-icon="Plus"></i>MP3 or FLAC</button></dialog>
+<div id="bub"></div><div id="toast" role="status"><span></span><button hidden></button></div>
+<script>/*ICONS*/</script>
+<script id="engine">/*ENGINE*/</script>
+<script>/*STY*/</script>
+<script>/*APP*/</script>
+</body></html>

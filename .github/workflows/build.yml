@@ -1,0 +1,49 @@
+name: Build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, platform: win32, arch: x64, name: BeatLy-Windows }
+          - { os: macos-latest, platform: darwin, arch: arm64, name: BeatLy-Mac-AppleSilicon }
+          - { os: macos-15-intel, platform: darwin, arch: x64, name: BeatLy-Mac-Intel }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run package -- ${{ matrix.platform }} ${{ matrix.arch }}
+      - name: Make the Windows installer, install it, and test the installed program
+        if: runner.os == 'Windows'
+        run: |
+          command -v makensis || choco install nsis -y --no-progress
+          export PATH="$PATH:/c/Program Files (x86)/NSIS" MSYS2_ARG_CONV_EXCL='*'
+          makensis -V2 "-DOUT=$(cygpath -w "$PWD/dist/BeatLy-Setup-Windows.exe")" "-DICON=$(cygpath -w "$PWD/desktop/icon.ico")" "-DSRC=$(cygpath -w "$PWD/dist/BeatLy-win32-x64")" desktop/installer.nsi
+          powershell -Command "Start-Process -Wait -FilePath dist/BeatLy-Setup-Windows.exe -ArgumentList '/S'"
+          SHOT=dist/screen.png node test/app.mjs "$LOCALAPPDATA/Programs/BeatLy/BeatLy.exe"
+          powershell -Command "Start-Process -Wait -FilePath \"\$env:LOCALAPPDATA/Programs/BeatLy/Uninstall BeatLy.exe\" -ArgumentList '/S'"; sleep 8
+          test ! -e "$LOCALAPPDATA/Programs/BeatLy/BeatLy.exe"
+      - name: Seal the Mac app, test it, and zip it
+        if: runner.os == 'macOS'
+        run: |
+          APP="dist/BeatLy-darwin-${{ matrix.arch }}/BeatLy.app"
+          codesign --force --deep --sign - "$APP" && codesign --verify --deep --strict "$APP"
+          SHOT=dist/screen.png node test/app.mjs "$APP/Contents/MacOS/BeatLy"
+          ditto -c -k --keepParent "$APP" "dist/${{ matrix.name }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            dist/BeatLy-Setup-Windows.exe
+            dist/${{ matrix.name }}.zip
+            dist/screen.png
