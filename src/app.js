@@ -8,7 +8,7 @@
   const again = (el, c) => { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); };
 
   // ---------- state ----------
-  let st, buffer = null, peaks = null, undo = [], redo = [], clip = null, mode = 'both', worker = null, job = 0, busy = false, page = 0, touched = 0, loading = false, heard = null, two = false;
+  let st, buffer = null, peaks = null, undo = [], redo = [], clip = null, mode = 'drums', worker = null, job = 0, busy = false, page = 0, touched = 0, loading = false, heard = null, two = false;
   function example() {
     const two = (o, sub = 4) => { const g = E.blank(32); for (const r in o) [...(o[r] + o[r]).slice(0, 32)].forEach((c, i) => { g[r][i] = c === '.' ? 0 : E.LEVEL[r]; }); return g; };
     const main = (g, i) => ({ grid: two(g), bars: 2, from: 0, used: 0, origin: 'example' });
