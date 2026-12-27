@@ -9,9 +9,11 @@
   const ORDER = ['Intro A', 'Main A', 'Main B', 'Main C', 'Main D', 'Fill In AA', 'Fill In BB', 'Fill In CC', 'Fill In DD', 'Fill In BA', 'Ending A'];
   // The PSR-SX600's drum kits, from its data list: bank 127 and these programs. Kits from 86 up are its own. A keyboard without
   // one plays another kit in its place.
-  const KITS = [['Standard', 0], ['Standard 2', 1], ['Real', 91], ['Acoustic', 89], ['Studio', 86], ['Power', 87], ['Power 2', 88], ['Rock live', 90], ['Rock', 16], ['Room', 8], ['Hit', 4], ['Jazz', 32], ['Brush', 40], ['Orchestra', 48], ['Break', 57], ['Electro', 24], ['Analog', 25], ['Dance', 27], ['House', 60],
+  const KITS = [['Standard', 0], ['Standard 2', 1], ['Real', 91], ['Acoustic', 89], ['Studio', 86], ['Power', 87], ['Power 2', 88], ['Rock live', 90], ['Rock', 16], ['Room', 8], ['Hit', 4], ['Jazz', 32], ['Brush', 40], ['Orchestra', 48], ['Break', 57], ['Electro', 24], ['Analog', 25], ['Dance', 27], ['House', 60], ['Analog T8', 58], ['Analog T9', 59],
     // Percussion kits sit in bank 126, marked here by adding 256. Their keys are laid out differently, see PERC.
-    ['African', 307], ['Latin', 299]];
+    ['African', 307], ['Latin', 299], ['Cuban', 296], ['Indian', 370], ['Chinese', 380]];
+  // Kits good for single sounds, but not for a whole beat: some usual drums are missing from them.
+  const EXTRA = [['Chinese mix', 127], ['Hip hop', 56]], ALL = [...KITS, ...EXTRA], KN = root.BeatKits;
   const isPerc = kit => kit >= 256, bank = kit => [isPerc(kit) ? 126 : 127, kit & 127];
   const T6 = [[41, 'Floor tom L'], [43, 'Floor tom H'], [45, 'Low tom'], [47, 'Mid tom L'], [48, 'Mid tom H'], [50, 'High tom']], HANDS = [[66, 'Timbale L'], [65, 'Timbale H'], [64, 'Conga L'], [63, 'Conga H'], [62, 'Conga mute'], [61, 'Bongo L'], [60, 'Bongo H']], DRUMS = [...T6, ...HANDS, [14, 'Surdo open'], [13, 'Surdo mute']];
   // Every key of a drum kit that can play each drum.
@@ -53,19 +55,35 @@
       cowbell: [[75, 'Agogo black 1'], [78, 'Agogo black 2'], [80, 'Agogo black 3'], [82, 'Agogo silver 1'], [81, 'Agogo silver 2']] },
     299: { congam: [[22, 'Tip'], [23, 'Heel'], [25, 'Mute']], congah: [[24, 'Open'], [26, 'Slap open'], [27, 'Slap'], [28, 'Slap mute']], congal: [[31, 'Open'], [29, 'Tip'], [30, 'Heel'], [32, 'Mute'], [33, 'Slap open'], [34, 'Slap'], [35, 'Slide']],
       bongoh: [[36, 'Open'], [37, 'Open three finger'], [38, 'Rim'], [39, 'Tip'], [40, 'Heel'], [41, 'Slap']], bongol: [[42, 'Open'], [43, 'Open three finger'], [44, 'Rim'], [45, 'Tip'], [46, 'Heel'], [47, 'Slap']], timbh: [[54, 'Timbale H'], [59, 'Paila H']], timbl: [[48, 'Timbale L'], [53, 'Paila L'], [13, 'Cajon low'], [14, 'Cajon slap'], [15, 'Cajon tip']],
-      rim: [[16, 'Claves high'], [17, 'Claves low'], [21, 'Castanet']], clap: [[18, 'Hand clap'], [20, 'Finger snap']], cowbell: [[60, 'Cowbell']], chime: [[84, 'Chimes'], [82, 'Triangle'], [81, 'Triangle mute']] } };
+      rim: [[16, 'Claves high'], [17, 'Claves low'], [21, 'Castanet'], [15, 'Cajon tip']], clap: [[18, 'Hand clap'], [20, 'Finger snap']], cowbell: [[60, 'Cowbell'], [61, 'Cowbell 1'], [62, 'Cowbell 2'], [63, 'Cowbell 3']], chime: [[84, 'Chimes'], [82, 'Triangle'], [81, 'Triangle mute']], shaker: [[73, 'Shaker'], [72, 'Maracas'], [74, 'Cabasa'], [79, 'Shekere']], tamb: [[68, 'Tambourine'], [19, 'Pandeiro']] },
+    370: { kick: [[31, 'Dhol open'], [24, 'Baya ge'], [57, 'Mridangam low']], snare: [[32, 'Dhol slap'], [34, 'Dhol open slap'], [82, 'Thavil slap']], rim: [[36, 'Dandia short'], [37, 'Dandia long'], [39, 'Chipri'], [18, 'Dafli rim'], [50, 'Dhol rim']], clap: [[15, 'Hand clap'], [38, 'Chutki snap']], tomh: [[45, 'Dholak open'], [81, 'Thavil open']], toml: [[48, 'Dhol 2 open'], [19, 'Duff open']],
+      hat: [[69, 'Manjira close'], [71, 'Jhanji close']], open: [[68, 'Manjira open'], [70, 'Jhanji open']], tamb: [[84, 'Khartaal'], [58, 'Chimta']], congah: [[28, 'Tabla na'], [29, 'Tabla tin'], [40, 'Khanjira open']], congal: [[26, 'Baya ghe'], [65, 'Khol open']], congam: [[41, 'Khanjira slap'], [27, 'Baya ka'], [42, 'Khanjira mute']], bongoh: [[60, 'Dholki high'], [63, 'Dholki slap']], bongol: [[62, 'Dholki low'], [64, 'Dholki slide']] },
+    380: { kick: [[26, 'Da gu loud'], [24, 'Da gu soft']], snare: [[59, 'Ban gu'], [61, 'Ban gu roll']], rim: [[60, 'Ban'], [58, 'Bang zi'], [56, 'Mu yu high'], [55, 'Mu yu mid'], [53, 'Mu yu low'], [25, 'Da gu rim']], tomh: [[35, 'Pai gu 1'], [34, 'Pai gu 2 high'], [33, 'Pai gu 2']], toml: [[29, 'Pai gu 4'], [30, 'Pai gu 4 high'], [31, 'Pai gu 3'], [32, 'Pai gu 3 high']],
+      crash: [[43, 'Da cha'], [45, 'Zhong cha'], [47, 'Xiao cha'], [52, 'Big luo']], cowbell: [[36, 'Luo high'], [48, 'Mang luo low']], chime: [[50, 'Qing'], [51, 'Finger bell']], congam: [[27, 'Da gu hand']] } };
+  { const { congah, congal, congam, bongoh, bongol } = PERC[299]; PERC[296] = { congah, congal, congam, bongoh, bongol, timbh: [[54, 'Timbale H'], [59, 'Paila H']], timbl: [[48, 'Timbale L'], [53, 'Paila L']], cowbell: PERC[299].cowbell, tamb: [[68, 'Tambourine']], shaker: [[73, 'Shaker'], [72, 'Maracas'], [74, 'Cabasa']], rim: [[38, 'Bongo rim'], [44, 'Bongo rim L']] }; }
   // The sounds a kit offers for a drum, and the key that plays it: the one chosen, or the kit's usual one.
-  const choices = (r, kit) => isPerc(kit) ? (PERC[kit] || {})[r] || [] : (SOUNDS[r] || []).map(([k, n]) => [k, (OWN[kit] || {})[k] && !(r === 'clap' && k !== 39) ? OWN[kit][k] : n]);
+  const KIND = { kick: /kick|bass$|zap/i, snare: /snare/i, clap: /clap|snap/i, cowbell: /cowbell/i, congah: /conga/i, congal: /conga/i, congam: /conga/i, shaker: /shaker/i, tamb: /tamb/i, chime: /chime|triangle|bells/i, rim: /rim/i }, own = (k, kit, r) => (OWN[kit] || {})[k] && !(r === 'clap' && k !== 39);
+  const choices = (r, kit) => { if (isPerc(kit)) return (PERC[kit] || {})[r] || []; const m = KN.keys(kit), mix = EXTRA.some(k => k[1] === kit), l = (SOUNDS[r] || []).filter(([k]) => !mix || !KN.differs(kit, k) || (KIND[r] || /./).test(m[k])).map(([k, n]) => [k, own(k, kit, r) ? OWN[kit][k] : KN.differs(kit, k) && mix ? m[k] : n]); return l; };
+  // Any drum can also borrow any other sound of a kit. Its hits stay as they are.
+  const every = kit => { const l = Object.entries(KN.keys(kit)).map(([k, n]) => [+k, n]); return l.length ? l : Object.values(PERC[kit] || {}).flat(); };
   // The cymbal a roll ends on belongs to the next bar's one, but the next part must not repeat it every time round. So it is
   // written a hair before the bar line, too close to hear, and rings over it.
   const lands = (s, r, i) => !!s.land && r === 'crash' && i === s.grid.crash.length - 1, HAIR = 20;
-  const noteOf = (r, own, kit) => { const k = own && own[r]; if (!isPerc(kit)) return k || NOTES[r]; const l = choices(r, kit); return l.some(c => c[0] === k) ? k : l.length ? l[0][0] : null; };
+  const noteOf = (r, own, kit) => { const k = own && own[r]; if (k != null && (!isPerc(kit) || every(kit).some(c => c[0] === k))) return k; const l = choices(r, kit); return !isPerc(kit) && (!l.length || l.some(c => c[0] === NOTES[r])) ? NOTES[r] : l.length ? l[0][0] : null; };
+  const DEEP = 4, ringing = bpm => Math.max(1, Math.min(1.4, 72 / bpm)); // semitones down for the congas; how many times longer the chimes ring
   const VOLUME = 90; // the middle of what keyboards ship with: styles converted at full volume are known to come out too loud
+  const nrpn = ([ch, key, what, v]) => [[99, what], [98, key], [6, v], [99, 127], [98, 127]].map(([c, x]) => [0xB0 | ch, c, x]);
   const text = s => Array.from(s, c => c.charCodeAt(0) & 127), u32 = n => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255], u16 = n => [n >> 8 & 255, n & 255];
   const chunk = (id, data) => [...text(id), ...u32(data.length), ...data];
   const vlq = n => { const o = [n & 127]; while (n >>= 7) o.unshift(n & 127 | 128); return o; };
   const meta = (type, data) => [255, type, ...vlq(data.length), ...data], sysex = d => [0xF0, ...vlq(d.length + 1), ...d, 0xF7];
   const plain = (s, n) => s.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).trim();
+
+  // How single drums are set up on the keyboard: [channel, key, what (23 how fast it fades, 24 pitch), value].
+  function tuned(style, unit = style.unit || 1) {
+    const set = [], long = ringing(style.bpm / (unit === 1.5 ? unit : 1)); for (const n of [1, 2]) { const kit = kitOf(n, style), ch = 7 + n; if (isPerc(kit)) continue; if (kit !== 56) for (const k of [62, 63, 64]) set.push([ch, k, 24, 64 - DEEP]); if (long > 1 && !KN.differs(kit, 84)) set.push([ch, 84, 24, 64 - Math.round(12 * Math.log2(long))], [ch, 84, 23, 64 - Math.round(60 * (long - 1))]); }
+    return set;
+  }
 
   /* style: {name, bpm (quarter notes a minute), meter (beats in a bar), unit (quarter notes in a beat), sub, kit (Rhythm 1), kit2 (Rhythm 2, the same when left out), volume, part: {clap: 1}, sounds: {tomh: 63}, sections: {'Main A': {bars, grid: {kick: [velocity per step]}}}} */
   function write(style) {
@@ -80,12 +98,16 @@
       add(240 + n * 10, 0, sysex([0x43, 0x10, 0x4C, 8, ch, 7, set]));
       [[0xB0, 0, bank(kitOf(n + 1, style))[0]], [0xB0, 32, 0], [0xC0, bank(kitOf(n + 1, style))[1]], [0xB0, 7, style.volume || VOLUME], [0xB0, 10, 64], [0xB0, 11, 127], [0xB0, 91, 24], [0xB0, 93, 0]].forEach((m, i) => add(480 + n * 120 + i * 10, 0, [m[0] | ch, ...m.slice(1)]));
     });
+    // The keyboard's congas sit high, so the kits tune their three keys down. Percussion kits have low drums of their own.
+    // The chimes ring longer the slower the song is: played lower, which stretches the sweep, and fading later.
+    const set = tuned(style, unit);
+    set.forEach((q, k) => nrpn(q).forEach((m, i) => add(900 + k * 25 + i * 5, 0, m)));
     let at = bar;
     for (const n of names) {
-      const s = style.sections[n], len = s.bars * bar, taken = new Set(); add(at, 1, meta(6, text(n)));
+      const s = style.sections[n], len = s.bars * bar, taken = new Map(); add(at, 1, meta(6, text(n)));
       for (const r in NOTES) { const ch = 7 + partOf(r, style.part), key = noteOf(r, style.sounds, kitFor(r, style)); if (key != null) (s.grid[r] || []).forEach((v, i) => {
-        const t = lands(s, r, i) ? len - HAIR : Math.round((i + (i % 2 && style.sub !== 3 ? s.swing ?? style.swing ?? 0 : 0)) * step); if (!v || t >= len || taken.has(ch + '/' + key + '/' + i)) return; taken.add(ch + '/' + key + '/' + i);
-        add(at + t, 2, [0x90 | ch, key, Math.max(1, Math.min(127, Math.round(v)))]); add(Math.min(at + t + Math.min(step, 120) - 10, at + len - 1), 0, [0x80 | ch, key, 64]);
+        const t = lands(s, r, i) ? len - HAIR : Math.round((i + (i % 2 && style.sub !== 3 ? s.swing ?? style.swing ?? 0 : 0)) * step); if (!v || t >= len) return; const same = ch + '/' + key + '/' + i, was = taken.get(same); if (was) { was.bytes[2] = Math.max(was.bytes[2], Math.min(127, Math.round(v))); return; }
+        add(at + t, 2, [0x90 | ch, key, Math.max(1, Math.min(127, Math.round(v)))]); taken.set(same, ev[ev.length - 1]); add(Math.min(at + t + Math.min(step, 120) - 10, at + len - 1), 0, [0x80 | ch, key, 64]);
       }); }
       at += len;
     }
@@ -110,5 +132,5 @@
     const start = at; push(Uint8Array.from(dir)); push(Uint8Array.from([0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...l16(files.length), ...l16(files.length), ...l32(dir.length), ...l32(start), 0, 0]));
     const all = new Uint8Array(at); for (const b of out) { all.set(b, size); size += b.length; } return all;
   }
-  root.BeatStyle = { write, zip, zipAll, plain, ORDER, KITS, NOTES, SOUNDS, PERC, choices, isPerc, bank, noteOf, partOf, kitOf, kitFor, lands, HAIR, VOLUME };
+  root.BeatStyle = { ringing, tuned, nrpn, write, zip, zipAll, plain, ORDER, KITS, EXTRA, ALL, every, NOTES, SOUNDS, PERC, choices, isPerc, bank, noteOf, partOf, kitOf, kitFor, lands, HAIR, VOLUME };
 })(globalThis);

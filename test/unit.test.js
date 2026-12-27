@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-require('../src/model.js'); require('../src/engine.js'); require('../src/sty.js');
+require('../src/model.js'); require('../src/engine.js'); require('../src/kits.js'); require('../src/sty.js');
 const { BeatEngine: E, BeatStyle: Y } = globalThis;
 
 // Eight bars of a plain rock beat at 120, made from noise and a falling tone.
@@ -30,6 +30,10 @@ test('the conga player keeps going through the fills, softly, and never changes 
   const c = E.arrange(loud, {}); for (const k in c.sections) for (const r of E.ROWS) if (!C.includes(r)) assert.deepEqual(c.sections[k].grid[r], w.sections[k].grid[r], k + ' ' + r);
   for (const k of ['Main A', 'Main D', 'Fill In AA', 'Fill In DD']) { const g = c.sections[k].grid, on = g.congah.map((v, i) => v || g.congal[i] ? i % 16 : -1).filter(i => i >= 0).slice(0, 4); assert.deepEqual(on, [6, 7, 14, 15], k); }
   assert.ok(C.every(r => E.LEVEL[r] < E.LEVEL.rim)); assert.ok(C.every(r => !w.sections['Main B'].grid[r].some(Boolean)));
+});
+test('follows a song that changes speed, and saves the fast one', () => {
+  const a = song(), b = song(), r = 1.15, slow = new Float32Array(Math.floor(b.length * r)); for (let i = 0; i < slow.length; i++) slow[i] = b[Math.floor(i / r)]; const x = new Float32Array(a.length * 2 + slow.length); x.set(a); x.set(slow, a.length); x.set(a, a.length + slow.length);
+  const fast = E.listen(a, {}).song.bpm, t = E.listen(x, {}).song; assert.ok(Math.abs(t.bpm / fast - 1) < .03, t.bpm + ' ' + fast); assert.ok(t.tempos.some(q => Math.abs(q.bpm * r / fast - 1) < .04), JSON.stringify(t.tempos));
 });
 test('writes a complete style file', () => {
   const d = Y.write({ name: 'Tést/1', bpm: 120, meter: 4, sub: 4, kit: 16, sections: s.sections }), txt = Buffer.from(d).toString('latin1');
@@ -103,6 +107,17 @@ test('percussion kits use their own bank and keys, and survive opening the file 
   assert.deepEqual([r.kit, r.kit2], [307, 91]); assert.deepEqual(r.sections['Main A'].grid, grid);
   const back = O.read(O.patch(d, { ...r, kit: 8, rekit: true }, ['Main A'])); assert.deepEqual([back.kit, back.kit2], [8, 91]);
   for (const [, kit] of Y.KITS) for (const row of E.ROWS) { const l = Y.choices(row, kit); assert.equal(new Set(l.map(c => c[0])).size, l.length); assert.ok(!l.length || l.some(c => c[0] === Y.noteOf(row, {}, kit)), kit + ' ' + row); }
+});
+test('any drum can play any sound of any kit, and keeps its hits', () => {
+  const grid = E.blank(16); [4, 12].forEach(i => { grid.snare[i] = 100; }); [0, 4, 6].forEach(i => { grid.rim[i] = 60; }); const w = (sounds, kit2, part) => read(Y.write({ name: 'x', bpm: 100, meter: 4, sub: 4, kit: 0, kit2, part, sounds, sections: { 'Main A': { bars: 1, grid } } })).ev.filter(e => e.cmd === 9).map(e => [e.ch, e.a, (e.t - 1920) / 120, e.v]);
+  assert.deepEqual(w({ snare: 19, rim: 32 }).filter(e => e[1] === 19), [[9, 19, 4, 100], [9, 19, 12, 100]]); // finger snaps for the snare
+  assert.deepEqual(w({ snare: 19, rim: 19 }), [[9, 19, 0, 60], [9, 19, 4, 100], [9, 19, 6, 60], [9, 19, 12, 100]]); // two drums on one sound: every hit is there, the louder one where they meet
+  assert.deepEqual(w({ snare: 27 }, 299, { snare: 2 }).filter(e => e[0] === 10), [[10, 27, 4, 100], [10, 27, 12, 100]]); // a conga slap from the Latin kit
+  for (const [, kit] of Y.ALL) assert.ok(Y.every(kit).length > 15, kit + ' has sounds');
+});
+test('slow songs open with one long chime sweep, and the congas stay out of the intro', () => {
+  const S = E.listen(song(), {}).S, slow = E.arrange(S, { bpm: 60 }); for (const k in slow.sections) if (k !== 'Intro A') assert.ok(!slow.sections[k].grid.chime.some(Boolean), k); assert.ok(slow.sections['Intro A'].grid.chime.filter(Boolean).length <= 1);
+  assert.equal(Y.ringing(100), 1); assert.ok(Y.ringing(55) > Y.ringing(65)); for (const k in s.sections) assert.ok(!s.sections[k].grid.chime.some(Boolean));
 });
 test('refuses a file that is not a style', () => { assert.throws(() => O.read(new Uint8Array(400))); });
 test('keeps the swing in the style, and leaves a straight song straight', () => {
