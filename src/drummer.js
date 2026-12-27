@@ -40,18 +40,30 @@
     const { sub, steps } = x, rnd = chance(x.seed + lv * 977), bars = Math.max(4, m.bars), N = bars * steps, src = copy(m.grid), n = src.kick.length, g = E.blank(N); for (const r of E.ROWS) for (let s = 0; s < N; s++) g[r][s] = src[r][s % n] || 0;
     // quiet verses are played on closed hats, and the ride waits for the bigger parts
     if (lv === 0 && busier) for (let s = 0; s < N; s++) if (g.ride[s]) { if (!g.open[s]) g.hat[s] = L.hat; g.ride[s] = 0; }
+    const often = heard && heard.often, usual = (r, s) => often[r][s % often[r].length], beat = sub === 6 ? 3 : sub === 4 ? 2 : 1;
+    if (often) {
+      // The time never stops: where the song's cymbals keep going and this bar of it has holes, they are filled in.
+      // A pattern the drummer leaves open on purpose stays open: there, the missing steps are rarely heard.
+      const kept = s => CYMBALS.some(r => g[r][s]) || g.open[s], on = [0, 0], miss = [0, 0]; for (let s = 0; s < N; s += beat) { const l = kept(s) ? on : miss; l[0] += usual('time', s); l[1]++; }
+      if (on[1] < miss[1] * 1.5 && miss[0] / miss[1] >= Math.max(30, on[1] ? on[0] / on[1] * .65 : 0)) { const r = hits(g, ['ride']) > hits(g, ['hat']) ? 'ride' : 'hat'; for (let s = 0; s < N; s += beat) if (!kept(s)) g[r][s] = L[r]; }
+      // A hat thrown open on every beat belongs to songs that have it. Elsewhere the ride carries the biggest part.
+      if (m.origin === 'made') { let o = 0, c = 0; for (let s = 0; s < N; s++) if (g.open[s]) { o += usual('open', s); c++; } if (c >= bars * 2 && o / c < 20) for (let s = 0; s < N; s++) { if (g.open[s] || g.hat[s]) g.ride[s] = L.ride; g.open[s] = g.hat[s] = 0; } }
+      // The soft touches are placed anew, only where this drummer has them.
+      for (let s = 0; s < N; s++) if (g.snare[s] && g.snare[s] < 60) g.snare[s] = 0;
+    }
     shape(g, x, [.9, .96, 1, 1.05][lv], rnd, heard);
     const hit = s => DRUMS.some(r => g[r][(s + N) % N] > 50), snared = hits(g, SNARES) > 0, lead = N - sub;
     if (lv && snared) for (let b = 0; b < bars; b++) {
       const full = Array.from({ length: steps }, (_, s) => hit(b * steps + s)).filter(Boolean).length, list = []; if (full > steps * .5) continue;
-      for (let s = 0; s < steps; s++) { const q = b * steps + s; if (hit(q) || s % sub === 0 || q > lead) continue; list.push([(hit(q - 1) ? .4 : 0) + (hit(q + 1) ? .25 : 0) - (g.kick[q] ? .3 : 0) + (heard ? 2.5 * (heard.faint[q % heard.faint.length] || 0) / 100 : 0) - (s === steps - 1 ? .3 : 0) + rnd() * (b % 2 ? .35 : .15), q]); }
+      for (let s = 0; s < steps; s++) { const q = b * steps + s; if (hit(q)) continue; if (often) { const v = usual('snare', q); if (v >= (b % 2 ? 12 : 25)) list.push([v + rnd(), q]); continue; } if (s % sub === 0 || q > lead) continue; list.push([(hit(q - 1) ? .4 : 0) + (hit(q + 1) ? .25 : 0) - (g.kick[q] ? .3 : 0) + (heard ? 2.5 * (heard.faint[q % heard.faint.length] || 0) / 100 : 0) - (s === steps - 1 ? .3 : 0) + rnd() * (b % 2 ? .35 : .15), q]); }
       list.sort((a, c) => c[0] - a[0]); const got = []; for (const [, q] of list) { if (got.length >= Math.min(lv, Math.floor(steps / 2) - full)) break; if (got.some(k => Math.abs(k - q) < 2)) continue; got.push(q); g.snare[q] = put(27 + 5 * lv + 9 * rnd()); }
     }
     // The hats open on the last half beat of a phrase, and in the bigger parts of every bar pair. The next closed one shuts them.
     const half = sub === 3 ? 2 : sub === 6 ? 3 : sub >> 1; for (let b = 1; b < bars; b += 2) { const s = b * steps + steps - sub + half; if (b < bars - 1 && lv < 2 || g.open[s]) continue; if (['hat', 'ride'].some(r => hits(g, [r]) > 0) && !hits(g, ['open'], s - half, s)) { g.open[s] = put(L.open * [.8, .88, .96, 1][lv]); g.hat[s] = g.ride[s] = 0; if (g.hat[s + 1]) g.hat[s + 1] = 0; } }
-    // The answer at the end of the fourth bar. It is shorter than a fill, and it makes way for the song's own hits.
+    // The answer at the end of the fourth bar. It is shorter than a fill, and it makes way for the song's own hits. It is the drummer's own where one was heard.
     const say = sub === 4 ? [[['rim', 3, 40]], [['snare', 1, 34], ['snare', 3, 52]], [['snare', 1, 46], ['snare', 2, 60], ['snare', 3, 76]], [['snare', 1, 62], ['tomh', 2, 82], ['toml', 3, 92]]][lv] : [[['rim', sub - 1, 40]], [['snare', sub - 1, 50]], [['snare', sub - 2, 56], ['snare', sub - 1, 74]], [['tomh', sub - 2, 80], ['toml', sub - 1, 92]]][lv];
-    if (lv || hits(g, ['rim'])) for (const [r, at, v] of say) if (!hit(lead + at) && !SNARES.some(d => src[d][(lead + at) % n] > 50)) { g[r][lead + at] = put(v); if (r !== 'rim' && r !== 'snare') g.snare[lead + at] = 0; }
+    if (lv && snared && heard && heard.turn) heard.turn.forEach(([r, s], i) => { const q = N - steps + s; if (!hit(q)) { g[r][q] = put(L[r] * (.5 + .1 * lv + .08 * i)); if (r !== 'snare') g.snare[q] = 0; } });
+    else if (lv || hits(g, ['rim'])) for (const [r, at, v] of say) if (!hit(lead + at) && !SNARES.some(d => src[d][(lead + at) % n] > 50)) { g[r][lead + at] = put(v); if (r !== 'rim' && r !== 'snare') g.snare[lead + at] = 0; }
     return { ...m, grid: g, bars, doubt: {} };
   }
   function hits(g, rows, a = 0, b = g.kick.length) { let c = 0; for (const r of rows) for (let s = a; s < b; s++) c += g[r][s] > 0; return c; }
@@ -65,18 +77,18 @@
      space between them, all growing towards the cymbal on the next one. */
   function roll(g, from, lv, x, turn) {
     const { sub, steps } = x, len = steps - from, beats = Math.max(1, Math.min(4, Math.round(len / sub))), sets = sub === 4 ? leaning(x, beats, from) : null, groups = sets ? [...sets[turn % sets.length].replace(/ /g, '')].map(Number) : [], lean = new Set(); let at = from; if (!sets) for (; at < steps; at += lv > 1 && at >= steps - sub ? 1 : sub === 6 ? 3 : sub) lean.add(at); else for (const w of groups) { if (at < steps) lean.add(at); at += w; }
-    const walk = WALK[lv][(turn >> 2) % WALK[lv].length], list = [...lean], last = steps - sub; for (const r of [...DRUMS, ...CYMBALS, 'open', 'crash']) for (let s = from; s < steps; s++) g[r][s] = 0;
+    const plain = x.toms != null && x.toms < 25, walk = plain ? ['s', 's', 'ssh', 'ssssshl'][lv] : WALK[lv][(turn >> 2) % WALK[lv].length], /* a drummer who rolls on the snare keeps to it, and turns to the toms last */ list = [...lean], last = steps - sub; for (const r of [...DRUMS, ...CYMBALS, 'open', 'crash']) for (let s = from; s < steps; s++) g[r][s] = 0;
     let voice = 's'; for (let s = from; s < steps; s++) { const p = (s - from) / len, k = list.indexOf(s); if (k >= 0) voice = walk[Math.min(walk.length - 1, Math.floor(k / list.length * walk.length))];
       // in the last beat the soft hits move to the drum that leads, and nearly match it
       const strong = k >= 0, r = ROW[strong || lv && s >= last ? voice : 's']; g[r][s] = put(strong ? L[r] * (.88 + .16 * p) : s >= last ? 78 + 20 * p : 46 + 34 * p); }
-    for (let s = from; s < steps; s++) g.kick[s] = s % sub === 0 ? put(L.kick * (.86 + .1 * (s - from) / len)) : 0;
+    if (!g.kick.some(Boolean)) for (let s = from; s < steps; s++) g.kick[s] = s % sub === 0 ? put(L.kick * (.86 + .1 * (s - from) / len)) : 0;
   }
   // The song's own roll: its drums stay, and only the weight of the hits changes.
   function weigh(g, from, x) { const N = g.kick.length; for (let s = from; s < N; s++) { const p = (s - from) / Math.max(1, N - from); for (const r of DRUMS) if (g[r][s]) { const turn = s === from || !g[r][s - 1], beat = s % x.sub === 0; g[r][s] = put(g[r][s] * (beat || turn ? .92 + .14 * p : .62 + .3 * p)); } } }
 
   /* parts: the style's sections as the song has them; detail: what BeatLy heard of how they are played. Gives new ones, and leaves the old untouched. */
   function play(parts, { sub, meter, detail }) {
-    const x = { ...style(parts, sub, meter), roll: detail && detail.roll }, out = {}, { steps } = x, start = g => { let s = steps; while (s > 0 && DRUMS.some(r => g[r][s - 1] > 60)) s--; return s; }, ridden = m => m && hits(m.grid, ['ride']) > 0;
+    const x = { ...style(parts, sub, meter), roll: detail && detail.roll, toms: detail ? detail.toms : null }, out = {}, { steps } = x, start = g => { let s = steps; while (s > 0 && DRUMS.some(r => g[r][s - 1] > 60)) s--; return s; }, ridden = m => m && hits(m.grid, ['ride']) > 0;
     for (const n in parts) {
       const m = parts[n], lv = MAINS.indexOf(n), f = /^Fill In ([A-D])\1/.exec(n), rnd = chance(x.seed + n.length * 31 + n.charCodeAt(n.length - 1)); if (!m) continue;
       if (lv >= 0) { out[n] = main(m, lv, x, ridden(m) && MAINS.slice(1).some(k => ridden(parts[k])), detail && detail.mains['ABCD'[lv]]); continue; }

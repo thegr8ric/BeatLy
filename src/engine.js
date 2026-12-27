@@ -380,17 +380,25 @@
     return { swing, bpm: Math.round(bpm * 100) / 100, tracked: unit === 1.5 ? rate : best.bpm, steady: best.steady, tempos: pace ? pace.list : [{ from: 0, to: bars.length, t0: bars[0].t0, t1: bars[bars.length - 1].t1, bpm, held: true }], mind: S.mind && notes(S, gridOf(beats, sub), bars, steps), sub, meter, unit, time, steps, shift: half, bars, clarity: clear(h, sub), sounds: sounds(S, gridOf(beats, sub), bars, steps), detail: detail(S, gridOf(beats, sub), bars, steps, built), ...built };
   }
   /* How the band really plays it, for the creative drummer: which hits of a part are strong and which are light, where the snare
-     is only touched, and where in the bar the song's own rolls strike. */
+     is only touched, how often each step is played over all the bars alike, what the drummer adds at the end of a phrase, and
+     where in the bar the song's own rolls strike and on which drums. */
   function detail(S, grid, bars, steps, { sections, parts }) {
     const at = f => MIDDLE.findIndex(m => m > f), band = { kick: [0, 9], snare: [6, at(6000)], rim: [at(1400), at(7000)], hat: [at(6000), NB], ride: [at(6000), NB], shaker: [at(6000), NB] }, two = steps * 2, out = {}, N = grid.length;
     const push = (r, i, s) => { const t = Math.round(grid[Math.min(N - 1, bars[i].at + s)]), [a, b] = band[r]; if (t < 4 || t + 3 >= S.T) return 0; let on = 0, bed = 0; for (let k = a; k < b; k++) for (let q = 0; q < 3; q++) { on += S.V[(t + q) * NB + k]; bed += S.V[(t - 4 + q) * NB + k]; } return Math.max(0, on - bed); };
     for (const n of ['A', 'B', 'C', 'D']) {
       const m = sections['Main ' + n], from = m.from, own = bars.map((_, i) => i).filter(i => parts.label[i] === parts.label[from] && !parts.kind[i] && Math.abs(i - from) < 48), o = out[n] = { hard: {}, faint: new Array(two).fill(0) }, seen = [0, 0]; if (own.length < 4) continue;
       for (const i of own) { const p = (i - from) & 1; seen[p]++; for (let s = 0; s < steps; s++) o.faint[p * steps + s] += bars[i].soft.snare[s]; } o.faint = o.faint.map((v, s) => Math.round(v / (seen[s < steps ? 0 : 1] || 1) * 100));
+      if (own.length >= 8 && seen[0] && seen[1]) {
+        const often = (...rows) => Array.from({ length: two }, (_, q) => { const p = q < steps ? 0 : 1; let v = 0; for (const i of own) if ((i - from & 1) === p && rows.some(r => bars[i].soft[r][q % steps] >= .5)) v++; return Math.round(v / seen[p] * 100); }), g = m.grid, len = g.kick.length;
+        o.often = { snare: often('snare', 'clap'), time: often('hat', 'open', 'ride'), open: often('open'), tom: often('tomh', 'toml') };
+        // The drummer's own way out of a phrase: a real bar that keeps the pattern and adds a few hits the drummer also plays elsewhere.
+        let top = 0; for (const i of own) { if (!(i - from & 1)) continue; let kept = 0, all = 0, v = 0; const add = []; for (let s = 0; s < steps; s++) { const on = g.snare[(steps + s) % len] > 60, r = ['snare', 'tomh', 'toml'].reduce((a, b) => bars[i].soft[b][s] > bars[i].soft[a][s] ? b : a), x = bars[i].soft[r][s]; if (on) { all++; kept += bars[i].soft.snare[s] >= .5; } else if (x >= .6 && s >= steps / 2 && o.often[r === 'snare' ? 'snare' : 'tom'][steps + s] >= 12) { add.push([r, s]); v += x; } } if (add.length && add.length < 5 && all && kept >= all * .75 && v * kept / all > top) { top = v * kept / all; o.turn = add; } }
+      }
       for (const r in band) { const sum = new Float32Array(two), c = new Float32Array(two); for (const i of own) for (let s = 0; s < steps; s++) if (bars[i].soft[r][s] >= .5) { const q = ((i - from) & 1) * steps + s; sum[q] += Math.sqrt(push(r, i, s)); c[q]++; } const got = Array.from(sum, (v, q) => c[q] > 1 ? v / c[q] : 0), mid = pct(got.filter(Boolean), .5); if (mid) o.hard[r] = got.map(v => v ? Math.round(Math.max(.7, Math.min(1.25, v / mid)) * 100) : 0); }
     }
     const roll = new Array(steps).fill(0); let c = 0; bars.forEach((b, i) => { if (parts.kind[i] !== 'fill') return; c++; for (let s = 0; s < steps; s++) roll[s] += Math.max(b.soft.snare[s], b.soft.clap[s], b.soft.tomh[s], b.soft.toml[s]) >= .5; });
-    return { mains: out, roll: c > 2 ? roll.map(v => Math.round(v / c * 100)) : null };
+    let drum = 0, tom = 0; bars.forEach((b, i) => { if (parts.kind[i] === 'fill') for (let s = steps >> 1; s < steps; s++) { drum += b.soft.snare[s] >= .5; tom += Math.max(b.soft.tomh[s], b.soft.toml[s]) >= .5; } });
+    return { mains: out, toms: c > 2 ? Math.round(tom / Math.max(1, tom + drum) * 100) : null, roll: c > 2 ? roll.map(v => Math.round(v / c * 100)) : null };
   }
   /* With a kick on every beat, nothing says where a bar starts except the pattern on top. Bands also drop or add a beat live.
      While the same pattern goes on, its bars must keep starting at the same place in it, so a slip shows up as the pattern turned round. */
@@ -824,7 +832,8 @@
       g[r][s] = Math.round(L[r] * (s % sub === 0 ? .96 + .04 * p : .84 + .1 * p)); last = r; // it leans on the beat and grows
     }
     for (const r of ROWS) if (r !== 'crash') for (let s = 0; s < start; s++) g[r][s] = base[r][s];
-    for (let s = start; s < steps; s += sub) g.kick[s] = L.kick;
+    // The foot keeps the part's own pattern under the roll. A kick on every beat would turn any song into a march.
+    if (hitsIn(base, ['kick'], 0, steps)) for (let s = start; s < steps; s++) g.kick[s] = base.kick[s] ? L.kick : 0; else for (let s = start; s < steps; s += sub) g.kick[s] = L.kick;
     // A roll ends in a cymbal on the next bar's one. `land` moves the crash in the last step there.
     g.crash[steps - 1] = lv ? L.crash : Math.round(L.crash * .85);
     return { grid: g, bars: 1, land: 1, from: src ? src.from : 0, used: src ? 1 : 0, doubt: {}, origin: src && real >= made ? 'song' : 'made', fill: 1 };
