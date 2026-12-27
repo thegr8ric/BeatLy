@@ -573,7 +573,7 @@
   // Every drum has one loudness, so no hit jumps out. Hits only differ when someone changes them by hand.
   const HANDSET = ['congah', 'congal', 'congam'], SLAP = 54, loud = (r, v) => !v ? 0 : v === 2 ? SLAP : LEVEL[r]; // on the conga's muted key a soft touch is a tap, a hard one a slap
   // In real bands the snare lies 2 to 5 dB above the kick to the ear, and BeatLy sits at the soft end of that.
-  const LEVEL = { kick: 112, snare: 84, clap: 80, rim: 66, tomh: 90, toml: 92, hat: 76, open: 82, ride: 68, crash: 104, shaker: 70, cowbell: 72, congah: 44, congal: 46, congam: 28, bongoh: 74, bongol: 76, chime: 74, tamb: 68, timbh: 88, timbl: 90 };
+  const LEVEL = { kick: 112, snare: 84, clap: 80, rim: 66, tomh: 90, toml: 92, hat: 62, open: 68, ride: 58, crash: 104, shaker: 62, cowbell: 72, congah: 44, congal: 46, congam: 28, bongoh: 74, bongol: 76, chime: 74, tamb: 68, timbh: 88, timbl: 90 };
   const blank = steps => { const g = {}; for (const r of ROWS) g[r] = new Array(steps).fill(0); return g; };
   function toGrid(softs, steps, toms) {
     const g = blank(steps * softs.length);

@@ -135,7 +135,7 @@
     return new Promise((ok, no) => { const id = ++job, w = engine(); w.onerror = no; w.onmessage = e => { if (e.data.id !== id) return; if (e.data.p != null) { if (!quietly) progress(e.data.p < .7 ? 'Listening' : 'Finding the drums', .12 + .86 * e.data.p); } else if (e.data.error) no(e.data.error); else ok(e.data.song); }; w.postMessage({ x, opts, id }, x ? [x.buffer] : []); });
   }
   const late = s => st.sub === 3 ? 0 : s.swing ?? st.swing ?? 0;
-  const EAR = 14; // goes up when the converter hears better, so older songs can be offered another listen
+  const EAR = 15; // goes up when the converter hears better, so older songs can be offered another listen
   const put = song => { Object.assign(st, facts(song)); delete st.kept; if (st.free) { st.exact = st.sections; st.sections = perform(); } }, facts = song => ({ ear: EAR, found: Math.round(song.bpm), bpm: Math.round(song.bpm), tempos: song.tempos.map(q => ({ t0: q.t0, t1: q.t1, bpm: Math.round(q.bpm), held: q.held })), sub: song.sub, meter: song.meter, unit: song.unit, time: song.time, swing: song.swing, swaps: song.swaps, shift: song.shift, tracked: song.tracked, clarity: song.clarity, bars: pack(song), detail: song.detail, sections: song.sections });
   const pickFile = () => { ready(); all('dialog[open]').forEach(d => d.close()); $('file').click(); };
   const decode = async f => new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, E.SR).decodeAudioData(await f.arrayBuffer());
@@ -208,7 +208,7 @@
   /* BeatLy's own drums, one per key and kit, so a song's chosen sounds can be told apart here too. Their pitch follows
      the same table the converter picks from. */
   // How much the recorded cymbals are lifted to stand next to the drums the way they do in a band.
-  const LIFT = { 42: 2.8, 44: 2.2, 46: 1.9, 51: 2.7, 59: 2.4 };
+  const LIFT = { 42: 2.4, 44: 1.9, 46: 1.65, 51: 2.35, 59: 2.1 };
   const SKIN = { 60: [420, 20], 61: [300, 17], 62: [240, 42], 63: [230, 13], 64: [165, 11], 65: [330, 11], 66: [220, 9] };
   function voice(ac, key, kit, hard, long = 1) {
     const sr = ac.sampleRate, mk = (len, f) => { const b = ac.createBuffer(1, Math.ceil(len * sr), sr), d = b.getChannelData(0); let hp = 0, last = 0; const noise = c => { const n = Math.random() * 2 - 1; hp = c * (hp + n - last); last = n; return hp; }; for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = f(t, noise) * Math.min(1, (len - t) * 60); } return b; }, sin = p => Math.sin(2 * Math.PI * p), exp = Math.exp;
@@ -229,7 +229,7 @@
     const live = !old && !plug && kit !== 40 && kit !== 48, damp = big || kit === 90 ? 4 : wet ? 3 : kit === 1 ? 12 : 7;
     const snare = (f, d, c, body) => mk(.45, (t, n) => n(c) * exp(-t * d) * .75 + sin(f * t + .6 * (1 - exp(-t * 60))) * exp(-t * 26) * body), W = old ? [240, 24, .45, .5] : plug ? [205, 15, .6, .5] : big ? [180, 11, .7, .6] : wet ? [192, 10, .72, .5] : kit === 32 ? [205, 20, .78, .5] : [188, 17, .72, .55];
     if (live && E.TOMS[0][key]) { const f = E.TOMS[0][key] * 1.3 * tune; return skin(f > 165 ? 'high' : 'low', f, damp * .7, .5); }
-    if (live && (key === 38 || key === 40 || key === 31)) return key === 31 ? skin('snare', 225 * tune, damp + 9, .25) : (kit === 32 || kit === 91 || kit === 86) && key === 38 ? play(kit === 86 ? '8/38' : '32/38', 1.12 * tune, damp * .5) : key === 38 ? skin('snare', (big ? 215 : 232) * tune, damp, .36) : skin('crisp', (big ? 275 : 298) * tune, damp, .3);
+    if (live && (key === 38 || key === 40 || key === 31)) return key === 31 ? skin('snare', 225 * tune, damp + 9, .25) : (kit === 32 || kit === 91 || kit === 86) && key === 38 ? play(kit === 86 ? '8/38' : '32/38', 1.12 * tune, damp * .5, 1.5) : key === 38 ? skin('snare', (big ? 215 : 232) * tune, damp, .36) : skin('crisp', (big ? 275 : 298) * tune, damp, .3);
     if (set === 24 && E.TOMS[0][key]) { const f = E.TOMS[24][key] * tune; return play(f > 230 ? '24/50' : '24/45', f / BeatDrums.pitch[f > 230 ? '24/50' : '24/45']); }
     if ((key === 36 || key === 35) && has(set + '/' + key)) return play(set + '/' + key, tune, 0, 1); if (key === 33 && set === 16) return play('16/36', tune * 1.05, 6, .8);
     if ((key === 38 || key === 40) && set && has(set + '/' + key)) return play(set + '/' + key, tune); if (key === 40 && set === 48) return play('48/38', 1.15);
