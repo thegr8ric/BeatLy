@@ -2,7 +2,7 @@
    SFF1 is the older of Yamaha's two style formats. Newer keyboards convert it when they load it. */
 (function (root) {
   'use strict';
-  const PPQ = 480, NOTES = { chime: 84, crash: 49, ride: 51, open: 46, hat: 42, shaker: 82, tamb: 54, cowbell: 56, timbh: 65, timbl: 66, bongoh: 60, bongol: 61, congah: 63, congal: 64, clap: 39, rim: 37, tomh: 48, toml: 43, snare: 38, kick: 36 };
+  const PPQ = 480, NOTES = { chime: 84, crash: 49, ride: 51, open: 46, hat: 42, shaker: 82, tamb: 54, cowbell: 56, timbh: 65, timbl: 66, bongoh: 60, bongol: 61, congah: 63, congal: 64, congam: 62, clap: 39, rim: 37, tomh: 48, toml: 43, snare: 38, kick: 36 };
   // The kick sits alone on Rhythm 2 (channel 10), everything else on Rhythm 1 (channel 9). Each of the two can use its own
   // kit. No more than two: Yamaha allows drum kits on these two parts only, the others follow the chords.
   const partOf = (r, own) => (own && own[r]) || (r === 'kick' ? 2 : 1), kitOf = (n, st) => (n === 2 && st.kit2 != null ? st.kit2 : st.kit) | 0, kitFor = (r, st) => kitOf(partOf(r, st.part), st);
@@ -21,7 +21,7 @@
     hat: [[42, 'Closed'], [44, 'Pedal']], open: [[46, 'Open'], [44, 'Pedal'], [55, 'Splash']], ride: [[51, 'Ride'], [59, 'Ride 2'], [53, 'Cup'], [52, 'Chinese']], crash: [[49, 'Crash'], [57, 'Crash 2'], [55, 'Splash'], [52, 'Chinese']],
     clap: [[39, 'Hand clap'], [19, 'Finger snap'], [16, 'Whip slap']], shaker: [[82, 'Shaker'], [70, 'Maracas'], [69, 'Cabasa'], [73, 'Guiro short'], [74, 'Guiro long']], tamb: [[54, 'Tambourine'], [83, 'Jingle bells']],
     cowbell: [[56, 'Cowbell'], [67, 'Agogo H'], [68, 'Agogo L'], [76, 'Wood block H'], [77, 'Wood block L'], [75, 'Claves'], [58, 'Vibraslap']], timbh: [[65, 'Timbale H'], [66, 'Timbale L'], [60, 'Bongo H'], [63, 'Conga H']], timbl: [[66, 'Timbale L'], [65, 'Timbale H'], [61, 'Bongo L'], [14, 'Surdo open'], [13, 'Surdo mute']],
-    bongoh: [[60, 'Bongo H'], [61, 'Bongo L'], [65, 'Timbale H']], bongol: [[61, 'Bongo L'], [60, 'Bongo H'], [66, 'Timbale L']], congah: [[63, 'Open'], [62, 'Mute'], [64, 'Low'], [60, 'Bongo H']], congal: [[64, 'Low'], [63, 'High'], [62, 'Mute'], [61, 'Bongo L'], [14, 'Surdo open']],
+    bongoh: [[60, 'Bongo H'], [61, 'Bongo L'], [65, 'Timbale H']], bongol: [[61, 'Bongo L'], [60, 'Bongo H'], [66, 'Timbale L']], congah: [[63, 'Open'], [62, 'Mute'], [64, 'Low'], [60, 'Bongo H']], congal: [[64, 'Low'], [63, 'High'], [62, 'Mute'], [61, 'Bongo L'], [14, 'Surdo open']], congam: [[62, 'Mute'], [63, 'Open'], [60, 'Bongo H'], [61, 'Bongo L']],
     chime: [[84, 'Chimes'], [81, 'Triangle'], [80, 'Triangle mute'], [83, 'Jingle bells']] };
   // Where a kit has its own sound on a key, its own name for it.
   const OWN = {
@@ -46,12 +46,12 @@
   };
   // The two percussion kits: which of their sounds play each drum. Drums missing here can't be played by that kit.
   const PERC = {
-    307: { congah: [[71, 'Baby talking open'], [53, 'Baby open 1'], [55, 'Baby open 2'], [57, 'Baby open snap'], [67, 'Baby muted'], [69, 'Baby semi damped'], [49, 'Baby dead'], [54, 'Baby roll'], [60, 'Baby scoop up'], [64, 'Baby scoop down']],
+    307: { congah: [[71, 'Baby talking open'], [53, 'Baby open 1'], [55, 'Baby open 2'], [57, 'Baby open snap'], [54, 'Baby roll'], [60, 'Baby scoop up'], [64, 'Baby scoop down']], congam: [[67, 'Baby muted'], [69, 'Baby semi damped'], [49, 'Baby dead']],
       congal: [[22, 'Mother talking open'], [21, 'Mother slap'], [33, 'Mother muted'], [31, 'Mother semi damped'], [35, 'Mother pitch 1'], [38, 'Mother pitch 4'], [41, 'Mother pitch 7'], [44, 'Mother pitch 10'], [47, 'Mother pitch 13'], [24, 'Mother scoop up'], [28, 'Mother scoop down'], [23, 'Mother roll']],
       bongoh: [[84, 'Bata open 1'], [85, 'Bata open 2'], [88, 'Bata slap'], [83, 'Bata left slap'], [86, 'Bata damped']], bongol: [[74, 'Bembe open'], [72, 'Bembe mute'], [73, 'Bembe dead'], [77, 'Bembe snap mute'], [79, 'Bembe snap open']],
       shaker: [[17, 'Shekere hit'], [13, 'Shekere left'], [15, 'Shekere right'], [20, 'Shekere 2 hit'], [18, 'Shekere 2 left'], [19, 'Shekere 2 right'], [91, 'Shekere 3 hit'], [89, 'Shekere 3 left'], [90, 'Shekere 3 right']], tamb: [[76, 'Bembe shekere'], [58, 'Front bells'], [59, 'Rear bells']],
       cowbell: [[75, 'Agogo black 1'], [78, 'Agogo black 2'], [80, 'Agogo black 3'], [82, 'Agogo silver 1'], [81, 'Agogo silver 2']] },
-    299: { congah: [[24, 'Open'], [22, 'Tip'], [23, 'Heel'], [25, 'Mute'], [26, 'Slap open'], [27, 'Slap'], [28, 'Slap mute']], congal: [[31, 'Open'], [29, 'Tip'], [30, 'Heel'], [32, 'Mute'], [33, 'Slap open'], [34, 'Slap'], [35, 'Slide']],
+    299: { congam: [[22, 'Tip'], [23, 'Heel'], [25, 'Mute']], congah: [[24, 'Open'], [26, 'Slap open'], [27, 'Slap'], [28, 'Slap mute']], congal: [[31, 'Open'], [29, 'Tip'], [30, 'Heel'], [32, 'Mute'], [33, 'Slap open'], [34, 'Slap'], [35, 'Slide']],
       bongoh: [[36, 'Open'], [37, 'Open three finger'], [38, 'Rim'], [39, 'Tip'], [40, 'Heel'], [41, 'Slap']], bongol: [[42, 'Open'], [43, 'Open three finger'], [44, 'Rim'], [45, 'Tip'], [46, 'Heel'], [47, 'Slap']], timbh: [[54, 'Timbale H'], [59, 'Paila H']], timbl: [[48, 'Timbale L'], [53, 'Paila L'], [13, 'Cajon low'], [14, 'Cajon slap'], [15, 'Cajon tip']],
       rim: [[16, 'Claves high'], [17, 'Claves low'], [21, 'Castanet']], clap: [[18, 'Hand clap'], [20, 'Finger snap']], cowbell: [[60, 'Cowbell']], chime: [[84, 'Chimes'], [82, 'Triangle'], [81, 'Triangle mute']] } };
   // The sounds a kit offers for a drum, and the key that plays it: the one chosen, or the kit's usual one.

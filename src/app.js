@@ -1,7 +1,7 @@
 {
   const $ = id => document.getElementById(id), all = (q, r = document) => r.querySelectorAll(q), E = BeatEngine, Y = BeatStyle, hosted = !!window.claude?.use, calm = matchMedia('(prefers-reduced-motion:reduce)'), desk = matchMedia('(min-width:1000px)'), shell = window.beatly || null;
   const draw = root => all('[data-icon]', root).forEach(e => { e.innerHTML = Icons[e.dataset.icon]; e.setAttribute('aria-hidden', 'true'); });
-  const NAMES = { chime: 'Chimes', shaker: 'Shaker', tamb: 'Tambourine', cowbell: 'Cowbell', timbh: 'High timbale', timbl: 'Low timbale', bongoh: 'High bongo', bongol: 'Low bongo', congah: 'High conga', congal: 'Low conga', clap: 'Clap', rim: 'Rim', crash: 'Crash', ride: 'Ride', open: 'Open hat', hat: 'Closed hat', tomh: 'High tom', toml: 'Low tom', snare: 'Snare', kick: 'Kick' };
+  const NAMES = { chime: 'Chimes', shaker: 'Shaker', tamb: 'Tambourine', cowbell: 'Cowbell', timbh: 'High timbale', timbl: 'Low timbale', bongoh: 'High bongo', bongol: 'Low bongo', congah: 'High conga', congal: 'Low conga', congam: 'Conga tap', clap: 'Clap', rim: 'Rim', crash: 'Crash', ride: 'Ride', open: 'Open hat', hat: 'Closed hat', tomh: 'High tom', toml: 'Low tom', snare: 'Snare', kick: 'Kick' };
   // Laid out like the keyboard's own buttons: each fill sits under its main.
   const TABS = { 'Intro A': 'Intro', 'Main A': 'Main A', 'Main B': 'Main B', 'Main C': 'Main C', 'Main D': 'Main D', 'Fill In BA': 'Break', 'Fill In AA': 'Fill A', 'Fill In BB': 'Fill B', 'Fill In CC': 'Fill C', 'Fill In DD': 'Fill D', 'Ending A': 'End' }, KEYS = Object.keys(TABS);
   const clone = o => JSON.parse(JSON.stringify(o)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), time = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -32,7 +32,7 @@
   const whole = s => { s.unit = s.unit || 1; s.time = s.time || s.meter + '/4'; for (const k in s.sections) { const g = s.sections[k].grid; for (const r of E.ROWS) g[r] = g[r] || g.kick.map(() => 0); } return s; };
   // Percussion only takes up space when this song has it.
   // Drums most songs don't use get a row when the song has them, or when they are added.
-  const EXTRA = ['congah', 'congal', 'bongoh', 'bongol', 'timbh', 'timbl', 'shaker', 'tamb', 'chime', 'cowbell', 'clap'], played = r => Object.values(st.sections).some(s => s.grid[r].some(v => v)), shown1 = r => !EXTRA.includes(r) || (st.rows || []).includes(r) || played(r), rows = () => E.ROWS.filter(shown1);
+  const EXTRA = ['congah', 'congal', 'congam', 'bongoh', 'bongol', 'timbh', 'timbl', 'shaker', 'tamb', 'chime', 'cowbell', 'clap'], played = r => Object.values(st.sections).some(s => s.grid[r].some(v => v)), shown1 = r => !EXTRA.includes(r) || (st.rows || []).includes(r) || played(r), rows = () => E.ROWS.filter(shown1);
   const view = v => { if (v === 'edit' && document.body.dataset.view !== 'edit') again($('edit'), 'in'); document.body.dataset.view = v; $('hello').inert = v === 'edit'; $('edit').inert = v !== 'edit'; $('begin').inert = v !== 'start'; hero(v !== 'edit'); };
 
   // ---------- small parts ----------
@@ -222,7 +222,7 @@
     if (key === 13 || key === 14) return mk(.9, (t, n) => sin(68 * t + .5 * (1 - exp(-t * 40))) * exp(-t * (key === 13 ? 13 : 4)) * .8 + n(.4) * exp(-t * 150) * .15);
     if (key === 29) return mk(.5, (t, n) => n(.7) * exp(-(t % .042) * 38) * exp(-t * 4) * .5); if (key === 27 || key === 25 || key === 28) return play('40/' + (key === 28 ? 40 : 38), key === 25 ? 1.2 : 1, key === 25 ? 14 : 3, .8);
     if (key === 30) return play('0/75', 1.25, 0, .8); if (key === 19 || key === 16) return play(key === 19 ? '0/75' : '0/39', key === 19 ? .8 : 1.3, key === 19 ? 0 : 10, .8);
-    if (!E.TOMS[0][key] && key < 85 && key !== 36 && key !== 35 && key !== 33 && key !== 38 && key !== 40 && key !== 31 && has('0/' + key)) return play('0/' + key, /^(37|34|32|39|54|56)$/.test(key) ? tune : 1, 0, key === 37 ? .85 : 1);
+    if (!E.TOMS[0][key] && key < 85 && key !== 36 && key !== 35 && key !== 33 && key !== 38 && key !== 40 && key !== 31 && has('0/' + key)) return play('0/' + key, /^(37|34|32|39|54|56)$/.test(key) ? tune : 1, 0, key === 37 ? .85 : key > 61 && key < 65 ? .7 : 1);
     if (E.TOMS[0][key]) { const f = (E.TOMS[old ? 25 : plug ? 24 : 0])[key] * .97, d = old ? 7 : plug ? 10 : big || wet ? 6.5 : 8.5; return mk(.6, (t, n) => sin(f * t + (plug ? 30 : old ? 5 : 11) * (1 - exp(-t * 22)) * f / 110 * (old || plug ? .5 : 1)) * exp(-t * d) * .8 + n(.5) * exp(-t * 90) * (old || plug ? .05 : .2)); }
     if (SKIN[key]) { const [f, d] = SKIN[key]; return mk(.4, (t, n) => sin(f * t + 1.1 * (1 - exp(-t * 55))) * exp(-t * d) * .75 + n(.4) * exp(-t * 190) * .3); }
     switch (key) {

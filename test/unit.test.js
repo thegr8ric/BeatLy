@@ -23,6 +23,14 @@ test('the conga listener only ever changes the congas', () => {
   const { S, song: w } = E.listen(song(), {}), wo = E.arrange({ ...S, hands: null }, {}); assert.ok(S.hands && S.hands.some(v => v)); assert.equal(w.bpm, wo.bpm);
   for (const k in w.sections) for (const r of E.ROWS) if (!/^conga/.test(r)) assert.deepEqual(w.sections[k].grid[r], wo.sections[k].grid[r], k + ' ' + r);
 });
+test('the conga player keeps going through the fills, softly, and never changes the drummer', () => {
+  const { S } = E.listen(song(), {}), C = E.ROWS.filter(r => /^conga/.test(r)), at = S.hands.length / S.T, w = E.arrange(S, {}), loud = { ...S, hands: S.hands.slice() }, b = w.bars;
+  // a second player, two open notes at the end of every other beat, nowhere near the kick or snare
+  for (const q of b) for (const s of [6, 7, 14, 15]) { const t = Math.round((q.t0 + (q.t1 - q.t0) * s / 16) * E.FPS); for (let d = -2; d < 3; d++) loud.hands[(t + d) * at] = 14; }
+  const c = E.arrange(loud, {}); for (const k in c.sections) for (const r of E.ROWS) if (!C.includes(r)) assert.deepEqual(c.sections[k].grid[r], w.sections[k].grid[r], k + ' ' + r);
+  for (const k of ['Main A', 'Main D', 'Fill In AA', 'Fill In DD']) { const g = c.sections[k].grid, on = g.congah.map((v, i) => v || g.congal[i] ? i % 16 : -1).filter(i => i >= 0).slice(0, 4); assert.deepEqual(on, [6, 7, 14, 15], k); }
+  assert.ok(C.every(r => E.LEVEL[r] < E.LEVEL.rim)); assert.ok(C.every(r => !w.sections['Main B'].grid[r].some(Boolean)));
+});
 test('writes a complete style file', () => {
   const d = Y.write({ name: 'Tést/1', bpm: 120, meter: 4, sub: 4, kit: 16, sections: s.sections }), txt = Buffer.from(d).toString('latin1');
   assert.equal(txt.slice(0, 4), 'MThd'); const n = Buffer.from(d).readUInt32BE(18); assert.equal(txt.slice(22 + n, 26 + n), 'CASM'); assert.equal(Buffer.from(d).readUInt32BE(26 + n), d.length - 30 - n);
