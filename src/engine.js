@@ -366,7 +366,7 @@
       bars.push({ raw, ...bite(S, beats, sub, k, steps), beat: k, at: k * sub, t0: Math.max(0, beats[k] / FPS), t1: beats[k + meter] / FPS, soft });
     } return tidy(bars); };
     // The conga listener only says where the congas are. Where the parts of the song lie is settled without it.
-    const gather = (h, Q) => { const bars = collect(h); if (Q.P0) collect(hits({ ...Q, P: Q.P0 }, beats, sub)).forEach((b, i) => { bars[i].first = b; }); return bars; };
+    const gather = (h, Q) => { const bars = collect(h); if (Q.P0) collect(hits({ ...Q, P: Q.P0 }, beats, sub)).forEach((b, i) => { bars[i].first = b; }); Object.defineProperty(bars, 'airy', { value: l => airy(Q, bars, steps, l) }); /* hidden, so that the song can still be handed from the worker to the page */ return bars; };
     let bars = gather(h, S), built = build(bars, steps, sub, meter);
     // In a part that swings, the steps between are listened for where they really land.
     if (sub !== 3 && bars.length > 7) {
@@ -516,7 +516,7 @@
   }
   /* A rim, a conga or a snare deep in a busy band never sounds certain on any one hit. But when it lands in the same places
      bar after bar and nowhere else, it is there. This looks for that over all the bars that share a beat. */
-  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ second: .6, k: 0, s: 0, level: .25, bare: .2, finest: .15, chimes: 1, slaps: 2, stray: 1.25, solid: .6, n: 6, ears: 1, lift: .1, times: 2.2, sure: 1.8, apart: 2.5, same: .6, hand: .16, skins: 1.3, deep: 1.9, leak: .5, ties: .5, sway: .8, plainly: .125, match: .7, enter: .35, spell: 8, habit: 2.2, heard: 0, most: .3, other: 2, keeps: .5, gap: .7, tapped: .3, palm: .7, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
+  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ second: .6, air: .42, metal: .65, k: 0, s: 0, level: .25, bare: .2, finest: .15, chimes: 1, slaps: 2, stray: 1.25, solid: .6, n: 6, ears: 1, lift: .1, times: 2.2, sure: 1.8, apart: 2.5, same: .6, hand: .16, skins: 1.3, deep: 1.9, leak: .5, ties: .5, sway: .8, plainly: .125, match: .7, enter: .35, spell: 8, habit: 2.2, heard: 0, most: .3, other: 2, keeps: .5, gap: .7, tapped: .3, palm: .7, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
   /* Kicks, snares and toms throw a faint shadow on the rows of quieter drums, and it repeats just as neatly as a real part.
      A quiet drum that is really there is also heard between them, so that is where its place in the band is measured. */
   const PLACE = { rim: .06, shaker: .12, cowbell: .15, congah: .115, congal: .115, bongoh: .115, bongol: .115 }, SKINS = ['congah', 'congal', 'bongoh', 'bongol'];
@@ -643,6 +643,10 @@
     const intro = lead && { from: lead.from + Math.max(0, lead.bars - 4), bars: Math.min(4, lead.bars) };
     /* Many songs open on one thin pattern, tapped on a rim or a shell for bars on end. Any single bar of it looks almost
        empty, but together they say clearly what is played. */
+    let own = null; const metal = (list, least = CH.air) => {
+      const a = bars.airy ? bars.airy(list) : 0; if (a < least) return false; const rest = on => { const o = []; for (let i = Math.max(0, g0); i < n; i++) for (let s = 0; s < steps && o.length < 300; s++) if (soft[i].kick[s] < .3 && on(soft[i], s)) o.push([i, s]); return bars.airy(o); };
+      own = own || [rest((b, s) => b.hat[s] >= .6 && b.snare[s] < .2 && b.rim[s] < .2), rest((b, s) => b.snare[s] >= .8 && b.hat[s] < .3 && b.ride[s] < .3)]; const [hat, skin] = own; return hat > skin && skin ? a > (hat + skin) / 2 : a > .55;
+    };
     const tap = lead && lead.bars >= 4 ? (() => {
       const l = Array.from({ length: lead.bars }, (_, i) => lead.from + i), half = l.length >> 1, over = (q, r) => { const v = new Float32Array(steps); for (const i of q) for (let s = 0; s < steps; s++) v[s] += soft[i][r][s] / q.length; return v; }, g = blank(steps); let c = 0;
       for (const r of ['kick', 'snare', 'clap', 'rim', 'hat', 'ride', 'shaker', 'cowbell']) { const v = over(l, r), top = Math.max(...v); if (top < .4 || like(over(l.slice(0, half), r), over(l.slice(half), r)) < .5) continue; v.forEach((x, s) => { if (x >= Math.max(.25, top * .5)) { g[r][s] = LEVEL[r]; c++; } }); }
@@ -650,7 +654,10 @@
       // Tapped on the rim, the drum itself hardly sounds: there is far less low body in it than in the song's own snare.
       const mid = a => a.sort((x, y) => x - y)[a.length >> 1] || 0, bodies = (q, on) => { const o = []; for (const i of q) for (let s = 0; s < steps; s++) if (on(i, s)) o.push(bars[i].body[s]); return o; }, full = bodies(bars.map((_, i) => i).filter(i => i >= g0 && label[i] >= 0), (i, s) => soft[i].snare[s] >= .75 && soft[i].kick[s] < .3);
       if (bars[0].body && full.length > 7 && mid(bodies(l, (i, s) => g.snare[s] && soft[i].snare[s] >= .3)) < mid(full) * CH.shell) for (let s = 0; s < steps; s++) if (g.snare[s]) { g.snare[s] = 0; g.rim[s] = 92; }
-      return { grid: g, bars: 1, from: lead.from + lead.bars - 4, used: lead.bars, origin: 'song' };
+      // Hats on their own are easily taken for a rim or a light snare. Then the sound itself decides, held against this song's own hats and snare.
+      const near = []; for (const i of l) for (let s = 0; s < steps; s++) if ((g.rim[s] || g.snare[s]) && !g.kick[s] && Math.max(soft[i].rim[s], soft[i].snare[s]) >= .2) near.push([i, s]);
+      if (metal(near)) { for (let s = 0; s < steps; s++) if (g.rim[s] || g.snare[s]) { g.rim[s] = g.snare[s] = 0; g.hat[s] = LEVEL.hat; } g.airy = true; }
+            const hats = g.airy; delete g.airy; return { grid: g, bars: 1, from: lead.from + lead.bars - 4, used: lead.bars, origin: 'song', hats };
     })() : null;
     // The close: a last hit that rings on its own, with the bar that leads into it.
     let close = null; const end = (() => { let e = n - 1; while (e >= 0 && !(soft[e].kick[0] >= .5 || soft[e].crash[0] >= .5 || all[e] >= 3)) e--; return e; })();
@@ -693,6 +700,11 @@
     const piece = (from, bars) => from >= 0 && from + bars <= n ? cut({ from, bars }) : null, opening = Math.max(0, first), swaps = {
       main: every, fill: fg.concat(kind.map((k, i) => !k && turnsAt(i) ? piece(i, 1) : null).filter(Boolean).slice(0, 4)), brk: order('break').slice(0, 8).map(i => piece(i, 1)).filter(Boolean),
       intro: [intro && cut(intro), ...[1, 2, 4].map(b => piece(opening, b))].filter(Boolean), ending: [close && cut(close), piece(end - 1, 2), piece(end, 1), piece(end - 3, 4)].filter(Boolean) };
+    // The same question for the rim of a main part.
+    for (const m of every) {
+      const N = m.grid.kick.length; if (hitsIn(m.grid, ['rim']) < m.bars * 2) continue; const l = []; for (let i = 0; i < n && l.length < 300; i++) if (label[i] === label[m.from] && !kind[i]) for (let s = 0; s < steps; s++) if (soft[i].rim[s] >= .4 && soft[i].hat[s] < .4 && soft[i].kick[s] < .3) l.push([i, s]);
+      if (metal(l, CH.metal)) for (let s = 0; s < N; s++) if (m.grid.rim[s]) { m.grid.rim[s] = 0; if (!m.grid.open[s] && !m.grid.ride[s]) m.grid.hat[s] = LEVEL.hat; }
+    }
     // One conga player for the whole song: once they are heard anywhere, they play under every main part.
     const share = ok => every.reduce((a, m) => a + (m.hands && ok(m) ? m.used : 0), 0) / calm, some = share(m => present(m.hands, back) > CH.heard) > CH.most || share(m => CONGAS.some(r => m.grid[r].some(Boolean))) > CH.most, lay = (g, h, bar, from = 0, to = g.kick.length) => { for (const r of HANDSET) for (let s = from; s < to; s++) g[r][s] = loud(r, h && h[r][(bar * steps + s) % (steps * 2)]); };
     // One player, one pattern: the one heard best and over the most bars goes through the whole song.
@@ -798,6 +810,18 @@
     const sh = pat('shaker'); if (sum(sh)) { const q = sum(sh) < beats * .8 ? sh.map(() => 0) : regular(sh, lvl('shaker')); for (let i = 0; i < n; i++) put('shaker', i, q[i]); }
     for (const a of avg) for (let s = 0; s < steps; s++) { if (a.rim[s] >= .5 && a.snare[s] >= .5) a.rim[s] = .39; }
   }
+  /* How much of a drum's sound lies high up, over many of its hits: [bar, step] pairs. A cymbal is mostly air, while a rim, a stick
+     or a snare always has wood or skin in it. The middle value of every band leaves out what the band happens to play on top. */
+  function airy(S, bars, steps, list) {
+    const got = Array.from({ length: NB }, () => []); if (!S.V) return 0;
+    for (const [i, s] of list) {
+      const b = bars[i], at = Math.round((b.t0 + (b.t1 - b.t0) * s / steps) * FPS); let t = -1, top = -1;
+      for (let q = Math.max(6, at - 3); q <= at + 3 && q + 2 < S.T; q++) { let v = 0; for (let k = 0; k < NB; k++) v += Math.max(0, S.V[q * NB + k] - S.V[(q - 2) * NB + k]); if (v > top) { top = v; t = q; } } if (t < 0) continue;
+      for (let k = 0; k < NB; k++) got[k].push(Math.max(S.V[t * NB + k], S.V[(t + 1) * NB + k]) - Math.max(S.V[(t - 3) * NB + k], S.V[(t - 4) * NB + k]));
+    }
+    if (got[0].length < 12) return 0; let all = 1e-6, high = 0; got.forEach((l, k) => { const v = Math.max(0, pct(l, .5)); all += v; if (k >= AIR) high += v; }); return high / all;
+  }
+  const AIR = 30; // the band where cymbals begin, about 2.5 kHz
   // The drums a made-up fill may use: toms only if the song has them, its congas if it has those instead.
   const roll = softs => { const n = (...rows) => softs.reduce((a, b) => a + count(b, rows), 0), least = Math.max(4, softs.length * .04); return n('tomh', 'toml') >= Math.min(least, 6) ? ['snare', 'tomh', 'toml'] : n('bongoh', 'bongol') >= least * 4 ? ['snare', 'bongoh', 'bongol'] : ['snare', 'tomh', 'toml']; };
   const OFF = { 2: 1, 3: 2, 4: 2, 6: 4 }; // the step between two beats
@@ -888,7 +912,7 @@
     else { const g = blank(steps), f = out['Fill In AA'].grid; g.kick[0] = L.kick; g.crash[0] = L.crash; for (let s = steps - sub; s < steps; s++) for (const r of ROWS) g[r][s] = f[r][s]; out['Fill In BA'] = { grid: g, bars: 1, land: 1, from: 0, used: 0, origin: 'made' }; }
     // An opening that is mostly silence is not one: its empty bars go, and it always leads into the beat.
     for (const k of ['intro', 'tap', 'brk']) if (p[k]) p = { ...p, [k]: feet(p[k]) };
-    let intro = null; const taps = p.tap && hitsIn(p.tap.grid, ['rim']) > 2; /* four bars or more on the rim are clearest taken together */ if (p.intro && !taps) { const b = busy(p.intro.grid), keep = b.map((c, i) => c >= meter * 1.25 ? i : -1).filter(i => i >= 0), from = keep.length ? keep[0] : -1; if (from >= 0 && keep.length >= (b.length - from) * .6) { const l = []; for (let i = from; i < b.length; i++) l.push(barOf(p.intro.grid, i)); const end = l[l.length - 1]; if (hitsIn(end, ['snare', 'clap', 'tomh', 'toml'], steps - sub * 2) < sub) l[l.length - 1] = rolled(null, end, 1, steps, sub, meter, own, quick).grid; if (l.length === 1) l.unshift(barOf(out['Main A'].grid, 0)); const e = l[l.length - 1]; e.crash = e.crash.slice(); e.crash[steps - 1] = L.crash; intro = { ...p.intro, land: 1, grid: join(...l), bars: l.length, from: p.intro.from + from, doubt: {} }; } }
+    let intro = null; const taps = p.tap && (p.tap.hats || hitsIn(p.tap.grid, ['rim']) > 2); /* four bars or more on the rim or the hats are clearest taken together */ if (p.intro && !taps) { const b = busy(p.intro.grid), keep = b.map((c, i) => c >= meter * 1.25 ? i : -1).filter(i => i >= 0), from = keep.length ? keep[0] : -1; if (from >= 0 && keep.length >= (b.length - from) * .6) { const l = []; for (let i = from; i < b.length; i++) l.push(barOf(p.intro.grid, i)); const end = l[l.length - 1]; if (hitsIn(end, ['snare', 'clap', 'tomh', 'toml'], steps - sub * 2) < sub) l[l.length - 1] = rolled(null, end, 1, steps, sub, meter, own, quick).grid; if (l.length === 1) l.unshift(barOf(out['Main A'].grid, 0)); const e = l[l.length - 1]; e.crash = e.crash.slice(); e.crash[steps - 1] = L.crash; intro = { ...p.intro, land: 1, grid: join(...l), bars: l.length, from: p.intro.from + from, doubt: {} }; } }
     if (!intro && p.tap) intro = { ...p.tap, grid: join(p.tap.grid, p.tap.grid, p.tap.grid, p.tap.grid), bars: 4, doubt: {} };
     out['Intro A'] = intro || { grid: join(barOf(out['Main A'].grid, 0), out['Fill In CC'].grid), bars: 2, land: 1, from: 0, used: 0, origin: 'made' };
     // The last bar is one hit, and a roll leads up to it.
@@ -910,6 +934,6 @@
   // One stretch of the song exactly as played, for picking a part by hand.
   function take(song, from, n, toms) { const list = []; for (let i = 0; i < n; i++) list.push(song.bars[Math.min(song.bars.length - 1, from + i)].soft); return toGrid(list, song.steps, toms !== false); }
 
-  root.BeatEngine = { turns, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
+  root.BeatEngine = { turns, airy, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
 if (typeof module !== 'undefined') module.exports = globalThis.BeatEngine;

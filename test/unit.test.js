@@ -143,6 +143,10 @@ test('Main A plays the snare when the song does, and a part without a kick borro
   const on = g => g.map((v, i) => v ? i : -1).filter(i => i >= 0), clear = run(.9), dim = run(.4); assert.deepEqual(on(clear['Main A'].grid.snare), A.snare); assert.ok(!clear['Main A'].grid.rim.some(Boolean)); assert.ok(!dim['Main A'].grid.snare.some(Boolean) && dim['Main A'].grid.rim.some(Boolean));
   assert.deepEqual(on(clear['Main A'].grid.kick), B.kick); assert.deepEqual(on(clear['Main B'].grid.snare), B.snare); // the song's own part is left as it is
 });
+test('hats heard on their own are told from a rim by their sound', () => {
+  const bars = Array.from({ length: 8 }, (_, i) => ({ t0: i * 2, t1: i * 2 + 2 })), T = 1700, list = bars.flatMap((_, i) => [0, 6, 10].map(s => [i, s])).slice(1), sound = f => { const V = new Float32Array(T * E.NB); for (const [i, s] of list) for (let q = 0; q < 4; q++) for (let k = 0; k < E.NB; k++) V[(Math.round((i * 2 + s / 8) * E.FPS) + q) * E.NB + k] = f(k) / (q + 1); return E.airy({ V, T }, bars, 16, list); };
+  assert.ok(sound(k => k > 28 ? 1 : .1) > .7); assert.ok(sound(k => k > 10 && k < 28 ? 1 : .3) < .3);
+});
 test('the creative drummer keeps the song\'s kick, backbeat and congas, and every part full', () => {
   const D = globalThis.BeatDrummer, put = (o, v = {}) => { const g = E.blank(32); for (const r in o) for (const i of o[r]) g[r][i] = v[r] || E.LEVEL[r]; return g; }, song = put({ kick: [0, 8, 12, 16, 26], snare: [3, 6, 12, 19, 22, 28], hat: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30], congal: [6, 7, 14, 22] });
   const roll = E.blank(16); [0, 4, 8, 12].forEach(i => { roll.kick[i] = 112; }); [8, 10, 12, 13, 14, 15].forEach(i => { roll.snare[i] = 100; }); roll.crash[15] = 100;
