@@ -366,7 +366,7 @@
       bars.push({ raw, ...bite(S, beats, sub, k, steps), beat: k, at: k * sub, t0: Math.max(0, beats[k] / FPS), t1: beats[k + meter] / FPS, soft });
     } return tidy(bars); };
     // The conga listener only says where the congas are. Where the parts of the song lie is settled without it.
-    const gather = (h, Q) => { const bars = collect(h); if (Q.P0) collect(hits({ ...Q, P: Q.P0 }, beats, sub)).forEach((b, i) => { bars[i].first = b; }); Object.defineProperty(bars, 'airy', { value: l => airy(Q, bars, steps, l) }); Object.defineProperty(bars, 'deep', { value: deep(Q, bars, steps) }); /* hidden, so that the song can still be handed from the worker to the page */ return bars; };
+    const gather = (h, Q) => { const bars = collect(h); if (Q.P0) collect(hits({ ...Q, P: Q.P0 }, beats, sub)).forEach((b, i) => { bars[i].first = b; }); Object.defineProperty(bars, 'airy', { value: l => airy(Q, bars, steps, l) }); Object.defineProperty(bars, 'deep', { value: deep(Q, bars, steps) }); Object.defineProperty(bars, 'husk', { value: () => (Q !== S || !S.mind || bars.length < 8) && husk(Q, bars, steps) }); /* hidden, so that the song can still be handed from the worker to the page */ return bars; };
     let bars = gather(h, S), built = build(bars, steps, sub, meter);
     // In a part that swings, the steps between are listened for where they really land.
     if (sub !== 3 && bars.length > 7) {
@@ -516,7 +516,7 @@
   }
   /* A rim, a conga or a snare deep in a busy band never sounds certain on any one hit. But when it lands in the same places
      bar after bar and nowhere else, it is there. This looks for that over all the bars that share a beat. */
-  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ second: .6, air: .42, metal: .65, root: .5, wood: 290, k: 0, s: 0, level: .25, bare: .2, finest: .15, chimes: 1, slaps: 2, stray: 1.25, solid: .6, n: 6, ears: 1, lift: .1, times: 2.2, sure: 1.8, apart: 2.5, same: .6, hand: .16, skins: 1.3, deep: 1.9, leak: .5, ties: .5, sway: .8, plainly: .125, match: .7, enter: .35, spell: 8, habit: 2.2, heard: 0, most: .3, other: 2, keeps: .5, gap: .7, tapped: .3, palm: .7, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
+  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ second: .6, air: .42, metal: .65, root: .5, hint: .4, husk: .25, husked: 1, entry: .4, sub: .6, answer: .7, wood: 290, k: 0, s: 0, level: .25, bare: .2, finest: .15, chimes: 1, slaps: 2, stray: 1.25, solid: .6, n: 6, ears: 1, lift: .1, times: 2.2, sure: 1.8, apart: 2.5, same: .6, hand: .16, skins: 1.3, deep: 1.9, leak: .5, ties: .5, sway: .8, plainly: .125, match: .7, enter: .35, spell: 8, habit: 2.2, heard: 0, most: .3, other: 2, keeps: .5, gap: .7, tapped: .3, palm: .7, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
   /* Kicks, snares and toms throw a faint shadow on the rows of quieter drums, and it repeats just as neatly as a real part.
      A quiet drum that is really there is also heard between them, so that is where its place in the band is measured. */
   const PLACE = { rim: .06, shaker: .12, cowbell: .15, congah: .115, congal: .115, bongoh: .115, bongol: .115 }, SKINS = ['congah', 'congal', 'bongoh', 'bongol'];
@@ -640,6 +640,11 @@
       for (const k of [1, 2, 4, 8]) { const m = first + k; if (m + Math.max(4, k) > n) break; const o = avg(first, m), d = unlike(o, avg(m, m + 4)), v = d - .7 * unlike(avg(m, m + 2), avg(m + 2, m + 4)); if (d < .5 || v <= top) continue; let back = 9; for (let j = m; j + k <= n; j++) back = Math.min(back, unlike(o, avg(j, j + k))); if (back < .28) continue; top = v + .03; lead = { from: first, bars: k }; }
       if (lead) g0 = first + lead.bars;
     }
+    /* The beat starts when the kick comes in for good. Whatever is played before that leads up to it, however busy it is. */
+    if (CH.entry && first >= 0 && n > 24) {
+      const k = soft.map(b => count(b, ['kick'])), usual = pct(k.filter((_, i) => label[i] >= 0 && !kind[i]), .5), over = (a, b) => { let v = 0; for (let i = a; i < b; i++) v += Math.min(k[i], usual); return v / (b - a); }; let at = first; const far = Math.min(first + 24, n >> 2);
+      if (usual >= 1) { while (at < far && !(k[at] >= usual * .5 && over(at, at + 4) >= usual * CH.entry)) at++; if (at < far && at - first >= 4 && at > g0 && over(first, at) < usual * .25) { g0 = at; if (!lead) lead = { from: first, bars: at - first }; } }
+    }
     const intro = lead && { from: lead.from + Math.max(0, lead.bars - 4), bars: Math.min(4, lead.bars) };
     /* Many songs open on one thin pattern, tapped on a rim or a shell for bars on end. Any single bar of it looks almost
        empty, but together they say clearly what is played. */
@@ -659,6 +664,7 @@
       if (metal(near)) { for (let s = 0; s < steps; s++) if (g.rim[s] || g.snare[s]) { g.rim[s] = g.snare[s] = 0; g.hat[s] = LEVEL.hat; } g.airy = true; }
             const hats = g.airy; delete g.airy; return { grid: g, bars: 1, from: lead.from + lead.bars - 4, used: lead.bars, origin: 'song', hats };
     })() : null;
+    if (bars.husk) bars.husk(); // where the parts lie is settled by now; what is played in them is not
     // The close: a last hit that rings on its own, with the bar that leads into it.
     let close = null; const end = (() => { let e = n - 1; while (e >= 0 && !(soft[e].kick[0] >= .5 || soft[e].crash[0] >= .5 || all[e] >= 3)) e--; return e; })();
     if (end > 0 && all[end] <= Math.max(4, full * .35) && (soft[end].kick[0] >= .5 || soft[end].crash[0] >= .5) && (all[end - 1] >= 3 || all[end - 2] >= 3) && !soft[end].hat.slice(sub * 2).some(v => v >= .5)) close = all[end - 1] >= 3 ? { from: end - 1, bars: 2 } : { from: end - 2, bars: 3 }; // sometimes the band stops for a bar before the last hit
@@ -704,7 +710,19 @@
     if (bars.deep) for (const m of every) {
       const K = m.grid.kick, N = K.length, near = [...soft.keys()].filter(i => label[i] === label[m.from] && !kind[i] && Math.abs(i - m.from) < 48).sort((a, b) => Math.abs(a - m.from - 4) - Math.abs(b - m.from - 4)).slice(0, 24); if (near.length < 6) continue;
       const v = K.map((_, q) => bars.deep(near.filter(i => (i - m.from & 1) * steps % N === (q / steps | 0) * steps).map(i => [i, q % steps]))), most = K.map((on, q) => on ? v[q] : 0).sort((a, b) => b - a).slice(0, 3), top = most.reduce((a, b) => a + b, 0) / most.filter(Boolean).length; if (!top) continue;
-      for (let q = 0; q < N; q++) if (K[q] && v[q] < top * (q % sub ? CH.root : CH.root * .6)) K[q] = 0; // between the beats is where bass players lead in
+      // Between the beats is where bass players lead in. A softer kick there counts when it stands out from the steps without one.
+      const still = Math.max(0, ...v.filter((_, q) => !K[q]).map(x => x / top)), least = Math.min(CH.root, Math.max(CH.hint, still * 1.3)); for (let q = 0; q < N; q++) if (K[q] && v[q] < top * (q % sub ? least : CH.root * .6)) K[q] = 0;
+    }
+    /* Some drummers answer every second round, so the pattern is four bars long. It shows as a hit that one pair of bars nearly
+       always has and the other pair nearly never. */
+    for (const m of every) {
+      const N = m.grid.kick.length; if (N !== steps * 2) continue; const near = [...soft.keys()].filter(i => label[i] === label[m.from] && !kind[i] && Math.abs(i - m.from) < 40), by = [0, 1, 2, 3].map(p => near.filter(i => ((i - m.from) % 4 + 4) % 4 === p)), odd = [];
+      for (const r of ['kick', 'snare', 'clap', 'rim', 'tomh', 'toml']) for (let q = 0; q < N; q++) {
+        const b = q / steps | 0, [x, y] = [by[b], by[b + 2]]; if (Math.min(x.length, y.length) < 4) continue; const rate = l => l.reduce((a, i) => a + (soft[i][r][q % steps] >= .5), 0) / l.length, u = rate(x), v = rate(y); if (Math.abs(u - v) < CH.answer) continue;
+        if (r === 'kick' && bars.deep) { const f = l => bars.deep(l.map(i => [i, q % steps])), lo = f(u > v ? y : x), hi = f(u > v ? x : y); if (lo > hi * .5) continue; }
+        odd.push([r, q, u > v]);
+      }
+      if (!odd.length) continue; const g = blank(N * 2); for (const r of ROWS) for (let s = 0; s < N * 2; s++) g[r][s] = m.grid[r][s % N]; for (const [r, q, first] of odd) { g[r][q] = first ? LEVEL[r] : 0; g[r][q + N] = first ? 0 : LEVEL[r]; } m.grid = g; m.bars = 4;
     }
     // The same question for the rim of a main part.
     for (const m of every) {
@@ -830,16 +848,27 @@
   /* How hard a step hits down where this song's kick lives. Bass notes land on the kick's steps and next to them, and are easily
      taken for a kick, but their first moment is higher and softer. The sound is followed every five milliseconds in four narrow
      bands, because a hundred frames a second blur a kick with the bass around it. */
-  const FEET = [50, 63, 80, 100], PACE = 220;
+  const FEET = [45, 55, 68, 85, 105], PACE = 220, SKIN = [170, 220, 280, 360], LOW = [...FEET, ...SKIN];
   function footing(x) {
-    const T = Math.floor(x.length / PACE), o = new Float32Array(T * FEET.length);
-    FEET.forEach((f, k) => { const w = 2 * Math.PI * f / SR, a = Math.sin(w) / 2.4, d = 1 + a, b = a / d, c = -2 * Math.cos(w) / d, e = (1 - a) / d; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let t = 0, i = 0; t < T; t++) { let p = 0; for (const end = i + PACE; i < end; i++) { const y = b * (x[i] - x2) - c * y1 - e * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = y; p += y * y; } o[t * FEET.length + k] = Math.sqrt(p / PACE); } }); return o;
+    const T = Math.floor(x.length / PACE), o = new Float32Array(T * LOW.length);
+    LOW.forEach((f, k) => { const w = 2 * Math.PI * f / SR, a = Math.sin(w) / 2.4, d = 1 + a, b = a / d, c = -2 * Math.cos(w) / d, e = (1 - a) / d; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let t = 0, i = 0; t < T; t++) { let p = 0; for (const end = i + PACE; i < end; i++) { const y = b * (x[i] - x2) - c * y1 - e * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = y; p += y * y; } o[t * LOW.length + k] = Math.sqrt(p / PACE); } }); return o;
   }
-  // Gives a function from [bar, step] pairs to the middle value, in the band where the song's surest kicks hit hardest.
+  // Gives a function from [bar, step] pairs to the middle value, in the deepest band where the song's surest kicks are still strong:
+  // a bass note played on the way to a kick fades out down there, and a soft second kick does not.
+  const leap = (S, bars, steps) => {
+    const F = S.foot, n = LOW.length, T = F.length / n; return ([i, s], k) => { const b = bars[i], at = Math.round((b.t0 + (b.t1 - b.t0) * s / steps) * SR / PACE); if (at < 9 || at + 5 >= T) return 0; let on = 0, bed = 1e9; for (let q = -2; q <= 5; q++) on = Math.max(on, F[(at + q) * n + k]); for (let q = -9; q <= -3; q++) bed = Math.min(bed, F[(at + q) * n + k]); return Math.max(0, on - bed); };
+  };
   function deep(S, bars, steps) {
-    const F = S.foot, n = FEET.length; if (!F) return null; const T = F.length / n, jump = ([i, s], k) => { const b = bars[i], at = Math.round((b.t0 + (b.t1 - b.t0) * s / steps) * SR / PACE); if (at < 9 || at + 5 >= T) return 0; let on = 0, bed = 1e9; for (let q = -2; q <= 5; q++) on = Math.max(on, F[(at + q) * n + k]); for (let q = -9; q <= -3; q++) bed = Math.min(bed, F[(at + q) * n + k]); return Math.max(0, on - bed); };
+    if (!S.foot) return null; const jump = leap(S, bars, steps);
     const sure = []; bars.forEach((b, i) => { for (let s = 0; s < steps; s++) if (b.soft.kick[s] >= .9) sure.push([i, s]); }); if (sure.length < 24) return null; const step = Math.ceil(sure.length / 400), some = sure.filter((_, i) => i % step === 0);
-    let own = 1, top = 0; for (let k = 0; k < n; k++) { const v = pct(some.map(q => jump(q, k)), .5); if (v > top) { top = v; own = k; } } return list => list.length ? pct(list.map(q => jump(q, own)), .5) : 0;
+    const v = FEET.map((_, k) => pct(some.map(q => jump(q, k)), .5)), own = v.findIndex(x => x >= Math.max(...v) * CH.sub); return list => list.length ? pct(list.map(q => jump(q, own)), .5) : 0;
+  }
+  /* A snare is a drum: under its rattle there is a body, and a song's own snare has it every time. Hats, sticks and guitar picks
+     have only the click, so a "snare" with next to no body, held against the surest ones of the same song, is not one. */
+  function husk(S, bars, steps) {
+    if (!S.foot || !CH.husk) return; const jump = leap(S, bars, steps), sure = []; bars.forEach((b, i) => { for (let s = 0; s < steps; s++) if (b.soft.snare[s] >= .9 && b.soft.kick[s] < .3) sure.push([i, s]); }); if (sure.length < 24) return;
+    const K = SKIN.map((_, k) => k + FEET.length), ref = K.map(k => pct(sure.map(q => jump(q, k)), .6)), full = ([i, s]) => { let v = 0; K.forEach((k, j) => { if (ref[j]) v = Math.max(v, jump([i, s], k) / ref[j]); }); return v; };
+    bars.forEach((b, i) => { for (let s = 0; s < steps; s++) { const v = b.soft.snare[s]; if (v < .2 || full([i, s]) >= CH.husk) continue; b.soft.snare[s] = Math.min(v, .2); if (CH.husked && v >= .5 && b.soft.kick[s] < .5 && !ROWS.some(r => r !== 'snare' && b.soft[r][s] >= .5)) b.soft.hat[s] = Math.max(b.soft.hat[s], .5); } });
   }
   const AIR = 30; // the band where cymbals begin, about 2.5 kHz
   // The drums a made-up fill may use: toms only if the song has them, its congas if it has those instead.
@@ -931,9 +960,10 @@
     if (p.brk && busy(p.brk.grid)[0] >= 3) out['Fill In BA'] = p.brk;
     else { const g = blank(steps), f = out['Fill In AA'].grid; g.kick[0] = L.kick; g.crash[0] = L.crash; for (let s = steps - sub; s < steps; s++) for (const r of ROWS) g[r][s] = f[r][s]; out['Fill In BA'] = { grid: g, bars: 1, land: 1, from: 0, used: 0, origin: 'made' }; }
     // An opening that is mostly silence is not one: its empty bars go, and it always leads into the beat.
-    for (const k of ['intro', 'tap', 'brk']) if (p[k]) p = { ...p, [k]: feet(p[k]) };
+    // What comes before the kick gets the kick it leads into: the one of Main A, bar for bar.
+    const footless = p.tap && !hitsIn(p.tap.grid, ['kick']); for (const k of ['intro', 'tap', 'brk']) if (p[k]) p = { ...p, [k]: feet(p[k]) };
     let intro = null; const taps = p.tap && (p.tap.hats || hitsIn(p.tap.grid, ['rim']) > 2); /* four bars or more on the rim or the hats are clearest taken together */ if (p.intro && !taps) { const b = busy(p.intro.grid), keep = b.map((c, i) => c >= meter * 1.25 ? i : -1).filter(i => i >= 0), from = keep.length ? keep[0] : -1; if (from >= 0 && keep.length >= (b.length - from) * .6) { const l = []; for (let i = from; i < b.length; i++) l.push(barOf(p.intro.grid, i)); const end = l[l.length - 1]; if (hitsIn(end, ['snare', 'clap', 'tomh', 'toml'], steps - sub * 2) < sub) l[l.length - 1] = rolled(null, end, 1, steps, sub, meter, own, quick).grid; if (l.length === 1) l.unshift(barOf(out['Main A'].grid, 0)); const e = l[l.length - 1]; e.crash = e.crash.slice(); e.crash[steps - 1] = L.crash; intro = { ...p.intro, land: 1, grid: join(...l), bars: l.length, from: p.intro.from + from, doubt: {} }; } }
-    if (!intro && p.tap) intro = { ...p.tap, grid: join(p.tap.grid, p.tap.grid, p.tap.grid, p.tap.grid), bars: 4, doubt: {} };
+    if (!intro && p.tap) intro = { ...p.tap, grid: join(p.tap.grid, p.tap.grid, p.tap.grid, p.tap.grid), bars: 4, doubt: {} }; if (intro && p.tap && footless && intro.used === p.tap.used && kicked.length) for (let s = 0; s < steps * 4; s++) intro.grid.kick[s] = M[0].grid.kick[s % M[0].grid.kick.length];
     out['Intro A'] = intro || { grid: join(barOf(out['Main A'].grid, 0), out['Fill In CC'].grid), bars: 2, land: 1, from: 0, used: 0, origin: 'made' };
     // The last bar is one hit, and a roll leads up to it.
     const upTo = g => { const o = barOf(g, 0); o.crash = blank(steps).crash; return o; };
@@ -954,6 +984,6 @@
   // One stretch of the song exactly as played, for picking a part by hand.
   function take(song, from, n, toms) { const list = []; for (let i = 0; i < n; i++) list.push(song.bars[Math.min(song.bars.length - 1, from + i)].soft); return toGrid(list, song.steps, toms !== false); }
 
-  root.BeatEngine = { turns, airy, footing, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
+  root.BeatEngine = { turns, airy, footing, husk, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
 if (typeof module !== 'undefined') module.exports = globalThis.BeatEngine;

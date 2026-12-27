@@ -149,7 +149,12 @@ test('hats heard on their own are told from a rim by their sound', () => {
 });
 test('a kick jumps out of its low band, and a bass note above it does not', () => {
   const x = new Float32Array(E.SR), hit = (f, at, d) => { for (let i = 0; i < E.SR * .2; i++) x[at + i] += Math.sin(2 * Math.PI * f * i / E.SR) * Math.exp(-i / E.SR * d) * Math.min(1, i / 200) * .8; }; hit(60, 8820, 18); hit(140, 26460, 6);
-  const F = E.footing(x), most = (a, b) => { let v = 0; for (let t = a; t < b; t++) v = Math.max(v, F[t * 4 + 1]); return v; }; assert.equal(F.length, 800); assert.ok(most(40, 80) > 1.7 * most(120, 160));
+  const F = E.footing(x), most = (a, b) => { let v = 0; for (let t = a; t < b; t++) v = Math.max(v, F[t * 9 + 1]); return v; }; assert.equal(F.length, 1800); assert.ok(most(40, 80) > 1.7 * most(120, 160));
+});
+test('a click without a body is not a snare', () => {
+  const n = 20, x = new Float32Array(E.SR * n * 2), bars = Array.from({ length: n }, (_, i) => { const soft = {}; for (const r of E.ROWS) soft[r] = new Float32Array(16); return { t0: i * 2, t1: i * 2 + 2, soft }; });
+  bars.forEach((b, i) => { for (const s of [4, 12, 7]) { b.soft.snare[s] = s === 7 ? .8 : 1; const at = Math.round((i * 2 + s / 8) * E.SR), body = s === 7 ? 0 : .5; for (let k = 0; k < 4000; k++) x[at + k] += (Math.sin(2 * Math.PI * 200 * k / E.SR) * body + Math.sin(2 * Math.PI * 5000 * k / E.SR) * .4) * Math.exp(-k / 900) * Math.min(1, k / 60); } });
+  E.husk({ foot: E.footing(x) }, bars, 16); for (const b of bars.slice(1)) { assert.equal(b.soft.snare[4], 1); assert.equal(b.soft.snare[12], 1); assert.ok(b.soft.snare[7] < .5); assert.ok(b.soft.hat[7] >= .5); }
 });
 test('the creative drummer keeps the song\'s kick, backbeat and congas, and every part full', () => {
   const D = globalThis.BeatDrummer, put = (o, v = {}) => { const g = E.blank(32); for (const r in o) for (const i of o[r]) g[r][i] = v[r] || E.LEVEL[r]; return g; }, song = put({ kick: [0, 8, 12, 16, 26], snare: [3, 6, 12, 19, 22, 28], hat: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30], congal: [6, 7, 14, 22] });
