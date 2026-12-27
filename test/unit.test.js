@@ -20,7 +20,7 @@ test('finds tempo and pattern', () => {
   assert.deepEqual(on('snare'), [4, 12]); assert.deepEqual(on('kick'), [0, 8]);
 });
 test('the conga listener only ever changes the congas', () => {
-  const { S, song: w } = E.listen(song(), {}), wo = E.arrange({ ...S, hands: null }, {}); assert.ok(S.hands && S.hands.some(v => v)); assert.equal(w.bpm, wo.bpm);
+  const at = E.CH.look; E.CH.look = 0; /* the second look weighs everything it knows, the congas too */ const { S, song: w } = E.listen(song(), {}), wo = E.arrange({ ...S, hands: null }, {}); E.CH.look = at; assert.ok(S.hands && S.hands.some(v => v)); assert.equal(w.bpm, wo.bpm);
   for (const k in w.sections) for (const r of E.ROWS) if (!/^conga/.test(r)) assert.deepEqual(w.sections[k].grid[r], wo.sections[k].grid[r], k + ' ' + r);
 });
 test('the conga player keeps going through the fills, softly, and never changes the drummer', () => {
@@ -149,7 +149,11 @@ test('hats heard on their own are told from a rim by their sound', () => {
 });
 test('a kick jumps out of its low band, and a bass note above it does not', () => {
   const x = new Float32Array(E.SR), hit = (f, at, d) => { for (let i = 0; i < E.SR * .2; i++) x[at + i] += Math.sin(2 * Math.PI * f * i / E.SR) * Math.exp(-i / E.SR * d) * Math.min(1, i / 200) * .8; }; hit(60, 8820, 18); hit(140, 26460, 6);
-  const F = E.footing(x), most = (a, b) => { let v = 0; for (let t = a; t < b; t++) v = Math.max(v, F[t * 9 + 1]); return v; }; assert.equal(F.length, 1800); assert.ok(most(40, 80) > 1.7 * most(120, 160));
+  const F = E.footing(x), most = (a, b) => { let v = 0; for (let t = a; t < b; t++) v = Math.max(v, F[t * (F.length / 200) + 1]); return v; }; assert.equal(F.length % 200, 0); assert.ok(most(40, 80) > 1.7 * most(120, 160));
+});
+test('the second look fits its lessons and leaves the congas alone', () => {
+  assert.equal(globalThis.BeatModel.look.rows, E.VIEW); const x = song(), S = E.hear(E.spectrum(x)); S.foot = E.footing(x); const n = 64, beats = Array.from({ length: n / 4 + 1 }, (_, i) => 20 + i * 50), h = { n }; for (const d of globalThis.BeatModel.drums) h[d] = Float32Array.from({ length: n }, (_, i) => i % 8 ? .1 : .9);
+  const o = E.look(S, beats, 4, h, 16); assert.equal(o.congah, h.congah); assert.equal(o.kick.length, n); for (const d of ['kick', 'snare', 'hat', 'back']) for (const v of o[d]) assert.ok(v >= 0 && v <= 1, d);
 });
 test('a click without a body is not a snare', () => {
   const n = 20, x = new Float32Array(E.SR * n * 2), bars = Array.from({ length: n }, (_, i) => { const soft = {}; for (const r of E.ROWS) soft[r] = new Float32Array(16); return { t0: i * 2, t1: i * 2 + 2, soft }; });
