@@ -16,7 +16,7 @@ const { song: s } = E.listen(song(), {});
 
 test('finds tempo and pattern', () => {
   assert.ok(Math.abs(s.bpm - 120) < 1, 'tempo ' + s.bpm); assert.equal(s.sub, 4);
-  const g = s.sections['Main B'].grid, on = r => g[r].slice(0, 16).map((v, i) => v ? i : -1).filter(i => i >= 0);
+  const g = s.sections['Main B'].grid, on = r => g[r].slice(0, 16).map((v, i) => v > 60 ? i : -1).filter(i => i >= 0);
   assert.deepEqual(on('snare'), [4, 12]); assert.deepEqual(on('kick'), [0, 8]);
 });
 test('the conga listener only ever changes the congas', () => {
@@ -63,11 +63,12 @@ for (const [meter, sub] of [[4, 4], [4, 3], [3, 4]]) test(`style follows the pub
   // one rule for each rhythm channel: same channel in and out, every note and chord allowed, no transposing
   assert.deepEqual(f.ctab.map(c => [c[0], c[9]]), [[8, 8], [9, 9]]); for (const c of f.ctab) assert.deepEqual(c.slice(10), [0, 15, 255, 7, 255, 255, 255, 255, 0, 2, 1, 0, 0, 0, 127, 1, 0]);
 });
-test('hits are even in time and loudness', () => { for (const [k, v] of Object.entries(s.sections)) for (const r of E.ROWS) { const l = v.grid[r].filter(Boolean); if (/Main/.test(k)) assert.ok(new Set(l).size <= 1, k + ' ' + r); else if (l.length) assert.ok(Math.max(...l) <= Math.min(...l) * 1.2, k + ' ' + r); } });
-test('fills are rolls without holes, and only Main A leaves the snare out', () => {
+// the soft touches between the beat's own snares are the one exception
+test('hits are even in time and loudness', () => { for (const [k, v] of Object.entries(s.sections)) for (const r of E.ROWS) { const l = v.grid[r].filter(v => r === 'snare' ? v > 80 : v); if (/Main/.test(k)) assert.ok(new Set(l).size <= 1, k + ' ' + r); else if (l.length) assert.ok(Math.max(...l) <= Math.min(...l) * 1.2, k + ' ' + r); } });
+test('fills are rolls without holes, and Main A has a snare because the song starts on one', () => {
   for (const f of ['AA', 'BB', 'CC', 'DD']) { const g = s.sections['Fill In ' + f].grid, n = g.kick.length; for (let i = n * 3 / 4; i < n - 1; i++) assert.ok(E.ROWS.some(r => r !== 'kick' && (g[r][i] || g[r][i + 1])), f + ' ' + i); }
   const has = (m, r) => s.sections[m].grid[r].some(Boolean);
-  assert.ok(!has('Main A', 'snare') && !has('Main A', 'tomh') && !has('Main A', 'toml'));
+  assert.ok(has('Main A', 'snare') && !has('Main A', 'tomh') && !has('Main A', 'toml'));
   for (const m of ['Main B', 'Main C', 'Main D']) assert.ok(has(m, 'snare') || has(m, 'clap'), m);
 });
 
@@ -128,6 +129,19 @@ test('a stretch counted half a beat or a whole beat away from the rest of the so
   const rows = { kick: 'x.....x.x.......', snare: '....x.......x..x', hat: 'x...x...x...x.x.' }, bars = 64, n = bars * 4, make = by => { const h = {}; for (const r in rows) h[r] = Float32Array.from({ length: n * 4 }, (_, i) => rows[r][(i + by(i) + 16) % 16] === 'x' ? .9 : .05); return h; }, late = z => make(i => i >= 40 * 16 ? z : 0), pos = Array.from({ length: n }, (_, k) => k % 4);
   assert.equal(E.turns(make(() => 0), n, 4, 4), null); assert.equal(E.turns(make(() => 0), n, 4, 4, pos), null);
   const half = E.turns(late(-2), n, 4, 4), beat = E.turns(late(-4), n, 4, 4, pos); assert.deepEqual([half(20), half(230)], [0, 2]); assert.deepEqual([beat(20), beat(230)], [0, 1]);
+});
+test('the drummer adds soft touches from Main B on, and never changes the beat itself', () => {
+  const soft = E.blank(16), bars = Array.from({ length: 8 }, (_, i) => ({ t0: i * 2, t1: i * 2 + 2, soft })), grid = E.blank(32); [0, 8, 16, 24, 26].forEach(i => { grid.kick[i] = 112; }); [4, 12, 20, 28].forEach(i => { grid.snare[i] = 110; }); for (let i = 0; i < 32; i += 2) grid.hat[i] = 76;
+  const m = { grid, bars: 2, from: 0, used: 8, origin: 'made' }, o = E.finish({ mains: [m, m, m, m].map(q => ({ ...q })), fg: [], intro: null, ending: null, brk: null }, bars, 16, 4, 4).sections, soft1 = n => o[n].grid.snare.filter(v => v && v < 60).length / o[n].bars;
+  assert.equal(o['Main A'].grid.snare.some(Boolean), false); assert.ok(soft1('Main B') > 0 && soft1('Main C') > soft1('Main B') && soft1('Main D') >= soft1('Main C')); assert.equal(o['Main D'].bars, 4);
+  for (const n of ['Main B', 'Main C', 'Main D']) for (let s = 0; s < o[n].bars * 16; s++) { assert.equal(o[n].grid.kick[s], grid.kick[s % 32]); if (grid.snare[s % 32]) assert.equal(o[n].grid.snare[s], 110); else assert.ok(o[n].grid.snare[s] < 80); }
+  const rolls = ['BB', 'CC', 'DD'].map(c => ['snare', 'tomh', 'toml'].map(r => o['Fill In ' + c].grid[r].map(v => v ? 1 : 0).join('')).join()); assert.equal(new Set(rolls).size, 3); for (let s = 8; s < 16; s++) assert.ok(['snare', 'tomh', 'toml'].some(r => o['Fill In CC'].grid[r][s]));
+});
+test('Main A plays the snare when the song does, and a part without a kick borrows the right one', () => {
+  const make = (o, sure) => { const g = E.blank(32), soft = E.blank(16); for (const r in o) for (const i of o[r]) { g[r][i] = E.LEVEL[r]; soft[r][i % 16] = sure; } return [g, soft]; }, A = { snare: [4, 12, 20, 28], hat: [0, 4, 8, 12, 16, 20, 24, 28] }, B = { kick: [0, 7, 8, 16, 26], snare: [4, 12, 20, 28], hat: [0, 4, 8, 12, 16, 20, 24, 28] };
+  const run = sure => { const [a, x] = make(A, sure), [b, y] = make(B, .9), bars = Array.from({ length: 16 }, (_, i) => ({ t0: i * 2, t1: i * 2 + 2, soft: i < 8 ? x : y, body: new Float32Array(16).fill(1) })); return E.finish({ mains: [{ grid: a, bars: 2, from: 0, used: 8, origin: 'song' }, { grid: b, bars: 2, from: 8, used: 8, origin: 'song' }], fg: [] }, bars, 16, 4, 4).sections; };
+  const on = g => g.map((v, i) => v ? i : -1).filter(i => i >= 0), clear = run(.9), dim = run(.4); assert.deepEqual(on(clear['Main A'].grid.snare), A.snare); assert.ok(!clear['Main A'].grid.rim.some(Boolean)); assert.ok(!dim['Main A'].grid.snare.some(Boolean) && dim['Main A'].grid.rim.some(Boolean));
+  assert.deepEqual(on(clear['Main A'].grid.kick), B.kick); assert.deepEqual(on(clear['Main B'].grid.snare), B.snare); // the song's own part is left as it is
 });
 test('refuses a file that is not a style', () => { assert.throws(() => O.read(new Uint8Array(400))); });
 test('keeps the swing in the style, and leaves a straight song straight', () => {
