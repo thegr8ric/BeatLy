@@ -80,7 +80,7 @@
     const plain = x.toms != null && x.toms < 25, walk = plain ? ['s', 's', 'ssh', 'ssssshl'][lv] : WALK[lv][(turn >> 2) % WALK[lv].length], /* a drummer who rolls on the snare keeps to it, and turns to the toms last */ list = [...lean], last = steps - sub; for (const r of [...DRUMS, ...CYMBALS, 'open', 'crash']) for (let s = from; s < steps; s++) g[r][s] = 0;
     let voice = 's'; for (let s = from; s < steps; s++) { const p = (s - from) / len, k = list.indexOf(s); if (k >= 0) voice = walk[Math.min(walk.length - 1, Math.floor(k / list.length * walk.length))];
       // in the last beat the soft hits move to the drum that leads, and nearly match it
-      const strong = k >= 0, r = ROW[strong || lv && s >= last ? voice : 's']; g[r][s] = put(strong ? L[r] * (.88 + .16 * p) : s >= last ? 78 + 20 * p : 46 + 34 * p); }
+      const strong = k >= 0, r = ROW[strong || lv && s >= last ? voice : 's']; g[r][s] = put(strong ? L[r] * (.88 + .16 * p) : L[r] * (s >= last ? .71 + .18 * p : .44 + .3 * p)); }
     if (!g.kick.some(Boolean)) for (let s = from; s < steps; s++) g.kick[s] = s % sub === 0 ? put(L.kick * (.86 + .1 * (s - from) / len)) : 0;
   }
   // The song's own roll: its drums stay, and only the weight of the hits changes.
