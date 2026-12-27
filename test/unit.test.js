@@ -19,6 +19,10 @@ test('finds tempo and pattern', () => {
   const g = s.sections['Main B'].grid, on = r => g[r].slice(0, 16).map((v, i) => v ? i : -1).filter(i => i >= 0);
   assert.deepEqual(on('snare'), [4, 12]); assert.deepEqual(on('kick'), [0, 8]);
 });
+test('the conga listener only ever changes the congas', () => {
+  const { S, song: w } = E.listen(song(), {}), wo = E.arrange({ ...S, hands: null }, {}); assert.ok(S.hands && S.hands.some(v => v)); assert.equal(w.bpm, wo.bpm);
+  for (const k in w.sections) for (const r of E.ROWS) if (!/^conga/.test(r)) assert.deepEqual(w.sections[k].grid[r], wo.sections[k].grid[r], k + ' ' + r);
+});
 test('writes a complete style file', () => {
   const d = Y.write({ name: 'Tést/1', bpm: 120, meter: 4, sub: 4, kit: 16, sections: s.sections }), txt = Buffer.from(d).toString('latin1');
   assert.equal(txt.slice(0, 4), 'MThd'); const n = Buffer.from(d).readUInt32BE(18); assert.equal(txt.slice(22 + n, 26 + n), 'CASM'); assert.equal(Buffer.from(d).readUInt32BE(26 + n), d.length - 30 - n);

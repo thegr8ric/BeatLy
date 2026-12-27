@@ -118,9 +118,12 @@
   const ROWS = ['chime', 'shaker', 'tamb', 'cowbell', 'timbh', 'timbl', 'bongoh', 'bongol', 'congah', 'congal', 'clap', 'crash', 'ride', 'open', 'hat', 'rim', 'tomh', 'toml', 'snare', 'kick'];
   /* A small network that has heard thousands of recorded drum hits under music. It looks at a fifth of a second
      around every moment and gives the chance that each drum starts there. The weights are in model.js. */
-  let net = null;
-  function loadNet() {
-    if (net) return net; const m = root.BeatModel, raw = typeof atob === 'function' ? Uint8Array.from(atob(m.data), c => c.charCodeAt(0)) : Uint8Array.from(Buffer.from(m.data, 'base64')); net = { drums: m.drums, cut: m.cut, a: m.a, b: m.b, h: m.h }; let o = 0;
+  let net = null, ears = null;
+  function loadNet() { return net = net || unpack(root.BeatModel); }
+  // A second one, the same size, that spent its time on real congas under a full band. It is only asked about congas.
+  function loadEars() { return ears = ears || root.BeatModel.congas && unpack(root.BeatModel.congas); }
+  function unpack(m) {
+    const net = {}, raw = typeof atob === 'function' ? Uint8Array.from(atob(m.data), c => c.charCodeAt(0)) : Uint8Array.from(Buffer.from(m.data, 'base64')); let o = 0; Object.assign(net, { drums: m.drums, cut: m.cut, a: m.a, b: m.b, h: m.h });
     for (const [name, rows, cols] of m.parts) { const w = new Float32Array(rows * cols), v = new DataView(raw.buffer, raw.byteOffset + o); o += rows * 4; for (let r = 0; r < rows; r++) { const k = v.getFloat32(r * 4, true); for (let c = 0; c < cols; c++) w[r * cols + c] = (raw[o + r * cols + c] << 24 >> 24) * k; } o += rows * cols; net[name] = w; }
     for (const [name, n] of m.bias) { const v = new DataView(raw.buffer, raw.byteOffset + o), w = new Float32Array(n); for (let i = 0; i < n; i++) w[i] = v.getFloat32(i * 4, true); o += n * 4; net[name] = w; }
     return net;
@@ -149,8 +152,8 @@
     }
     return out;
   }
-  function chances(V, T, progress) {
-    const N = loadNet(), C = N.drums.length, before = 6, pad = 24, out = new Float32Array(T * C), mind = new Float32Array(T * N.h); let m = 0; for (let i = 0; i < T * NB; i++) m += V[i]; m = m / (T * NB) + 1e-6;
+  function chances(V, T, progress, N = loadNet()) {
+    const C = N.drums.length, before = 6, pad = 24, out = new Float32Array(T * C), mind = new Float32Array(T * N.h); let m = 0; for (let i = 0; i < T * NB; i++) m += V[i]; m = m / (T * NB) + 1e-6;
     const X = new Float32Array(T * NB), mu = new Float64Array(NB); for (let t = 0; t < T; t++) for (let b = 0; b < NB; b++) mu[b] += (X[t * NB + b] = Math.log1p(V[t * NB + b] / m * 20)) / T; const J = jumps(X, T);
     // worked through in stretches to keep memory small
     for (let s = 0; s < T; s += 1000) {
@@ -165,6 +168,16 @@
       if (progress) progress((s + n) / T);
     }
     return { P: out, mind };
+  }
+  const CONGAS = ['congah', 'congal'], odds = p => Math.log(Math.max(p, 1e-6) / Math.max(1 - p, 1e-6));
+  // How much more, or less, sure the conga listener is than the first one, for each conga at every moment.
+  function handsOf(S, progress) {
+    const N = loadNet(), E = loadEars(); if (!E) return null; const C = N.drums.length, D = E.drums.length, { P } = chances(S.V, S.T, progress, E), out = new Float32Array(S.T * CONGAS.length);
+    CONGAS.forEach((d, k) => { const c = N.drums.indexOf(d), e = E.drums.indexOf(d); for (let t = 0; t < S.T; t++) out[t * CONGAS.length + k] = odds(P[t * D + e]) - odds(S.P[t * C + c]); }); return out;
+  }
+  function withHands(S, P) {
+    if (!S.hands) return P; const N = loadNet(), C = N.drums.length, out = P.slice();
+    CONGAS.forEach((d, k) => { const c = N.drums.indexOf(d); for (let t = 0; t < S.T; t++) out[t * C + c] = 1 / (1 + Math.exp(-odds(P[t * C + c]) - CH.ears * S.hands[t * CONGAS.length + k])); }); return out;
   }
   /* Learns from corrections. Each one is what the network noticed at a step someone fixed, and what the answer should have
      been. Only the last layer moves, and it is held close to where it started, so a few odd fixes can't spoil it. */
@@ -183,7 +196,7 @@
   function relearn(S, grid, song) {
     const N = net, h = N.h, C = N.drums.length, { bars, steps, parts } = song, vote = {}, key = i => parts.label[i] + '/' + i % 2, spots = [];
     bars.forEach((b, i) => { const v = vote[key(i)] = vote[key(i)] || { n: 0, s: new Float32Array(steps * C) }; v.n++; for (let s = 0; s < steps; s++) N.drums.forEach((d, c) => { v.s[s * C + c] += b.soft[d][s]; }); });
-    bars.forEach((b, i) => { const v = vote[key(i)], alone = parts.kind[i] || parts.label[i] < 0 || v.n < 3; for (let s = 0; s < steps; s++) { const c = Math.round(grid[b.at + s]); let t = c, top = -1; for (let q = Math.max(0, c - 2); q <= c + 2 && q < S.T; q++) { let m = 0; for (let k = 0; k < C; k++) m += S.P[q * C + k]; if (m > top) { top = m; t = q; } } spots.push({ t, y: N.drums.map((d, k) => { const own = b.soft[d][s]; return alone ? own : .5 * own + .5 * v.s[s * C + k] / v.n; }) }); } });
+    bars.forEach((b, i) => { const v = vote[key(i)], alone = parts.kind[i] || parts.label[i] < 0 || v.n < 3; for (let s = 0; s < steps; s++) { const c = Math.round(grid[b.at + s]); let t = c, top = -1; for (let q = Math.max(0, c - 2); q <= c + 2 && q < S.T; q++) { let m = 0; for (let k = 0; k < C; k++) m += (S.P0 || S.P)[q * C + k]; if (m > top) { top = m; t = q; } } spots.push({ t, y: N.drums.map((d, k) => { const own = b.soft[d][s]; return alone ? own : .5 * own + .5 * v.s[s * C + k] / v.n; }) }); } });
     const w = N.f2.slice(), b0 = N.f2b.slice(), size = new Float32Array(h).fill(1e-6); for (const p of spots) for (let i = 0; i < h; i++) size[i] += S.mind[p.t * h + i] ** 2 / spots.length;
     for (let c = 0; c < C; c++) {
       if (['tomh', 'toml', 'crash'].includes(N.drums[c])) continue; // too few of these in a song to learn from
@@ -283,13 +296,14 @@
   }
   // Everything later steps need to know about the sound, worked out once.
   function hear(S, progress) {
-    const { V, T } = S, D = loadNet().drums, C = D.length; Object.assign(S, chances(V, T, progress)); S.sharp = new Float32Array(T); const env = onsetEnvelope(V, T), w = D.map(d => ({ kick: 1.3, snare: 1.3, clap: 1, rim: 1, hat: .7, open: .7, ride: .7, crash: .8, tomh: .6, toml: .6, shaker: .4 })[d] || .5);
+    const { V, T } = S, D = loadNet().drums, C = D.length; Object.assign(S, chances(V, T, progress && (p => progress(p * .5)))); S.hands = handsOf(S, progress && (p => progress(.5 + p * .5))); S.sharp = new Float32Array(T); const env = onsetEnvelope(V, T), w = D.map(d => ({ kick: 1.3, snare: 1.3, clap: 1, rim: 1, hat: .7, open: .7, ride: .7, crash: .8, tomh: .6, toml: .6, shaker: .4 })[d] || .5);
     for (let t = 0; t < T; t++) { let s = 0; for (let c = 0; c < C; c++) s += S.P[t * C + c] * w[c]; S.sharp[t] = s; }
     S.env = new Float32Array(T); for (let t = 0; t < T; t++) S.env[t] = .5 * Math.min(env[t], 5) + 1.2 * S.sharp[t];
     // Kick and snare on their own, for following a player who isn't steady.
     S.low = new Float32Array(T); for (let t = 0; t < T; t++) S.low[t] = .5 * S.env[t] + 2 * S.P[t * C + D.indexOf('kick')] + S.P[t * C + D.indexOf('snare')]; return S;
   }
   function arrange(S, opts, progress) {
+    if (S.hands) S = { ...S, P0: S.P, P: withHands(S, S.P) };
     const env = S.env; loadNet(); let best = null;
     const tryTempo = (bpm, s = 1) => { const raw = trackBeats(env, bpm); if (raw.length < 9) return null; let { beats, steady } = straighten(S, raw); if (!steady) { const f = steer(S, followBeats(S.low, bpm)); if (f.length > 8 && onBeat(S, f) > onBeat(S, beats) * .97) beats = f; } else beats = steer(S, beats); const sub = opts.sub || feel(S, beats); return { bpm, s, beats, steady, sub, h: hits(S, beats, sub) }; };
     if (opts.bpm) best = tryTempo(opts.bpm);
@@ -317,13 +331,15 @@
       const soft = {}; for (const r of ROWS) soft[r] = h[r] ? h[r].slice(k * sub, k * sub + steps) : new Float32Array(steps); const raw = {}; for (const r of QUIET) raw[r] = soft[r].slice(); for (let s = 0; s < steps; s++) one(soft, s);
       bars.push({ raw, ...bite(S, beats, sub, k, steps), beat: k, at: k * sub, t0: Math.max(0, beats[k] / FPS), t1: beats[k + meter] / FPS, soft });
     } return tidy(bars); };
-    let bars = collect(h), built = build(bars, steps, sub, meter);
+    // The conga listener only says where the congas are. Where the parts of the song lie is settled without it.
+    const gather = (h, Q) => { const bars = collect(h); if (Q.P0) collect(hits({ ...Q, P: Q.P0 }, beats, sub)).forEach((b, i) => { bars[i].first = b; }); return bars; };
+    let bars = gather(h, S), built = build(bars, steps, sub, meter);
     // In a part that swings, the steps between are listened for where they really land.
     if (sub !== 3 && bars.length > 7) {
       const all = lilt(S, bars, steps), l = built.parts.label, own = {}, lean = new Float32Array(beats.length).fill(all); for (const k of new Set(l)) if (k >= 0) own[k] = lilt(S, bars.filter((_, i) => l[i] === k), steps, all);
-      bars.forEach((b, i) => { for (let j = 0; j < meter; j++) lean[b.beat + j] = own[l[i]] ?? all; }); for (let i = 0; i < lean.length; i++) if (lean[i] < CH.lean) lean[i] = 0; if (lean.some(v => v)) { beats.lean = lean; bars = collect(h = hits(S, beats, sub)); built = build(bars, steps, sub, meter); }
+      bars.forEach((b, i) => { for (let j = 0; j < meter; j++) lean[b.beat + j] = own[l[i]] ?? all; }); for (let i = 0; i < lean.length; i++) if (lean[i] < CH.lean) lean[i] = 0; if (lean.some(v => v)) { beats.lean = lean; bars = gather(h = hits(S, beats, sub), S); built = build(bars, steps, sub, meter); }
     }
-    if (S.mind && bars.length > 7) { const P = relearn(S, gridOf(beats, sub), { bars, steps, parts: built.parts }); bars = collect(h = hits({ ...S, P }, beats, sub)); built = build(bars, steps, sub, meter); }
+    if (S.mind && bars.length > 7) { const P = relearn(S, gridOf(beats, sub), { bars, steps, parts: built.parts }), Q = S.hands ? { ...S, P0: P, P: withHands(S, P) } : { ...S, P }; bars = gather(h = hits(Q, beats, sub), Q); built = build(bars, steps, sub, meter); }
     const bpm = rate * (unit === 1.5 ? 1.5 : 1), swing = sub === 3 ? 0 : lilt(S, bars, steps); if (sub !== 3) for (const k in built.sections) { const q = built.sections[k]; if (!k.startsWith('Main') || q.origin !== 'song') continue; const l = built.parts.label; q.swing = lilt(S, bars.filter((_, i) => l[i] === l[q.from]), steps, swing); }
     return { swing, bpm: Math.round(bpm * 100) / 100, tracked: unit === 1.5 ? rate : best.bpm, steady: best.steady, mind: S.mind && notes(S, gridOf(beats, sub), bars, steps), sub, meter, unit, time, steps, shift: half, bars, clarity: clear(h, sub), sounds: sounds(S, gridOf(beats, sub), bars, steps), ...built };
   }
@@ -415,7 +431,7 @@
   }
   /* A rim, a conga or a snare deep in a busy band never sounds certain on any one hit. But when it lands in the same places
      bar after bar and nowhere else, it is there. This looks for that over all the bars that share a beat. */
-  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ n: 6, lift: .1, times: 2.2, sure: 1.85, apart: 2.5, same: .6, hand: .16, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
+  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ n: 6, ears: 1, lift: .1, times: 2.2, sure: 1.8, apart: 2.5, same: .6, hand: .16, skins: 1.3, deep: 1.9, palm: .7, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
   /* Kicks, snares and toms throw a faint shadow on the rows of quieter drums, and it repeats just as neatly as a real part.
      A quiet drum that is really there is also heard between them, so that is where its place in the band is measured. */
   const PLACE = { rim: .06, shaker: .12, cowbell: .15, congah: .115, congal: .115, bongoh: .115, bongol: .115 }, SKINS = ['congah', 'congal', 'bongoh', 'bongol'];
@@ -432,8 +448,8 @@
       const v = prof(r, l => l), sorted = Array.from(v).sort((a, b) => b - a), sum = (a, b) => { let t = 0; for (let i = a; i < b; i++) t += sorted[i]; return t / (b - a); }; let k = 0, top = 0; for (let i = 2; i < sorted.length - 4; i++) { const g = i * (sorted.length - i) * (sum(0, i) - sum(i, sorted.length)) ** 2; if (g > top) { top = g; k = i; } }
       if (k < 3 || k > n * 1.4) continue; const H = sum(0, k), L = sum(k, sorted.length); let w = 0; sorted.forEach((x, i) => { w += (x - (i < k ? H : L)) ** 2; }); w = Math.sqrt(w / sorted.length); const same = like(prof(r, l => half(l, true)), prof(r, l => half(l, false)));
       // Congas can sit far back in the mix. Those are only believed when they come back at the same places all through the part.
-      if (near[r] < PLACE[r] * CH.place) { if (!/^conga/.test(r) || odd[0].length < 12 || H < .2 || H < L * 2.5 || (H - L) / w < 3.2 || same < CH.steady) continue; near.congah = near.congal = PLACE.congah; near.back = 1; }
-      if (H - L < CH.lift || (H - L) / w < CH.apart || same < CH.same || H < L * (r === 'snare' && H > .3 ? CH.snare : same > .8 ? CH.sure : CH.times) || r !== 'rim' && r !== 'snare' && H < (/^conga|shaker/.test(r) ? CH.hand : .3)) continue; found.push({ r, v, cut: Math.max((sorted[k - 1] + sorted[k]) / 2, near.back && /^conga/.test(r) ? Math.max(.2, sorted[0] * .65) : 0), sure: H / (L + .03) });
+      if (near[r] < PLACE[r] * (/^conga/.test(r) ? CH.skins : CH.place)) { if (!/^conga/.test(r) || odd[0].length < 12 || H < .2 || H < L * CH.deep || (H - L) / w < 3.2 || same < CH.steady) continue; near.congah = near.congal = PLACE.congah * CH.skins; near.back = 1; }
+      if (H - L < CH.lift || (H - L) / w < CH.apart || same < CH.same || H < L * (r === 'snare' && H > .3 ? CH.snare : same > (/^conga/.test(r) ? CH.palm : .8) ? CH.sure : CH.times) || r !== 'rim' && r !== 'snare' && H < (/^conga|shaker/.test(r) ? CH.hand : .3)) continue; found.push({ r, v, cut: Math.max((sorted[k - 1] + sorted[k]) / 2, near.back && /^conga/.test(r) ? Math.max(.2, sorted[0] * .65) : 0), sure: H / (L + .03) });
     }
     // One drum can throw a faint shadow on the rows of others. The clearest claim to a pattern keeps it.
     const kept = []; for (const f of found.sort((a, b) => b.sure - a.sure)) { if (kept.some(o => like(o.v, f.v) > (f.r === 'congah' ? CH.skin : CH.shade)) || f.r === 'shaker' && like(bright, f.v) > CH.shade || f.r !== 'snare' && f.r !== 'shaker' && f.v.every((v, i) => v <= f.cut || foot[i] >= .5)) continue; kept.push(f);
@@ -495,7 +511,7 @@
   const CORE = ['kick', 'snare', 'clap', 'rim'], FEEL = { kick: 1, snare: 1.1, clap: .8, rim: .8, hat: .5, open: .5, ride: .5, tomh: .5, toml: .5 };
 
   function build(bars, steps, sub, meter) {
-    const near = room(bars), raws = new Map(bars.map(b => [b.soft, b.raw])), n = bars.length, soft = bars.map(b => b.soft), core = soft.map(b => count(b, CORE)), all = soft.map(b => count(b)), beat = core.map((c, i) => c >= 2 && all[i] >= 4), full = pct(all.filter((_, i) => beat[i]), .5) || 1;
+    const near = room(bars), raws = new Map(bars.map(b => [b.soft, b.raw])), n = bars.length, soft = bars.map(b => b.soft), basis = bars.map(b => b.first || b), core = soft.map(b => count(b, CORE)), all = basis.map(b => count(b.soft)), beat = core.map((c, i) => c >= 2 && all[i] >= 4), full = pct(all.filter((_, i) => beat[i]), .5) || 1;
     const feat = soft.map(b => { const v = []; for (const r in FEEL) for (const u of b[r]) v.push(FEEL[r] * u); return v; }), dist = (a, b) => { let d = 0; for (let k = 0; k < a.length; k++) d += (a[k] - b[k]) * (a[k] - b[k]); return Math.sqrt(d / a.length); };
     // compare four-bar stretches, so a two-bar groove counts as one thing
     const wide = feat.map((_, i) => { const o = new Float32Array(feat[i].length); let c = 0; for (let j = Math.max(0, i - 1); j <= Math.min(n - 1, i + 2); j++) { c++; for (let k = 0; k < o.length; k++) o[k] += feat[j][k]; } for (let k = 0; k < o.length; k++) o[k] /= c; return o; });
@@ -508,7 +524,7 @@
     }
     /* A long stretch can keep its kick while the band around it changes: a snare comes in, the hats move to the ride. Where
        the drums in use change for good, it becomes two parts. */
-    const SNARES = new Set(['kick', 'snare', 'clap', 'rim', 'congah', 'congal', 'cowbell']), face = bars.map(b => { const o = new Float32Array(ROWS.length * steps); ROWS.forEach((r, k) => { const v = b.raw && b.raw[r] || b.soft[r], w = SNARES.has(r) ? 1 : .5; for (let s = 0; s < steps; s++) o[k * steps + s] = v[s] * w; }); return o; });
+    const SNARES = new Set(['kick', 'snare', 'clap', 'rim', 'congah', 'congal', 'cowbell']), face = basis.map(b => { const o = new Float32Array(ROWS.length * steps); ROWS.forEach((r, k) => { const v = b.raw && b.raw[r] || b.soft[r], w = SNARES.has(r) ? 1 : .5; for (let s = 0; s < steps; s++) o[k * steps + s] = v[s] * w; }); return o; });
     for (let g = 0; g < groups.length && groups.length < 9; g++) {
       const m = groups[g].m.sort((a, b) => a - b), N = m.length, K = ROWS.length * steps; if (N < 24) continue; let top = CH.split, at = 0; const tot = new Float32Array(K), left = new Float32Array(K); for (const i of m) for (let k = 0; k < K; k++) tot[k] += face[i][k];
       for (let c = 1; c < N; c++) { let d = 0, w = 1e-6; const f = face[m[c - 1]]; for (let k = 0; k < K; k++) { left[k] += f[k]; const a = left[k] / c, b = (tot[k] - left[k]) / (N - c); d += Math.abs(a - b); w += Math.max(a, b); } if (c >= 10 && N - c >= 10 && d / w - .5 / Math.sqrt(Math.min(c, N - c)) > top) { top = d / w - .5 / Math.sqrt(Math.min(c, N - c)); at = c; } }
@@ -534,7 +550,7 @@
     // An opening is anything before that: a pick-up fill, hats alone, a lighter beat.
     // It ends where the drums change most, one, two, four or eight bars in.
     let lead = null; if (first >= 0) {
-      const every = soft.map(b => ROWS.flatMap(r => b[r] ? Array.from(b[r], v => v * ({ kick: 1, snare: 1.1, clap: .8, rim: .8, tomh: .6, toml: .6, crash: 0, shaker: .4, congah: .4, congal: .4, bongoh: .4, bongol: .4 }[r] ?? .5)) : [])), avg = (a, b) => { b = Math.min(b, n); const o = new Float32Array(every[0].length); for (let i = a; i < b; i++) for (let k = 0; k < o.length; k++) o[k] += every[i][k] / (b - a); return o; }, unlike = (a, b) => { let d = 0, m = 1e-6; for (let k = 0; k < a.length; k++) { d += Math.abs(a[k] - b[k]); m += Math.max(a[k], b[k]); } return d / m; }; let top = .1;
+      const every = basis.map(({ soft: b }) => ROWS.flatMap(r => b[r] ? Array.from(b[r], v => v * ({ kick: 1, snare: 1.1, clap: .8, rim: .8, tomh: .6, toml: .6, crash: 0, shaker: .4, congah: .4, congal: .4, bongoh: .4, bongol: .4 }[r] ?? .5)) : [])), avg = (a, b) => { b = Math.min(b, n); const o = new Float32Array(every[0].length); for (let i = a; i < b; i++) for (let k = 0; k < o.length; k++) o[k] += every[i][k] / (b - a); return o; }, unlike = (a, b) => { let d = 0, m = 1e-6; for (let k = 0; k < a.length; k++) { d += Math.abs(a[k] - b[k]); m += Math.max(a[k], b[k]); } return d / m; }; let top = .1;
       for (const k of [1, 2, 4, 8]) { const m = first + k; if (m + Math.max(4, k) > n) break; const o = avg(first, m), d = unlike(o, avg(m, m + 4)), v = d - .7 * unlike(avg(m, m + 2), avg(m + 2, m + 4)); if (d < .5 || v <= top) continue; let back = 9; for (let j = m; j + k <= n; j++) back = Math.min(back, unlike(o, avg(j, j + k))); if (back < .28) continue; top = v + .03; lead = { from: first, bars: k }; }
       if (lead) g0 = first + lead.bars;
     }
@@ -563,7 +579,7 @@
       /* Bands vary from bar to bar, and an average keeps only what never changes. So the part is copied from a real pair of
          bars: the pair with the most drums clearly played. The other bars only have a veto, on hits that none of them share. */
       const usual = avg.map(a => Object.fromEntries(ROWS.map(r => [r, a[r].slice()])));
-      let from = which[0][0], bd = -1e9; const shared = (r, s, q) => avg[q][r][s] >= (PLACE[r] ? CH.faint : CH.share), own = (i, q) => { let v = 0; for (const r of ROWS) if (r !== 'crash') for (let s = 0; s < steps; s++) if (soft[i][r][s] >= .5) v += shared(r, s, q) ? (FULL[r] || 1) : -.7; else if (avg[q][r][s] >= .6) v -= .5; return v; };
+      let from = which[0][0], bd = -1e9; const shared = (r, s, q) => avg[q][r][s] >= (PLACE[r] ? CH.faint : CH.share), own = (i, q) => { const mine = basis[i].soft; let v = 0; for (const r of ROWS) if (r !== 'crash') for (let s = 0; s < steps; s++) if (mine[r][s] >= .5) v += shared(r, s, q) ? (FULL[r] || 1) : -.7; else if (avg[q][r][s] >= .6) v -= .5; return v; };
       for (let q = 0; q + 1 < at.length; q++) if (at[q + 1][0] === at[q][0] + 1 && at[q + 1][1] === at[q][1] && !side(at[q])) { const i = at[q][0], v = own(i, 0) + own(i + 1, 1); if (v > bd) { bd = v; from = i; } }
       if (bd > -1e9) for (let q = 0; q < 2; q++) { const b = soft[from + q], a = avg[q]; for (const r of ROWS) for (let s = 0; s < steps; s++) if (b[r][s] >= .5 && shared(r, s, q)) a[r][s] = Math.max(a[r][s], b[r][s]); else if (b[r][s] < .3 && a[r][s] < .56) a[r][s] = Math.min(a[r][s], .49); for (let s = 0; s < steps; s++) one(a, s); }
       // Players decorate, so the copied bar can hold a snare that belongs to that bar alone. What the other bars hold strongest stays.
@@ -695,6 +711,6 @@
   // One stretch of the song exactly as played, for picking a part by hand.
   function take(song, from, n, toms) { const list = []; for (let i = 0; i < n; i++) list.push(song.bars[Math.min(song.bars.length - 1, from + i)].soft); return toGrid(list, song.steps, toms !== false); }
 
-  root.BeatEngine = { ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
+  root.BeatEngine = { ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
 if (typeof module !== 'undefined') module.exports = globalThis.BeatEngine;
