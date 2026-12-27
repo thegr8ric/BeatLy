@@ -95,7 +95,7 @@ test('the two rhythm parts can use different kits, and it survives opening the f
 });
 test('rolls end in a cymbal on the next one, and it survives opening the file again', () => {
   const d = Y.write({ name: 'x', bpm: 100, meter: 4, sub: 4, kit: 0, sections: s.sections }), f = read(d), marks = f.ev.filter(e => e.type === 6), r = O.read(d);
-  for (const n of ['Fill In AA', 'Fill In BB', 'Fill In CC', 'Fill In DD', 'Intro A']) { const k = marks.findIndex(m => m.data.toString() === n), end = marks[k + 1].t; assert.equal(f.ev.filter(e => e.cmd === 9 && e.a === 49 && end - e.t === 20).length, 1, n); assert.ok(r.sections[n].land, n); assert.equal(r.sections[n].grid.crash.at(-1), s.sections[n].grid.crash.at(-1)); }
+  for (const n of ['Fill In AA', 'Fill In BB', 'Fill In CC', 'Fill In DD', 'Intro A']) { const k = marks.findIndex(m => m.data.toString() === n), end = marks[k + 1].t; assert.equal(f.ev.filter(e => e.cmd === 9 && e.a === 49 && end - e.t === 5).length, 1, n); assert.ok(r.sections[n].land, n); assert.equal(r.sections[n].grid.crash.at(-1), s.sections[n].grid.crash.at(-1)); }
   for (const n of ['Main A', 'Main B', 'Main C', 'Main D']) assert.ok(!s.sections[n].land && !s.sections[n].grid.crash.some(Boolean), n);
   const back = O.read(O.patch(d, r, ['Fill In DD'])); assert.deepEqual(back.sections['Fill In DD'], r.sections['Fill In DD']);
 });
@@ -118,6 +118,16 @@ test('any drum can play any sound of any kit, and keeps its hits', () => {
 test('slow songs open with one long chime sweep, and the congas stay out of the intro', () => {
   const S = E.listen(song(), {}).S, slow = E.arrange(S, { bpm: 60 }); for (const k in slow.sections) if (k !== 'Intro A') assert.ok(!slow.sections[k].grid.chime.some(Boolean), k); assert.ok(slow.sections['Intro A'].grid.chime.filter(Boolean).length <= 1);
   assert.equal(Y.ringing(100), 1); assert.ok(Y.ringing(55) > Y.ringing(65)); for (const k in s.sections) assert.ok(!s.sections[k].grid.chime.some(Boolean));
+});
+test('a drum from a third kit gets its own part, the kick stays on Rhythm 2, and the file opens again', () => {
+  const grid = E.blank(16); grid.kick[0] = 112; [4, 12].forEach(i => { grid.snare[i] = 100; }); [0, 3, 6].forEach(i => { grid.rim[i] = 60; }); const o = { name: 'x', bpm: 100, meter: 4, sub: 4, kit: 0, kit2: 16, kit3: 370, part: { rim: 3 }, sounds: { rim: 36 }, sections: { 'Main A': { bars: 1, grid } } }, d = Y.write(o), f = read(d), r = O.read(d);
+  assert.deepEqual([...new Set(f.ev.filter(e => e.cmd === 9).map(e => e.ch + '/' + e.a))].sort(), ['10/36', '16/36', '9/38']); assert.deepEqual([r.kit, r.kit2, r.kit3], [0, 16, 370]); assert.deepEqual(r.part, { kick: 2, snare: 1, rim: 3 }); assert.deepEqual(r.sections['Main A'].grid, grid);
+  assert.equal(read(Y.write({ ...o, part: {}, sounds: {} })).ev.filter(e => e.ch === 16).length, 0);
+});
+test('a stretch counted half a beat or a whole beat away from the rest of the song is found', () => {
+  const rows = { kick: 'x.....x.x.......', snare: '....x.......x..x', hat: 'x...x...x...x.x.' }, bars = 64, n = bars * 4, make = by => { const h = {}; for (const r in rows) h[r] = Float32Array.from({ length: n * 4 }, (_, i) => rows[r][(i + by(i) + 16) % 16] === 'x' ? .9 : .05); return h; }, late = z => make(i => i >= 40 * 16 ? z : 0), pos = Array.from({ length: n }, (_, k) => k % 4);
+  assert.equal(E.turns(make(() => 0), n, 4, 4), null); assert.equal(E.turns(make(() => 0), n, 4, 4, pos), null);
+  const half = E.turns(late(-2), n, 4, 4), beat = E.turns(late(-4), n, 4, 4, pos); assert.deepEqual([half(20), half(230)], [0, 2]); assert.deepEqual([beat(20), beat(230)], [0, 1]);
 });
 test('refuses a file that is not a style', () => { assert.throws(() => O.read(new Uint8Array(400))); });
 test('keeps the swing in the style, and leaves a straight song straight', () => {

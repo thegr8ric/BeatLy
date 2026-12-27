@@ -21,12 +21,13 @@
       else if (s >= 0xF0) { const n = num(); p += n; ev.push({ t, raw: [s, ...d.subarray(a, p)] }); }
       else { run = s; p += (s & 0xE0) === 0xC0 ? 1 : 2; ev.push({ t, cmd: s >> 4, ch: s & 15, a: d[a], v: d[a + 1], raw: [s, ...d.subarray(a, p)] }); }
     }
-    return { ppq, start, end, ev, ctab: tables(d, end) };
+    return { ppq, start, end, ev, ctab: tables(d, end, ev.some(e => e.cmd === 11 && e.ch === 15 && e.a === 0 && (e.v === 126 || e.v === 127))) };
   }
-  // Which recorded channels play as Rhythm 1 and Rhythm 2, part by part. Styles without a table use channels 9 and 10.
-  function tables(d, p) {
+  // Which recorded channels play as Rhythm 1 and Rhythm 2, part by part, and which one BeatLy uses for a third kit. Styles
+  // without a table use channels 9 and 10.
+  function tables(d, p, third) {
     const out = {}; if (p + 8 > d.length || str(d, p, 4) !== 'CASM') return out; const end = Math.min(d.length, p + 8 + u32(d, p + 4)); p += 8;
-    while (p + 8 <= end) { const e = p + 8 + u32(d, p + 4); if (str(d, p, 4) === 'CSEG') { let q = p + 8, names = []; while (q + 8 <= e) { const id = str(d, q, 4), n = u32(d, q + 4), b = q + 8; if (id === 'Sdec') names = str(d, b, n).split(',').map(s => s.trim()); else if ((id === 'Ctab' || id === 'Ctb2') && (d[b + 9] === 8 || d[b + 9] === 9)) for (const s of names) (out[s] = out[s] || {})[d[b]] = d[b + 9] - 7; q = b + n; } } p = e; }
+    while (p + 8 <= end) { const e = p + 8 + u32(d, p + 4); if (str(d, p, 4) === 'CSEG') { let q = p + 8, names = []; while (q + 8 <= e) { const id = str(d, q, 4), n = u32(d, q + 4), b = q + 8; if (id === 'Sdec') names = str(d, b, n).split(',').map(s => s.trim()); else if ((id === 'Ctab' || id === 'Ctb2') && (d[b + 9] === 8 || d[b + 9] === 9 || third && d[b] === 15 && d[b + 9] === 15)) for (const s of names) (out[s] = out[s] || {})[d[b]] = d[b + 9] === 15 ? 3 : d[b + 9] - 7; q = b + n; } } p = e; }
     return out;
   }
   function read(data) {
@@ -37,14 +38,14 @@
     const miss = n => { let s = 0; for (const p of parts) for (const e of p.notes) { const x = (e.t - p.t) / f.ppq * n; s += Math.abs(x - Math.round(x)) / n; } return s; }, sub = unit === 1.5 ? 6 : unit === .5 ? 2 : miss(3) < miss(4) * .6 ? 3 : 4, beat = f.ppq * unit, part = {}, used = {}, sections = {}, kits = [chans[8], chans[9]], kit = kits[0] ?? kits[1] ?? 0;
     for (const p of parts) {
       const steps = meter * sub, bars = Math.max(1, Math.round((p.to - p.t) / beat / meter)), grid = root.BeatEngine.blank(steps * bars);
-      for (const e of p.notes) { const s = Math.min(steps * bars - 1, Math.round((e.t - p.t) / beat * sub)), r = rowAt(e); grid[r][s] = Math.max(grid[r][s], e.v); (part[r] = part[r] || [0, 0, 0])[p.map[e.ch]]++; const u = used[r] = used[r] || {}; u[e.a] = (u[e.a] || 0) + 1; }
-      const land = p.notes.some(e => rowAt(e) === 'crash' && p.to - e.t <= f.ppq * Y.HAIR / 480 + 1);
+      for (const e of p.notes) { const s = Math.min(steps * bars - 1, Math.round((e.t - p.t) / beat * sub)), r = rowAt(e); grid[r][s] = Math.max(grid[r][s], e.v); (part[r] = part[r] || [0, 0, 0, 0])[p.map[e.ch]]++; const u = used[r] = used[r] || {}; u[e.a] = (u[e.a] || 0) + 1; }
+      const land = p.notes.some(e => rowAt(e) === 'crash' && p.to - e.t <= f.ppq / 24 + 1);
       sections[p.name] = { grid, bars, ...(land ? { land: 1 } : {}), from: 0, used: 0, origin: 'style' };
     }
-    for (const r in part) part[r] = part[r][1] > part[r][2] ? 1 : 2;
+    for (const r in part) part[r] = part[r].indexOf(Math.max(...part[r]));
     // which key each drum mostly plays, so added hits sound like the ones already there
     const sounds = {}; for (const r in used) { const k = +Object.keys(used[r]).reduce((a, b) => used[r][b] > used[r][a] ? b : a); if (k !== Y.NOTES[r]) sounds[r] = k; }
-    return { name: (f.ev.find(e => e.type === 3) || {}).text || '', bpm: Math.round(bpm), meter, unit, time, sub, kit, kit2: kits[1] ?? kit, part, sounds, sections, volume: loudness(f, parts) };
+    return { name: (f.ev.find(e => e.type === 3) || {}).text || '', bpm: Math.round(bpm), meter, unit, time, sub, kit, kit2: kits[1] ?? kit, ...(Object.values(part).includes(3) ? { kit3: chans[15] } : {}), part, sounds, sections, volume: loudness(f, parts) };
   }
   /* How loud a style's drums play: the volume its rhythm channel is set to, and how hard the kick and snare are hit.
      BeatLy can then set its own styles level with it. */
@@ -63,7 +64,7 @@
       for (const r in KEYS) (st.sections[m.text].grid[r] || []).forEach((v, s) => { if (!v) return; const t = Y.lands(st.sections[m.text], r, s) ? to - Math.round(f.ppq * Y.HAIR / 480) : m.t + Math.round(s * f.ppq * (st.unit || 1) / st.sub), ch = chan(Y.partOf(r, st.part)), key = Y.noteOf(r, st.sounds, Y.kitFor(r, st)); if (t >= to || key == null) return; add.push({ t, raw: [0x90 | ch, key, Math.round(v)] }, { t: Math.min(to - 1, t + Math.max(1, Math.round(f.ppq / 5))), off: 1, raw: [0x80 | ch, key, 64] }); });
     });
     // A kit chosen in BeatLy replaces the file's own.
-    const kitted = e => { if (!st.rekit || e.ch !== 8 && e.ch !== 9) return e.raw; const [b, p] = Y.bank(Y.kitOf(e.ch - 7, st)); return e.cmd === 12 ? [0xC0 | e.ch, p] : e.cmd === 11 && e.a === 0 ? [0xB0 | e.ch, 0, b] : e.cmd === 11 && e.a === 32 ? [0xB0 | e.ch, 32, 0] : e.raw; };
+    const kitted = e => { if (!st.rekit || e.ch !== 8 && e.ch !== 9 && !(e.ch === 15 && st.kit3 != null)) return e.raw; const [b, p] = Y.bank(Y.kitOf(e.ch === 15 ? 3 : e.ch - 7, st)); return e.cmd === 12 ? [0xC0 | e.ch, p] : e.cmd === 11 && e.a === 0 ? [0xB0 | e.ch, 0, b] : e.cmd === 11 && e.a === 32 ? [0xB0 | e.ch, 32, 0] : e.raw; };
     // note ends go first, then what the file had at that moment, then new hits
     const all = f.ev.map((e, k) => ({ t: e.t, o: 1, k, raw: e.type === 0x51 ? [255, 0x51, 3, us >> 16 & 255, us >> 8 & 255, us & 255] : kitted(e), gone: drop.has(k), end: e.type === 0x2F })).filter(e => !e.gone).concat(add.map((e, k) => ({ t: e.t, o: e.off ? 0 : 2, k, raw: e.raw }))).sort((a, b) => a.t - b.t || (a.end ? 1 : 0) - (b.end ? 1 : 0) || a.o - b.o || a.k - b.k), trk = []; let at = 0; for (const e of all) { trk.push(...vlq(e.t - at), ...e.raw); at = e.t; }
     const n = trk.length, out = new Uint8Array(f.start + 8 + n + d.length - f.end); out.set(d.subarray(0, f.start + 4)); out.set([n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255], f.start + 4); out.set(trk, f.start + 8); out.set(d.subarray(f.end), f.start + 8 + n); return out;

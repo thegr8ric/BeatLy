@@ -17,7 +17,7 @@ Turns an MP3 or FLAC into a drum style (`.sty`) for Yamaha arranger keyboards. R
 | + and − | Tempo |
 | Ctrl/⌘ O, S, Z, C, V | Open, save, undo, copy, paste |
 
-Styles use Yamaha's SFF1 format. The drum kit goes on Rhythm 2 (channel 10) and extra percussion, such as claps and shakers, on Rhythm 1 (channel 9). Click the 1 or 2 beside a drum to move it. Styles have not been tried on a real keyboard yet.
+Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the other drums on Rhythm 1 (channel 9). Click the 1 or 2 beside a drum to move it. Styles have not been tried on a real keyboard yet.
 
 ## More
 
@@ -28,8 +28,8 @@ Styles use Yamaha's SFF1 format. The drum kit goes on Rhythm 2 (channel 10) and 
 - **Swing.** A swung or shuffled song keeps its swing, in playback and in the style. Everything is still in time.
 - **Percussion.** Congas, bongos, cowbell, shaker, clap and rim get rows of their own when a song has them. Press + Drum to add any of them, or timbales and tambourine, yourself.
 - **Kit and Sounds.** BeatLy picks the keyboard kit, snare and toms closest to the song. Change any of them, and playback follows.
-- **Two kits.** The kick plays on Rhythm 2 and everything else on Rhythm 1. Each can use its own kit, and the 1 or 2 beside a drum moves it across. Yamaha allows drum kits on those two parts only.
-- **Drum voices.** Under Sounds, tap a kit or a drum's sound to see them all: the PSR-SX600's drum kits and its African, Latin, Cuban, Indian and Chinese ones. Any drum can play any sound of any kit, such as finger snaps for the snare, and keeps its pattern. A style holds two kits at most. Tap a sound to hear it. BeatLy plays its own recordings, close to the keyboard's; over USB you hear the keyboard's.
+- **Two kits, and a third.** The kick has Rhythm 2 to itself and everything else plays on Rhythm 1, each with its own kit. A drum borrowed from a third kit gets a part of its own (channel 16), which the keyboard plays while a chord is held.
+- **Drum voices.** Under Sounds, tap a kit or a drum's sound to see them all: the PSR-SX600's drum kits and its African, Latin, Cuban, Indian and Chinese ones. Any drum can play any sound of any kit, such as finger snaps for the snare, and keeps its pattern. Tap a sound to hear it. BeatLy plays its own recordings, close to the keyboard's; over USB you hear the keyboard's.
 - **Fills.** Rolls come from the song. When it has none that work, BeatLy makes one in its style. Every roll ends in a cymbal on the next one. Main A opens on the rim, and the snare joins at B.
 - **Volume.** Sets how loud the drums sit on the keyboard. Open a style made for your keyboard and press Match to copy its level.
 - **Open a style.** A `.sty` opens too. Change its drums and save: everything else in the file stays as it was.

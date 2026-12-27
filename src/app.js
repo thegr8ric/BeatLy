@@ -282,7 +282,7 @@
   const play2 = (mk, name, rate) => { const q = BeatDrums.drum(name), x = q.data; return mk(x.length / q.rate / rate, t => (x[t * q.rate * rate | 0] || 0) * q.level); };
   // The keyboard's own drums, over USB. While it is on, BeatLy sends notes and stays quiet itself.
   let port = null, access = null; const clock = t => performance.now() + Math.max(0, t - ac.currentTime) * 1000, keysOn = () => { const b = $('keys'); b.classList.toggle('on', !!port); b.setAttribute('aria-pressed', !!port); };
-  const sendKit = () => { if (!port || !st) return; for (const n of [1, 2]) for (const m of [[0xB7 + n, 0, Y.bank(Y.kitOf(n, st))[0]], [0xB7 + n, 32, 0], [0xC7 + n, Y.bank(Y.kitOf(n, st))[1]], [0xB7 + n, 7, volume(st)]]) port.send(m); for (const q of Y.tuned(st)) for (const m of Y.nrpn(q)) port.send(m); };
+  const sendKit = () => { if (!port || !st) return; for (const n of Y.partsOf(st)) { const c = Y.CHANNEL[n]; for (const m of [...(n === 3 ? [[0xF0, 0x43, 0x10, 0x4C, 8, c, 7, 1, 0xF7]] : []), [0xB0 | c, 0, Y.bank(Y.kitOf(n, st))[0]], [0xB0 | c, 32, 0], [0xC0 | c, Y.bank(Y.kitOf(n, st))[1]], [0xB0 | c, 7, volume(st)]]) port.send(m); } for (const q of Y.tuned(st)) for (const m of Y.nrpn(q)) port.send(m); };
   const findKeys = () => { const l = [...access.outputs.values()].filter(o => o.state !== 'disconnected' && !/microsoft|wavetable|iac|through|network/i.test(o.name || '')); return l.find(o => /psr|sx\d|yamaha|genos|tyros|digital keyboard|dgx|cvp|e\d{3}/i.test(`${o.manufacturer} ${o.name}`)) || l[0] || null; };
   async function keyboard() {
     if (port) { port = null; keysOn(); return say('Playing here'); } if (!navigator.requestMIDIAccess) return say('Use BeatLy for Windows or Mac for this');
@@ -291,14 +291,15 @@
   }
   const ready = () => { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); } if (ac.state !== 'running') ac.resume(); };
   const kitFor = r => Y.kitFor(r, st), keyOf = r => Y.noteOf(r, st.sounds, kitFor(r)), sound = (key, kit, v) => { const hard = key === 62 && v >= 42, long = key === 84 ? Y.ringing(st.bpm / (st.unit === 1.5 ? 1.5 : 1)) : 1, id = kit + '/' + key + (hard ? '!' : '') + (long > 1 ? long : ''); return kitBuf[id] = kitBuf[id] || voice(ac, key, kit, hard, long); };
-  const hit = (r, v, t, out) => { if (keyOf(r) == null) return; if (port) { const at = clock(t || 0), n = keyOf(r); try { const c = 7 + Y.partOf(r, st.part); port.send([0x90 | c, n, Math.round(v)], at); port.send([0x80 | c, n, 0], at + 90); } catch (e) { port = null; keysOn(); } return; } const b = ac.createBufferSource(), a = ac.createGain(); b.buffer = sound(keyOf(r), kitFor(r), v); a.gain.value = Math.pow(v / 127, 1.5) * .8; b.connect(a).connect(out || ac.destination); b.start(t || 0); };
+  const hit = (r, v, t, out) => { if (keyOf(r) == null) return; if (port) { const at = clock(t || 0), n = keyOf(r); try { const c = Y.CHANNEL[Y.partOf(r, st.part)]; port.send([0x90 | c, n, Math.round(v)], at); port.send([0x80 | c, n, 0], at + 90); } catch (e) { port = null; keysOn(); } return; } const b = ac.createBufferSource(), a = ac.createGain(); b.buffer = sound(keyOf(r), kitFor(r), v); a.gain.value = Math.pow(v / 127, 1.5) * .8; b.connect(a).connect(out || ac.destination); b.start(t || 0); };
   const songPart = () => { const s = sec(), a = st.bars[s.from], b = st.bars[s.from + s.bars - 1]; return buffer && s.origin === 'song' && a ? { t0: a.t0, t1: (b || a).t1 } : null; };
   const effMode = () => songPart() ? mode : 'drums';
-  function start(at = 0) {
-    ready(); const s = sec(), m = effMode(), p = songPart(), n = s.bars * steps(), dur = m === 'drums' ? s.bars * st.meter * st.unit * 60 / st.bpm : p.t1 - p.t0, i0 = at % n, me = playing = { m, p, n, dur, t0: ac.currentTime + .06 - i0 / n * dur, next: i0, src: [] };
-    const out = me.out = ac.createGain(); out.connect(ac.destination); me.lag = ac.outputLatency || ac.baseLatency || 0;
-    if (m !== 'drums') { const b = ac.createBufferSource(); b.buffer = buffer; b.loop = true; b.loopStart = p.t0; b.loopEnd = p.t1; const g = ac.createGain(); g.gain.value = m === 'both' ? .5 : .9; b.connect(g).connect(out); b.start(ac.currentTime + .06, p.t0 + i0 / n * dur); me.src.push(b); }
-    const tick = () => { if (playing !== me) return; const g = sec().grid; while (me.t0 + me.next * dur / n < ac.currentTime + .15) { const i = me.next % n, t = me.t0 + (me.next + (i % 2 ? late(sec()) : 0)) * dur / n; if (m !== 'song') for (const r of E.ROWS) if (g[r][i] && !off(r)) hit(r, g[r][i], Math.max(Y.lands(sec(), r, i) ? me.t0 + (me.next + 1) * dur / n - .02 : t, ac.currentTime), out); me.next++; } };
+  // `when` is the moment step `at` is due. `out` is what the last section played through, so its hits ring on.
+  function start(at = 0, when, out) {
+    ready(); const s = sec(), m = effMode(), p = songPart(), n = s.bars * steps(), dur = m === 'drums' ? s.bars * st.meter * st.unit * 60 / st.bpm : p.t1 - p.t0, i0 = at % n, first = when ?? ac.currentTime + .06, me = playing = { m, p, n, dur, t0: first - i0 / n * dur, next: i0, src: [] };
+    if (!out) { out = ac.createGain(); out.connect(ac.destination); } me.out = out; me.lag = ac.outputLatency || ac.baseLatency || 0;
+    if (m !== 'drums') { const b = ac.createBufferSource(); b.buffer = buffer; b.loop = true; b.loopStart = p.t0; b.loopEnd = p.t1; const g = ac.createGain(); g.gain.value = m === 'both' ? .5 : .9; b.connect(g).connect(out); b.start(first, p.t0 + i0 / n * dur); me.src.push(b); }
+    const tick = () => { if (playing !== me) return; const g = sec().grid; while (me.t0 + me.next * dur / n < ac.currentTime + .15) { const i = me.next % n, t = me.t0 + (me.next + (i % 2 ? late(sec()) : 0)) * dur / n; if (m !== 'song') for (const r of E.ROWS) if (g[r][i] && !off(r)) hit(r, g[r][i], Math.max(Y.lands(sec(), r, i) ? me.t0 + (me.next + 1) * dur / n - .005 : t, ac.currentTime), out); me.next++; } };
     me.timer = setInterval(tick, 30); tick(); me.shown = -1; $('head').classList.add('on'); $('play').classList.add('on'); $('play').setAttribute('aria-label', 'Stop');
     const frame = () => {
       if (playing !== me) return; const el = Math.max(0, ac.currentTime - me.lag - me.t0) % dur, f = el / dur * n, i = Math.min(n - 1, Math.floor(f)); me.i = i;
@@ -309,8 +310,9 @@
     frame();
   }
   function stop() { if (!playing) return; const me = playing; playing = null; clearInterval(me.timer); me.out.gain.setTargetAtTime(0, ac.currentTime, .01); me.src.forEach(b => b.stop(ac.currentTime + .1)); setTimeout(() => me.out.disconnect(), 300); $('head').classList.remove('on'); $('play').classList.remove('on'); $('play').setAttribute('aria-label', 'Play'); $('ring').style.strokeDashoffset = 100; drawWave(); }
-  // Carries on from the same step of the bar, so switching sections never drops the beat.
-  const carry = () => { if (!playing) return; const i = (playing.i || 0) + 1; stop(); start(i % steps()); };
+  // Goes on in another section without a break. Hits up to the next one due are already on their way; the new section takes
+  // over from there, on the same clock, so the beat never moves.
+  const carry = () => { if (!playing) return; const me = playing, when = me.t0 + me.next * me.dur / me.n; clearInterval(me.timer); me.src.forEach(b => b.stop(when)); start(me.next % steps(), when, me.out); };
 
   // ---------- drawing beats by hand ----------
   const mark = () => { undo.push({ tab: st.tab, s: clone(sec()) }); touch(st.tab); if (undo.length > 200) undo.shift(); redo = []; };
@@ -348,8 +350,8 @@
   };
   // Tap a drum to switch it off everywhere: it goes quiet here and is left out of the saved file.
   const off = r => !!(st.mute && st.mute[r]);
-  const lanes = () => all('[data-lane]').forEach(b => { const o = off(b.dataset.lane); b.classList.toggle('off', o); b.setAttribute('aria-pressed', !o); cells[b.dataset.lane].forEach(c => c.classList.toggle('mute', o)); }), parts = () => all('[data-part]').forEach(b => { const p = Y.partOf(b.dataset.part, st.part); b.textContent = p; b.classList.toggle('one', p === 2); b.title = 'Rhythm ' + p; b.setAttribute('aria-label', `${NAMES[b.dataset.part]}: Rhythm ${p}`); });
-  const movePart = p => { const r = p.dataset.part, n = 3 - Y.partOf(r, st.part); if (!Y.choices(r, Y.kitOf(n, st)).length) return say(`That kit has no ${NAMES[r].toLowerCase()}`); st.part = { ...st.part, [r]: n }; st.moved = true; parts(); voices(); again(p, 'hit'); ready(); if (!playing) hit(r, 110); say(`${NAMES[r]} on Rhythm ${n}`); keep(); };
+  const lanes = () => all('[data-lane]').forEach(b => { const o = off(b.dataset.lane); b.classList.toggle('off', o); b.setAttribute('aria-pressed', !o); cells[b.dataset.lane].forEach(c => c.classList.toggle('mute', o)); }), parts = () => all('[data-part]').forEach(b => { const p = Y.partOf(b.dataset.part, st.part); const on = p === 3 ? 'Own part, plays with a chord held' : 'Rhythm ' + p; b.textContent = p; b.classList.toggle('one', p === 2); b.title = on; b.setAttribute('aria-label', `${NAMES[b.dataset.part]}: ${on}`); });
+  const movePart = p => { const r = p.dataset.part, was = Y.partOf(r, st.part), n = was === 1 ? 2 : 1; if (r === 'kick' && was === 2 && !st.style) return say('The kick keeps Rhythm 2 to itself'); if (!Y.choices(r, Y.kitOf(n, st)).length) return say(`That kit has no ${NAMES[r].toLowerCase()}`); st.part = { ...st.part, [r]: n }; if (was === 3) { st.sounds = { ...st.sounds }; delete st.sounds[r]; if (!Y.partsOf(st).includes(3)) delete st.kit3; } st.moved = true; parts(); voices(); again(p, 'hit'); ready(); if (!playing) hit(r, 110); say(`${NAMES[r]} on Rhythm ${n}`); keep(); };
   $('lanes').onclick = e => { const p = e.target.closest('[data-part]'); if (p) return movePart(p);
     const b = e.target.closest('[data-lane]'); if (!b) return; const r = b.dataset.lane; st.mute = { ...st.mute, [r]: !off(r) }; ready(); if (!off(r)) { if (!playing) hit(r, 110); again(b, 'hit'); } buzz(8); lanes(); say(NAMES[r] + (off(r) ? ' off' : ' on')); keep(); };
 
@@ -388,7 +390,8 @@
   const nudge = d => retime({ shift: (st.shift + d + st.meter * 2) % (st.meter * 2) }); $('earlier').onclick = () => nudge(-1); $('later').onclick = () => nudge(1);
   $('name').oninput = e => { st.name = e.target.value; label(); keep(); };
   // The kit and the keys that play each drum. BeatLy picks the ones closest to the song; every pick can be changed.
-  const kitName = n => (k => (Y.ALL.find(q => q[1] === k) || ['Kit ' + (k + 1)])[0])(Y.kitOf(n, st)), picks = r => Y.choices(r, kitFor(r)), pickName = r => (picks(r).find(k => k[0] === keyOf(r)) || ['', (Y.every(kitFor(r)).find(k => k[0] === keyOf(r)) || [])[1] || 'Key ' + keyOf(r)])[1];
+  const DANDIA = [36, 'Dandia', 370];
+  const kitName = n => (k => (Y.ALL.find(q => q[1] === k) || ['Kit ' + (k + 1)])[0])(Y.kitOf(n, st)), picks = r => { const l = Y.choices(r, kitFor(r)); return r !== 'rim' || st.style || Y.isPerc(st.kit) ? l : kitFor(r) === DANDIA[2] ? [...Y.choices(r, st.kit).map(k => [...k, st.kit]), DANDIA] : [...l, DANDIA]; }, pickName = r => (picks(r).find(k => k[0] === keyOf(r)) || ['', (Y.every(kitFor(r)).find(k => k[0] === keyOf(r)) || [])[1] || 'Key ' + keyOf(r)])[1];
   function voices() {
     $('kit').textContent = Y.kitOf(1, st) === Y.kitOf(2, st) ? kitName(1) : 'Mixed'; $('kitA').textContent = kitName(1); $('kitB').textContent = kitName(2); $('matched').hidden = !st.match || st.kit === st.match.kit && Y.kitOf(2, st) === st.match.kit && E.ROWS.every(r => keyOf(r) === Y.noteOf(r, st.match.notes)); const used = E.ROWS.slice().reverse().filter(r => Object.values(st.sections).some(s => s.grid[r].some(Boolean)));
     if ($('sounds').dataset.rows !== used.join()) { $('sounds').dataset.rows = used.join(); $('sounds').innerHTML = used.map(r => `<div class="opt" data-row="${r}"><i data-icon="${r}"></i><span>${NAMES[r]}</span><button class="part" data-part="${r}"></button><div class="step"><button class="round" data-pick="${r}" data-d="-1" aria-label="${NAMES[r]}: sound before"><i data-icon="Back"></i></button><button class="now" data-play="${r}" aria-label="${NAMES[r]}: every sound"></button><button class="round" data-pick="${r}" data-d="1" aria-label="${NAMES[r]}: next sound"><i data-icon="Next"></i></button></div></div>`).join(''); draw($('sounds')); }
@@ -399,39 +402,45 @@
   let unfolded = null, browse = null;
   function shelf() {
     document.querySelector('.shelf')?.remove(); if (!unfolded) return; const kit = /^kit/.test(unfolded), n = +unfolded.slice(3), row = kit ? $('kit' + 'AB'[n - 1]).closest('.opt') : document.querySelector(`#sounds [data-row="${unfolded}"]`); if (!row) { unfolded = null; return; }
-    const from = browse ?? kitFor(unfolded), own = kit ? [] : Y.choices(unfolded, from), has = new Set(own.map(k => k[0])), l = kit ? Y.KITS.map(([name, k]) => [k, name]) : own.concat(Y.every(from).filter(k => !has.has(k[0]))), now = kit ? Y.kitOf(n, st) : from === kitFor(unfolded) ? keyOf(unfolded) : null, d = document.createElement('div'); d.className = 'shelf' + (browse == null ? '' : ' still'); d.setAttribute('role', 'group');
-    d.innerHTML = (kit ? '' : `<div class="step"><button class="round" data-kits="-1" aria-label="Kit before"><i data-icon="Back"></i></button><b>${Y.ALL.find(k => k[1] === from)?.[0] || 'Kit'}</b><button class="round" data-kits="1" aria-label="Next kit"><i data-icon="Next"></i></button></div>`) + l.map(([k, name]) => `<button data-key="${k}"${kit || has.has(k) ? '' : ' class="more"'} aria-pressed="${k === now}">${name}</button>`).join(''); draw(d); row.after(d);
-    d.onclick = e => { const t = e.target.closest('[data-kits]'); if (t) { const a = Y.ALL.map(k => k[1]); browse = a[(a.indexOf(from) + +t.dataset.kits + a.length) % a.length]; shelf(); return document.querySelector(`.shelf [data-kits="${t.dataset.kits}"]`).focus(); } const b = e.target.closest('[data-key]'); if (!b) return; const k = +b.dataset.key; if (kit) setKit(k, n); else borrow(unfolded, from, k); };
+    const from = browse ?? kitFor(unfolded), own = kit ? [] : from === kitFor(unfolded) ? picks(unfolded) : Y.choices(unfolded, from), has = new Set(own.map(k => k[0])), l = kit ? Y.KITS.map(([name, k]) => [k, name]) : own.concat(Y.every(from).filter(k => !has.has(k[0]))), now = kit ? Y.kitOf(n, st) : from === kitFor(unfolded) ? keyOf(unfolded) : null, d = document.createElement('div'); d.className = 'shelf' + (browse == null ? '' : ' still'); d.setAttribute('role', 'group');
+    d.innerHTML = (kit ? '' : `<div class="step"><button class="round" data-kits="-1" aria-label="Kit before"><i data-icon="Back"></i></button><b>${Y.ALL.find(k => k[1] === from)?.[0] || 'Kit'}</b><button class="round" data-kits="1" aria-label="Next kit"><i data-icon="Next"></i></button></div>`) + l.map(([k, name, kin]) => `<button data-key="${k}"${kin == null ? '' : ` data-from="${kin}"`}${kit || has.has(k) ? '' : ' class="more"'} aria-pressed="${k === now && (kin ?? from) === from}">${name}</button>`).join(''); draw(d); row.after(d);
+    d.onclick = e => { const t = e.target.closest('[data-kits]'); if (t) { const a = Y.ALL.map(k => k[1]); browse = a[(a.indexOf(from) + +t.dataset.kits + a.length) % a.length]; shelf(); return document.querySelector(`.shelf [data-kits="${t.dataset.kits}"]`).focus(); } const b = e.target.closest('[data-key]'); if (!b) return; const k = +b.dataset.key; if (kit) setKit(k, n); else borrow(unfolded, b.dataset.from ? +b.dataset.from : from, k); };
   }
-  /* A drum can take its sound from any kit. The keyboard gives a style two kits, one for each rhythm part, so the drum moves to
-     the part that has the kit, or the kit goes on Rhythm 2. Whatever that part played from an older kit goes back to the main one. */
+  /* A drum can take its sound from any kit, and its hits stay. The kick stays alone on Rhythm 2, so only the kick brings a new
+     kit there. Any other drum stays on Rhythm 1 when that kit has the sound; if not, the kit gets a part of its own. */
   function borrow(r, kit, key) {
-    const old = { kit: st.kit, kit2: st.kit2, part: st.part, sounds: st.sounds, home: st.home }, at = [1, 2].filter(n => Y.kitOf(n, st) === kit), mine = Y.partOf(r, st.part), was = Y.kitOf(2, st), main0 = st.kit; let back = [];
-    if (at.length) st.part = { ...st.part, [r]: at.includes(mine) ? mine : at[0] };
-    else {
-      if (Y.isPerc(kit) && Y.isPerc(st.kit)) return say('Keep a drum kit on Rhythm 1');
-      const main = st.kit, here = E.ROWS.filter(q => q !== r && Y.partOf(q, st.part) === 2), stays = q => !Y.isPerc(kit) && !Y.isPerc(was) && Y.choices(q, kit).some(c => c[0] === keyOf(q)) && BeatKits.keys(kit)[keyOf(q)] === BeatKits.keys(was)[keyOf(q)] && !BeatKits.differs(kit, keyOf(q)), go = here.filter(q => !stays(q)), sounds = { ...st.sounds };
-      if (was !== main) for (const q of go) delete sounds[q]; st.part = { ...st.part, [r]: 2, ...Object.fromEntries(go.map(q => [q, 1])) }; st.kit2 = kit; st.sounds = sounds; back = go.filter(played); if (was === main) back = back.filter(q => q === 'kick');
-    }
+    const old = { kit: st.kit, kit2: st.kit2, kit3: st.kit3, part: st.part, sounds: st.sounds, home: st.home }, mine = Y.partOf(r, st.part), put = n => { st.part = { ...st.part, [r]: n }; }, others = n => E.ROWS.filter(q => q !== r && Y.partOf(q, st.part) === n); let back = [];
+    // drums that leave with an older kit play their usual sound on Rhythm 1 again
+    const clear = n => { const go = others(n), sounds = { ...st.sounds }; for (const q of go) delete sounds[q]; st.sounds = sounds; st.part = { ...st.part, ...Object.fromEntries(go.map(q => [q, 1])) }; back = go.filter(played); };
+    if (Y.same(Y.kitOf(mine, st), kit, key)) { /* already where it is */ }
+    else if (r === 'kick' && mine === 2) { if (Y.isPerc(kit) && Y.isPerc(st.kit)) return say('Keep a drum kit on Rhythm 1'); clear(2); st.kit2 = kit; }
+    else if (Y.same(st.kit, kit, key)) put(1);
+    else if (st.kit3 === kit && others(3).length) put(3);
+    else if (st.style) { if (Y.kitOf(2, st) !== kit) return say('An opened style keeps its own two kits'); put(2); }
+    else { clear(3); put(3); st.kit3 = kit; }
+    if (!Object.values(st.part || {}).includes(3)) delete st.kit3;
     st.sounds = { ...st.sounds, [r]: key }; if (st.style) st.moved = st.rekit = true; browse = null; ready(); picked(); if (!playing) hit(r, 110);
-    if (back.length) say(was === main0 ? 'Kick moved to Rhythm 1 to make room for this kit' : `A style holds two kits. ${back.length > 1 ? back.length + ' drums' : NAMES[back[0]]} went back to ${kitName(1)}`, 'Undo', () => { Object.assign(st, old); for (const k in old) if (old[k] === undefined) delete st[k]; picked(); });
+    const undo = () => { Object.assign(st, old); for (const k in old) if (old[k] === undefined) delete st[k]; picked(); };
+    if (back.length) say(`${back.length > 1 ? back.length + ' drums' : NAMES[back[0]]} went back to ${kitName(1)}`, 'Undo', undo); else if (Y.partOf(r, st.part) === 3 && mine !== 3) say(`${NAMES[r]} plays with a chord held`, 'Undo', undo);
   }
+  // Sticks, claves and castanets sit on keys that are kicks and snares on a few kits. There the kit's own rim plays instead.
+  const refit = was => { const k = st.sounds?.rim; if (k != null && Y.partOf('rim', st.part) === 1 && !Y.same(was, st.kit, k)) { st.sounds = { ...st.sounds }; delete st.sounds.rim; } };
   const setSound = (r, k) => { st.sounds = { ...st.sounds, [r]: k }; if (st.style) st.moved = true; ready(); picked(); if (!playing) hit(r, 110); };
   /* A percussion kit has no snare, hats or toms. Drums it can't play go to the other rhythm part, and come back when a drum
      kit returns. */
   function setKit(k, n) {
-    const other = 3 - n, keep = Y.kitOf(other, st); if (Y.isPerc(k) && Y.isPerc(keep)) return say('Keep a drum kit on one of them');
-    if (n === 2) st.kit2 = k; else { st.kit2 = keep; st.kit = k; } if (st.style) st.moved = st.rekit = true;
+    const other = 3 - n, keep = Y.kitOf(other, st); if (Y.isPerc(k) && Y.isPerc(keep)) return say('Keep a drum kit on one of them'); if (n === 2 && Y.partOf('kick', st.part) === 2 && !Y.choices('kick', k).length) return say('That kit has no kick');
+    const was = st.kit; if (n === 2) st.kit2 = k; else { st.kit2 = keep; st.kit = k; refit(was); } if (st.style) st.moved = st.rekit = true;
     const gone = Y.isPerc(k) ? E.ROWS.filter(r => Y.partOf(r, st.part) === n && !Y.choices(r, k).length) : [];
     if (gone.length) { st.home = st.home || { ...st.part }; st.part = { ...st.part, ...Object.fromEntries(gone.map(r => [r, other])) }; } else if (!Y.isPerc(k) && !Y.isPerc(keep) && st.home) { st.part = st.home; delete st.home; }
     ready(); picked(); const heard = E.ROWS.filter(r => Y.partOf(r, st.part) === n && played(r)).reverse().slice(0, 4); if (gone.some(played)) say(`Drums this kit doesn’t have are on Rhythm ${other}`);
     if (!playing) heard.forEach((r, i) => hit(r, 108, ac.currentTime + i * .22));
   }
   const picked = () => { sendKit(); voices(); label(); keep(); };
-  const nextKit = (d, n) => { const l = Y.KITS.map(k => k[1]).filter(k => n || !Y.isPerc(k)), i = l.indexOf(Y.kitOf(n || 1, st)), k = l[(i + d + l.length) % l.length]; if (n) { setKit(k, n); again($('kit' + 'AB'[n - 1]), d > 0 ? 'down' : 'up'); return; } st.kit = st.kit2 = k; if (st.home) { st.part = st.home; delete st.home; } if (st.style) st.moved = st.rekit = true; ready(); picked(); again($('kit'), d > 0 ? 'down' : 'up'); if (!playing) ['kick', 'snare', 'tomh'].forEach((r, i) => hit(r, 108, ac.currentTime + i * .22)); };
+  const nextKit = (d, n) => { const l = Y.KITS.map(k => k[1]).filter(k => n || !Y.isPerc(k)), i = l.indexOf(Y.kitOf(n || 1, st)), k = l[(i + d + l.length) % l.length]; if (n) { setKit(k, n); again($('kit' + 'AB'[n - 1]), d > 0 ? 'down' : 'up'); return; } const was = st.kit; st.kit = st.kit2 = k; refit(was); if (st.home) { st.part = st.home; delete st.home; } if (st.style) st.moved = st.rekit = true; ready(); picked(); again($('kit'), d > 0 ? 'down' : 'up'); if (!playing) ['kick', 'snare', 'tomh'].forEach((r, i) => hit(r, 108, ac.currentTime + i * .22)); };
   $('kitDn').onclick = () => nextKit(-1); $('kitUp').onclick = () => nextKit(1); all('[data-kit]').forEach(b => { b.onclick = () => nextKit(+b.dataset.d, +b.dataset.kit); }); all('#kitA,#kitB').forEach((b, i) => { b.onclick = () => { unfolded = unfolded === 'kit' + (i + 1) ? null : 'kit' + (i + 1); shelf(); }; }); $('toSounds').onclick = () => { unfolded = browse = null; $('saveS').close(); voices(); const d = $('soundS'); if (!d.open) d.showModal(); };
-  $('sounds').onclick = e => { const m = e.target.closest('[data-part]'); if (m) return movePart(m); const p = e.target.closest('[data-play]'); if (p) { const r = p.dataset.play; unfolded = unfolded === r ? null : r; browse = null; shelf(); ready(); if (!playing) hit(r, 110); if (unfolded) document.querySelector('.shelf')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; } const b = e.target.closest('[data-pick]'); if (!b) return; const r = b.dataset.pick, d = +b.dataset.d, l = picks(r), i = l.findIndex(k => k[0] === keyOf(r)); browse = null; setSound(r, l[(i + d + l.length) % l.length][0]); again(b.parentNode.children[1], d > 0 ? 'down' : 'up'); };
-  $('matched').onclick = () => { st.kit = st.match.kit; delete st.kit2; if (st.home) { st.part = st.home; delete st.home; } st.sounds = { ...st.match.notes }; picked(); say('Back to the song’s own sounds'); };
+  $('sounds').onclick = e => { const m = e.target.closest('[data-part]'); if (m) return movePart(m); const p = e.target.closest('[data-play]'); if (p) { const r = p.dataset.play; unfolded = unfolded === r ? null : r; browse = null; shelf(); ready(); if (!playing) hit(r, 110); if (unfolded) document.querySelector('.shelf')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; } const b = e.target.closest('[data-pick]'); if (!b) return; const r = b.dataset.pick, d = +b.dataset.d, l = picks(r), i = l.findIndex(k => k[0] === keyOf(r)); browse = null; const [k, , kin] = l[(i + d + l.length) % l.length]; if (kin == null) setSound(r, k); else borrow(r, kin, k); again(b.parentNode.children[1], d > 0 ? 'down' : 'up'); };
+  $('matched').onclick = () => { st.kit = st.match.kit; delete st.kit2; delete st.kit3; st.part = st.home || st.part; delete st.home; if (st.part) st.part = Object.fromEntries(Object.entries(st.part).map(([r, p]) => [r, p === 3 ? 1 : p])); st.sounds = { ...st.match.notes }; picked(); say('Back to the song’s own sounds'); };
   const faster = d => { st.bpm = clamp(st.bpm + d, 30, 260); tempo(); again($('bpm'), d > 0 ? 'down' : 'up'); $('bpm').classList.remove(d > 0 ? 'up' : 'down'); label(); if (effMode() === 'drums') carry(); keep(); };
   const hold = (b, fn) => { let t, w; const end = () => { clearTimeout(w); clearInterval(t); }; b.onpointerdown = () => { ready(); fn(); w = setTimeout(() => { t = setInterval(fn, 70); }, 400); }; b.onpointerup = b.onpointerleave = b.onpointercancel = end; b.onclick = e => { if (e.detail === 0) fn(); }; };
   hold($('slower'), () => faster(-1)); hold($('faster'), () => faster(1));
@@ -459,7 +468,7 @@
   const nameOf = st => Y.plain(st.name, 24).replace(/^\.+/, '') || 'BeatLy';
   async function bytes(st) {
     const sections = Object.fromEntries(Object.entries(st.sections).map(([k, s]) => [k, { bars: s.bars, land: s.land, grid: Object.fromEntries(E.ROWS.filter(r => !(st.mute && st.mute[r])).map(r => [r, s.grid[r]])) }]));
-    if (!st.style) return Y.write({ name: nameOf(st), bpm: st.bpm, meter: st.meter, unit: st.unit, sub: st.sub, swing: st.swing, kit: st.kit, kit2: st.kit2, volume: volume(st), part: st.part, sounds: st.sounds, sections });
+    if (!st.style) return Y.write({ name: nameOf(st), bpm: st.bpm, meter: st.meter, unit: st.unit, sub: st.sub, swing: st.swing, kit: st.kit, kit2: st.kit2, kit3: st.kit3, volume: volume(st), part: st.part, sounds: st.sounds, sections });
     const f = (await db.get('files', st.id))?.file; if (!f) throw Error('the original style is gone'); return BeatOpen.patch(await f.arrayBuffer(), { ...st, sections }, st.mute || st.moved ? Object.keys(sections) : st.changed || []);
   }
   // How loud the drums sit on the keyboard. Opening one of the keyboard's own styles gives a level to match.

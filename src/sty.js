@@ -3,9 +3,11 @@
 (function (root) {
   'use strict';
   const PPQ = 480, NOTES = { chime: 84, crash: 49, ride: 51, open: 46, hat: 42, shaker: 82, tamb: 54, cowbell: 56, timbh: 65, timbl: 66, bongoh: 60, bongol: 61, congah: 63, congal: 64, congam: 62, clap: 39, rim: 37, tomh: 48, toml: 43, snare: 38, kick: 36 };
-  // The kick sits alone on Rhythm 2 (channel 10), everything else on Rhythm 1 (channel 9). Each of the two can use its own
-  // kit. No more than two: Yamaha allows drum kits on these two parts only, the others follow the chords.
-  const partOf = (r, own) => (own && own[r]) || (r === 'kick' ? 2 : 1), kitOf = (n, st) => (n === 2 && st.kit2 != null ? st.kit2 : st.kit) | 0, kitFor = (r, st) => kitOf(partOf(r, st.part), st);
+  // The kick sits alone on Rhythm 2 (channel 10), everything else on Rhythm 1 (channel 9), each with its own kit. A drum
+  // borrowed from a third kit plays on part 3: channel 16, the second phrase part, set up as drums that never follow the
+  // chord. The keyboard's own editor allows drum kits on the rhythm parts only, but plays files made this way. Like every
+  // phrase part, it is heard once a chord is held.
+  const partOf = (r, own) => (own && own[r]) || (r === 'kick' ? 2 : 1), kitOf = (n, st) => (n === 3 && st.kit3 != null ? st.kit3 : n === 2 && st.kit2 != null ? st.kit2 : st.kit) | 0, CHANNEL = { 1: 8, 2: 9, 3: 15 }, partsOf = st => [1, 2, ...(st.kit3 != null && Object.values(st.part || {}).includes(3) ? [3] : [])], kitFor = (r, st) => kitOf(partOf(r, st.part), st);
   const ORDER = ['Intro A', 'Main A', 'Main B', 'Main C', 'Main D', 'Fill In AA', 'Fill In BB', 'Fill In CC', 'Fill In DD', 'Fill In BA', 'Ending A'];
   // The PSR-SX600's drum kits, from its data list: bank 127 and these programs. Kits from 86 up are its own. A keyboard without
   // one plays another kit in its place.
@@ -19,7 +21,7 @@
   // Every key of a drum kit that can play each drum.
   const SOUNDS = {
     kick: [[36, 'Kick'], [35, 'Tight'], [33, 'Soft'], [14, 'Surdo open']], snare: [[38, 'Snare'], [40, 'Tight'], [31, 'Soft'], [34, 'Open rim'], [29, 'Roll'], [27, 'Brush slap'], [25, 'Brush tap'], [28, 'Brush tap swirl']],
-    rim: [[37, 'Side stick'], [34, 'Open rim'], [32, 'Sticks'], [75, 'Claves'], [30, 'Castanet']], tomh: DRUMS, toml: DRUMS,
+    rim: [[32, 'Sticks'], [75, 'Claves'], [30, 'Castanet'], [37, 'Side stick'], [34, 'Open rim']], tomh: DRUMS, toml: DRUMS,
     hat: [[42, 'Closed'], [44, 'Pedal']], open: [[46, 'Open'], [44, 'Pedal'], [55, 'Splash']], ride: [[51, 'Ride'], [59, 'Ride 2'], [53, 'Cup'], [52, 'Chinese']], crash: [[49, 'Crash'], [57, 'Crash 2'], [55, 'Splash'], [52, 'Chinese']],
     clap: [[39, 'Hand clap'], [19, 'Finger snap'], [16, 'Whip slap']], shaker: [[82, 'Shaker'], [70, 'Maracas'], [69, 'Cabasa'], [73, 'Guiro short'], [74, 'Guiro long']], tamb: [[54, 'Tambourine'], [83, 'Jingle bells']],
     cowbell: [[56, 'Cowbell'], [67, 'Agogo H'], [68, 'Agogo L'], [76, 'Wood block H'], [77, 'Wood block L'], [75, 'Claves'], [58, 'Vibraslap']], timbh: [[65, 'Timbale H'], [66, 'Timbale L'], [60, 'Bongo H'], [63, 'Conga H']], timbl: [[66, 'Timbale L'], [65, 'Timbale H'], [61, 'Bongo L'], [14, 'Surdo open'], [13, 'Surdo mute']],
@@ -67,8 +69,8 @@
   // Any drum can also borrow any other sound of a kit. Its hits stay as they are.
   const every = kit => { const l = Object.entries(KN.keys(kit)).map(([k, n]) => [+k, n]); return l.length ? l : Object.values(PERC[kit] || {}).flat(); };
   // The cymbal a roll ends on belongs to the next bar's one, but the next part must not repeat it every time round. So it is
-  // written a hair before the bar line, too close to hear, and rings over it.
-  const lands = (s, r, i) => !!s.land && r === 'crash' && i === s.grid.crash.length - 1, HAIR = 20;
+  // written a hair before the bar line, a few thousandths of a second, and rings over it.
+  const lands = (s, r, i) => !!s.land && r === 'crash' && i === s.grid.crash.length - 1, HAIR = 5;
   const noteOf = (r, own, kit) => { const k = own && own[r]; if (k != null && (!isPerc(kit) || every(kit).some(c => c[0] === k))) return k; const l = choices(r, kit); return !isPerc(kit) && (!l.length || l.some(c => c[0] === NOTES[r])) ? NOTES[r] : l.length ? l[0][0] : null; };
   const DEEP = 4, ringing = bpm => Math.max(1, Math.min(1.4, 72 / bpm)); // semitones down for the congas; how many times longer the chimes ring
   const VOLUME = 90; // the middle of what keyboards ship with: styles converted at full volume are known to come out too loud
@@ -93,10 +95,11 @@
     add(0, 0, meta(0x58, sign)); add(0, 0, meta(0x51, [us >> 16 & 255, us >> 8 & 255, us & 255]));
     add(0, 0, meta(6, text('SFF1'))); add(0, 0, meta(3, text(name))); add(0, 0, meta(6, text('SInt')));
     add(0, 0, sysex([0x7E, 0x7F, 0x09, 0x01])); add(120, 0, sysex([0x43, 0x10, 0x4C, 0, 0, 0x7E, 0]));
-    // Both rhythm parts are drum kits. Channel 9 isn't one by default, so it is told to be.
-    [[8, 3], [9, 2]].forEach(([ch, set], n) => {
+    // Every part here is a drum kit. Only channel 10 is one by default, so the others are told to be.
+    const parts = partsOf(style); parts.forEach((part, n) => {
+      const ch = CHANNEL[part], set = [3, 2, 1][n];
       add(240 + n * 10, 0, sysex([0x43, 0x10, 0x4C, 8, ch, 7, set]));
-      [[0xB0, 0, bank(kitOf(n + 1, style))[0]], [0xB0, 32, 0], [0xC0, bank(kitOf(n + 1, style))[1]], [0xB0, 7, style.volume || VOLUME], [0xB0, 10, 64], [0xB0, 11, 127], [0xB0, 91, 24], [0xB0, 93, 0]].forEach((m, i) => add(480 + n * 120 + i * 10, 0, [m[0] | ch, ...m.slice(1)]));
+      [[0xB0, 0, bank(kitOf(part, style))[0]], [0xB0, 32, 0], [0xC0, bank(kitOf(part, style))[1]], [0xB0, 7, style.volume || VOLUME], [0xB0, 10, 64], [0xB0, 11, 127], [0xB0, 91, 24], [0xB0, 93, 0]].forEach((m, i) => add(480 + n * 120 + i * 10, 0, [m[0] | ch, ...m.slice(1)]));
     });
     // The keyboard's congas sit high, so the kits tune their three keys down. Percussion kits have low drums of their own.
     // The chimes ring longer the slower the song is: played lower, which stretches the sweep, and fading later.
@@ -105,7 +108,7 @@
     let at = bar;
     for (const n of names) {
       const s = style.sections[n], len = s.bars * bar, taken = new Map(); add(at, 1, meta(6, text(n)));
-      for (const r in NOTES) { const ch = 7 + partOf(r, style.part), key = noteOf(r, style.sounds, kitFor(r, style)); if (key != null) (s.grid[r] || []).forEach((v, i) => {
+      for (const r in NOTES) { const ch = CHANNEL[partOf(r, style.part)], key = noteOf(r, style.sounds, kitFor(r, style)); if (key != null) (s.grid[r] || []).forEach((v, i) => {
         const t = lands(s, r, i) ? len - HAIR : Math.round((i + (i % 2 && style.sub !== 3 ? s.swing ?? style.swing ?? 0 : 0)) * step); if (!v || t >= len) return; const same = ch + '/' + key + '/' + i, was = taken.get(same); if (was) { was.bytes[2] = Math.max(was.bytes[2], Math.min(127, Math.round(v))); return; }
         add(at + t, 2, [0x90 | ch, key, Math.max(1, Math.min(127, Math.round(v)))]); taken.set(same, ev[ev.length - 1]); add(Math.min(at + t + Math.min(step, 120) - 10, at + len - 1), 0, [0x80 | ch, key, 64]);
       }); }
@@ -114,9 +117,9 @@
     add(at, 9, meta(0x2F, []));
     ev.sort((a, b) => a.t - b.t || a.rank - b.rank || a.i - b.i);
     const trk = []; let last = 0; for (const e of ev) { trk.push(...vlq(e.t - last), ...e.bytes); last = e.t; }
-    // The rule for both rhythm channels: always play, never follow the chord.
+    // The rule for every channel: always play, never follow the chord.
     const ctab = (ch, name) => [ch, ...text(name), ch, 0, 0x0F, 0xFF, 0x07, 0xFF, 0xFF, 0xFF, 0xFF, 0, 2, 1, 0, 0, 0, 127, 1, 0];
-    const casm = chunk('CASM', chunk('CSEG', [...chunk('Sdec', text(names.join(','))), ...chunk('Ctab', ctab(8, 'Rhythm1 ')), ...chunk('Ctab', ctab(9, 'Rhythm2 '))]));
+    const casm = chunk('CASM', chunk('CSEG', [...chunk('Sdec', text(names.join(','))), ...parts.flatMap(p => chunk('Ctab', ctab(CHANNEL[p], ['Rhythm1 ', 'Rhythm2 ', 'Phrase2 '][p - 1])))]));
     return Uint8Array.from([...chunk('MThd', [...u16(0), ...u16(1), ...u16(PPQ)]), ...chunk('MTrk', trk), ...casm]);
   }
 
@@ -132,5 +135,7 @@
     const start = at; push(Uint8Array.from(dir)); push(Uint8Array.from([0x50, 0x4B, 5, 6, 0, 0, 0, 0, ...l16(files.length), ...l16(files.length), ...l32(dir.length), ...l32(start), 0, 0]));
     const all = new Uint8Array(at); for (const b of out) { all.set(b, size); size += b.length; } return all;
   }
-  root.BeatStyle = { ringing, tuned, nrpn, write, zip, zipAll, plain, ORDER, KITS, EXTRA, ALL, every, NOTES, SOUNDS, PERC, choices, isPerc, bank, noteOf, partOf, kitOf, kitFor, lands, HAIR, VOLUME };
+  // Whether a key is the very same sound on two kits: most kits share their percussion.
+  const same = (a, b, key) => a === b || !isPerc(a) && !isPerc(b) && !(OWN[a] || {})[key] && !(OWN[b] || {})[key] && !KN.differs(a, key) && !KN.differs(b, key);
+  root.BeatStyle = { ringing, tuned, nrpn, write, zip, zipAll, plain, ORDER, KITS, EXTRA, ALL, every, NOTES, SOUNDS, PERC, choices, isPerc, bank, noteOf, partOf, partsOf, CHANNEL, same, kitOf, kitFor, lands, HAIR, VOLUME };
 })(globalThis);

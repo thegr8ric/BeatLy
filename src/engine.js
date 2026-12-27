@@ -355,7 +355,8 @@
     // Sixteenths in 6/8 only when someone plays them.
     if (unit === 1.5) { const fine = hits(S, beats, 6); let on = 0, odd = 0; for (let i = 0; i < fine.n; i++) if (Math.max(fine.kick[i], fine.back[i], fine.hat[i], fine.open[i]) >= .5) { on++; odd += i % 2; } sub = opts.sub === 6 || opts.sub == null && odd > on * .08 ? 6 : 3; h = sub === 6 ? fine : hits(S, beats, 3); }
     if (unit === .5) { const fine = []; beats.forEach((b, i) => { fine.push(b); if (i + 1 < beats.length) fine.push((b + beats[i + 1]) / 2); }); beats = fine; sub = 2; h = hits(S, beats, sub); }
-    const line = barStarts(S, h, beats, sub, meter); if (CH.hold) line.pos = hold(h, line.pos, meter, sub);
+    if (CH.level) { const b = level(h, beats, sub, meter); if (b) { beats = b; h = hits(S, beats, sub); } }
+    const line = barStarts(S, h, beats, sub, meter); if (CH.hold) line.pos = hold(h, line.pos, meter, sub); { const turn = CH.level && turns(h, line.pos.length, sub, meter, line.pos); if (turn) line.pos = Array.from(line.pos, (p, k) => (p - turn(k) + meter) % meter); }
     const shift = (Math.floor(half / 2) % meter + meter) % meter; if (half % 2) { beats = beats.slice(1).map((b, i) => (b + beats[i]) / 2); h = hits(S, beats, sub); }
     const steps = meter * sub, collect = h => { const bars = []; for (let k = 0; k + meter < beats.length; k++) {
       if (line.pos[k] !== shift) continue; let ok = true; for (let j = 1; j < meter; j++) if (line.pos[k + j] !== (shift + j) % meter) ok = false; if (!ok) continue;
@@ -371,7 +372,8 @@
       bars.forEach((b, i) => { for (let j = 0; j < meter; j++) lean[b.beat + j] = own[l[i]] ?? all; }); for (let i = 0; i < lean.length; i++) if (lean[i] < CH.lean) lean[i] = 0; if (lean.some(v => v)) { beats.lean = lean; bars = gather(h = hits(S, beats, sub), S); built = build(bars, steps, sub, meter); }
     }
     if (S.mind && bars.length > 7) { const P = relearn(S, gridOf(beats, sub), { bars, steps, parts: built.parts }), Q = S.hands ? { ...S, P0: P, P: withHands(S, P) } : { ...S, P }; bars = gather(h = hits(Q, beats, sub), Q); built = build(bars, steps, sub, meter); }
-    const pace = best.steady ? null : speeds(bars, meter * unit), bpm = pace ? pace.fast : rate * (unit === 1.5 ? 1.5 : 1), swing = sub === 3 ? 0 : lilt(S, bars, steps); if (sub !== 3) for (const k in built.sections) { const q = built.sections[k]; if (!k.startsWith('Main') || q.origin !== 'song') continue; const l = built.parts.label; q.swing = lilt(S, bars.filter((_, i) => l[i] === l[q.from]), steps, swing); }
+    // One swing for the whole style: a fill or a part that swings differently from the next sounds like a slip.
+    const pace = best.steady ? null : speeds(bars, meter * unit), bpm = pace ? pace.fast : rate * (unit === 1.5 ? 1.5 : 1), swing = sub === 3 ? 0 : lilt(S, bars, steps);
     const start = pace ? (pace.list.find(q => q.held) || pace.list[0]).bpm : bpm; if (CH.chimes && Math.min(start, start / unit) < 70 && !halved(bars, sub, steps)) for (const m of new Set([built.sections['Intro A'], ...built.swaps.intro])) chimes(m);
     return { swing, bpm: Math.round(bpm * 100) / 100, tracked: unit === 1.5 ? rate : best.bpm, steady: best.steady, tempos: pace ? pace.list : [{ from: 0, to: bars.length, t0: bars[0].t0, t1: bars[bars.length - 1].t1, bpm, held: true }], mind: S.mind && notes(S, gridOf(beats, sub), bars, steps), sub, meter, unit, time, steps, shift: half, bars, clarity: clear(h, sub), sounds: sounds(S, gridOf(beats, sub), bars, steps), ...built };
   }
@@ -388,6 +390,28 @@
     // Steps under a tenth of a second are too short to tell swing from chance.
     if (!bars.length || (bars[0].t1 - bars[0].t0) / steps < .1) return other;
     const l = on.length >= 24 ? on : off.length >= 24 ? off : null; if (!l) return other; const m = pct(l, .5); return m < .11 ? 0 : Math.min(.34, Math.round(m * 100) / 100);
+  }
+  /* A band plays much the same pattern all song long, so every stretch of eight bars is held against all the others. Gives how
+     far each has turned round from the rest: in steps of less than a beat, or in whole beats when `pos` says where the bars start. */
+  function turns(h, n, sub, meter, pos) {
+    const rows = ['kick', 'snare', 'clap', 'rim', 'hat', 'open', 'ride', 'shaker'].filter(r => h[r]), L = meter * sub, G = pos ? meter : sub, wide = meter * 8, hop = meter * 4, W = []; if (n < wide * 3) return null;
+    for (let k = 0; k + wide <= n; k += hop) { const v = rows.map(r => { const o = new Float32Array(L); let m = 0; for (let i = 0; i < wide * sub; i++) { const x = h[r][k * sub + i]; o[pos ? pos[k + Math.floor(i / sub)] * sub + i % sub : i % L] += x; m += x / L; } return o.map(x => x - m); }), z = Math.sqrt(v.reduce((a, o) => a + o.reduce((b, x) => b + x * x, 0), 0)) || 1; W.push(v.map(o => o.map(x => x / z))); }
+    // how well stretch i matches stretch j when it is turned by c. Less than a beat: whatever beat of the bar each starts on
+    const N = W.length, like = new Float32Array(N * N * G).fill(-1); for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (i !== j) for (let z = 0; z < L; z++) { if (pos && z % sub) continue; let t = 0; for (let r = 0; r < rows.length; r++) for (let q = 0; q < L; q++) t += W[j][r][q] * W[i][r][(q + z) % L]; const c = (i * N + j) * G + (pos ? z / sub : z % sub); if (t > like[c]) like[c] = t; }
+    const f = new Int8Array(N), fit = i => { const o = new Float32Array(G); let c = 0; for (let j = 0; j < N; j++) { if (i === j) continue; let top = -1; for (let q = 0; q < G; q++) top = Math.max(top, like[(i * N + j) * G + q]); if (top < .5) continue; c++; for (let q = 0; q < G; q++) o[q] += like[(i * N + j) * G + (q - f[j] + G) % G]; } return c < 3 ? null : o.map(v => v / c); };
+    for (let round = 0; round < 6; round++) { let moved = 0; const want = W.map((_, i) => { const o = fit(i); if (!o) return f[i]; let b = 0; o.forEach((v, q) => { if (v > o[b]) b = q; }); return o[b] > o[f[i]] + CH.level ? b : f[i]; });
+      for (let i = 0; i < N; i++) if (want[i] !== f[i] && (want[i - 1] === want[i] || want[i + 1] === want[i])) { f[i] = want[i]; moved++; } if (!moved) break; }
+    // a stretch like no other goes with the one beside it
+    const lone = W.map((_, i) => !fit(i)); for (let i = 1; i < N; i++) if (lone[i]) f[i] = f[i - 1]; for (let i = N - 2; i >= 0; i--) if (lone[i] && lone.slice(0, i).every(Boolean)) f[i] = f[i + 1];
+    const count = new Array(G).fill(0); for (const q of f) count[q]++; const home = count.indexOf(Math.max(...count)); if (count[home] === N) return null;
+    return k => (f[Math.min(N - 1, Math.max(0, Math.round((k - wide / 2) / hop)))] - home + G) % G;
+  }
+  /* In a loose part the count can land between the beats and stay there. The part then starts half a beat away from the rest
+     of the song, and the beat jumps when the keyboard goes from one part to the other. Such a stretch is moved back. */
+  function level(h, beats, sub, meter) {
+    const n = beats.length - 1, turn = turns(h, n, sub, meter); if (!turn) return null; const out = [], at = k => beats[Math.max(0, Math.min(n, k))];
+    for (let k = 0; k <= n; k++) { let z = turn(k); if (z > sub / 2) z -= sub; const t = z ? beats[k] + (z > 0 ? at(k + 1) - at(k) : at(k) - at(k - 1)) * z / sub : beats[k], gap = at(k + 1) - at(k) || 50; if (out.length && t - out[out.length - 1] < gap * .6) continue; out.push(t); }
+    return out;
   }
   const SEBENE = [...'...x..x...xx....'].map(c => c === 'x' ? 1 : 0);
   function hold(h, pos, meter, sub) {
@@ -459,11 +483,17 @@
     if (hi && hi.pitch > 235 && !TOMS[o.kit * 1 || 1]) { o.notes.tomh = 63; o.notes.toml = lo && lo.pitch < 150 ? near(lo.pitch) : 64; }
     else { const list = Object.keys(keys).map(Number); if (hi) o.notes.tomh = Math.max(near(hi.pitch), 43); if (lo) o.notes.toml = Math.min(near(lo.pitch), 48); const a = o.notes.tomh || 48, b = o.notes.toml || 43; if (b >= a) { const i = list.indexOf(a); if (hi && lo && i > 0 || !lo) o.notes.toml = list[Math.max(0, i - 1)]; else o.notes.tomh = list[Math.min(list.length - 1, list.indexOf(b) + 1)]; } }
     if (live && !(o.notes.tomh > 50)) { o.notes.tomh = Math.max(48, o.notes.tomh || 48); o.notes.toml = Math.max(45, Math.min(47, o.notes.toml || 45)); }
+    /* What the light taps of Main A sound like. A ring on one note is a pair of claves, a bright and dry click is a castanet,
+       anything between is two sticks. Only the middle of the sound is looked at, to keep kicks and hats out of it. */
+    { const lo = MIDDLE.findIndex(f => f > 1400), hi = MIDDLE.findIndex(f => f > 7000), mix = new Array(hi - lo).fill(0); let n = 0;
+      for (const b of bars) for (let s = 0; s < steps; s++) { const t = Math.round(grid[b.at + s]); if (!(b.soft.rim[s] >= .5) || t < 4 || t + 3 >= S.T) continue; const e = mix.map((_, k) => { let on = 0, bed = 0; for (let q = 0; q < 3; q++) { on += S.V[(t + q) * NB + lo + k]; bed += S.V[(t - 4 + q) * NB + lo + k]; } return Math.max(0, on - bed); }), all = e.reduce((x, y) => x + y, 0); if (all) { n++; e.forEach((v, k) => { mix[k] += v / all; }); } }
+      const top = mix.indexOf(Math.max(...mix)), ring = mix.slice(Math.max(0, top - 1), top + 2).reduce((x, y) => x + y, 0) / (n || 1), bright = Math.exp(mix.reduce((x, v, k) => x + v * Math.log(MIDDLE[lo + k]), 0) / (n || 1)); o.tap = [Math.round(ring * 100), Math.round(bright), n];
+      o.notes.rim = n < 8 ? 32 : ring >= .5 ? 75 : bright >= 3200 ? 30 : 32; }
     o.heard = Object.fromEntries(Object.entries(heard).map(([k, v]) => [k, [Math.round(v.pitch), Math.round(v.bright), Math.round(v.long * 10) / 10, v.n]])); return o;
   }
   /* A rim, a conga or a snare deep in a busy band never sounds certain on any one hit. But when it lands in the same places
      bar after bar and nowhere else, it is there. This looks for that over all the bars that share a beat. */
-  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ bare: .2, finest: .15, chimes: 1, slaps: 2, stray: 1.25, solid: .6, n: 6, ears: 1, lift: .1, times: 2.2, sure: 1.8, apart: 2.5, same: .6, hand: .16, skins: 1.3, deep: 1.9, leak: .5, ties: .5, sway: .8, plainly: .125, match: .7, enter: .35, spell: 8, habit: 2.2, heard: 0, most: .3, other: 2, keeps: .5, gap: .7, tapped: .3, palm: .7, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
+  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ level: .25, bare: .2, finest: .15, chimes: 1, slaps: 2, stray: 1.25, solid: .6, n: 6, ears: 1, lift: .1, times: 2.2, sure: 1.8, apart: 2.5, same: .6, hand: .16, skins: 1.3, deep: 1.9, leak: .5, ties: .5, sway: .8, plainly: .125, match: .7, enter: .35, spell: 8, habit: 2.2, heard: 0, most: .3, other: 2, keeps: .5, gap: .7, tapped: .3, palm: .7, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
   /* Kicks, snares and toms throw a faint shadow on the rows of quieter drums, and it repeats just as neatly as a real part.
      A quiet drum that is really there is also heard between them, so that is where its place in the band is measured. */
   const PLACE = { rim: .06, shaker: .12, cowbell: .15, congah: .115, congal: .115, bongoh: .115, bongol: .115 }, SKINS = ['congah', 'congal', 'bongoh', 'bongol'];
@@ -823,6 +853,6 @@
   // One stretch of the song exactly as played, for picking a part by hand.
   function take(song, from, n, toms) { const list = []; for (let i = 0; i < n; i++) list.push(song.bars[Math.min(song.bars.length - 1, from + i)].soft); return toGrid(list, song.steps, toms !== false); }
 
-  root.BeatEngine = { ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
+  root.BeatEngine = { turns, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
 if (typeof module !== 'undefined') module.exports = globalThis.BeatEngine;
