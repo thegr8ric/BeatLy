@@ -63,7 +63,6 @@ for (const [meter, sub] of [[4, 4], [4, 3], [3, 4]]) test(`style follows the pub
   // one rule for each rhythm channel: same channel in and out, every note and chord allowed, no transposing
   assert.deepEqual(f.ctab.map(c => [c[0], c[9]]), [[8, 8], [9, 9]]); for (const c of f.ctab) assert.deepEqual(c.slice(10), [0, 15, 255, 7, 255, 255, 255, 255, 0, 2, 1, 0, 0, 0, 127, 1, 0]);
 });
-// the soft touches between the beat's own snares are the one exception
 test('hits are even in time and loudness', () => { for (const [k, v] of Object.entries(s.sections)) for (const r of E.ROWS) { const l = v.grid[r].filter(v => r === 'snare' ? v > 80 : v); if (/Main/.test(k)) assert.ok(new Set(l).size <= 1, k + ' ' + r); else if (l.length) assert.ok(Math.max(...l) <= Math.min(...l) * 1.2, k + ' ' + r); } });
 test('fills are rolls without holes, and Main A has a snare because the song starts on one', () => {
   for (const f of ['AA', 'BB', 'CC', 'DD']) { const g = s.sections['Fill In ' + f].grid, n = g.kick.length; for (let i = n * 3 / 4; i < n - 1; i++) assert.ok(E.ROWS.some(r => r !== 'kick' && (g[r][i] || g[r][i + 1])), f + ' ' + i); }
@@ -130,12 +129,24 @@ test('a stretch counted half a beat or a whole beat away from the rest of the so
   assert.equal(E.turns(make(() => 0), n, 4, 4), null); assert.equal(E.turns(make(() => 0), n, 4, 4, pos), null);
   const half = E.turns(late(-2), n, 4, 4), beat = E.turns(late(-4), n, 4, 4, pos); assert.deepEqual([half(20), half(230)], [0, 2]); assert.deepEqual([beat(20), beat(230)], [0, 1]);
 });
-test('the drummer adds soft touches from Main B on, and never changes the beat itself', () => {
+test('no snare is made up: the parts hold the hits they were given and nothing between them', () => {
   const soft = E.blank(16), bars = Array.from({ length: 8 }, (_, i) => ({ t0: i * 2, t1: i * 2 + 2, soft })), grid = E.blank(32); [0, 8, 16, 24, 26].forEach(i => { grid.kick[i] = 112; }); [4, 12, 20, 28].forEach(i => { grid.snare[i] = 110; }); for (let i = 0; i < 32; i += 2) grid.hat[i] = 76;
-  const m = { grid, bars: 2, from: 0, used: 8, origin: 'made' }, o = E.finish({ mains: [m, m, m, m].map(q => ({ ...q })), fg: [], intro: null, ending: null, brk: null }, bars, 16, 4, 4).sections, soft1 = n => o[n].grid.snare.filter(v => v && v < 60).length / o[n].bars;
-  assert.equal(o['Main A'].grid.snare.some(Boolean), false); assert.ok(soft1('Main B') > 0 && soft1('Main C') > soft1('Main B') && soft1('Main D') >= soft1('Main C')); assert.equal(o['Main D'].bars, 4);
-  for (const n of ['Main B', 'Main C', 'Main D']) for (let s = 0; s < o[n].bars * 16; s++) { assert.equal(o[n].grid.kick[s], grid.kick[s % 32]); if (grid.snare[s % 32]) assert.equal(o[n].grid.snare[s], 110); else assert.ok(o[n].grid.snare[s] < 80); }
-  const rolls = ['BB', 'CC', 'DD'].map(c => ['snare', 'tomh', 'toml'].map(r => o['Fill In ' + c].grid[r].map(v => v ? 1 : 0).join('')).join()); assert.equal(new Set(rolls).size, 3); for (let s = 8; s < 16; s++) assert.ok(['snare', 'tomh', 'toml'].some(r => o['Fill In CC'].grid[r][s]));
+  const m = { grid, bars: 2, from: 0, used: 8, origin: 'song' }, o = E.finish({ mains: [m, m, m, m].map(q => ({ ...q })), fg: [], intro: null, ending: null, brk: null }, bars, 16, 4, 4).sections;
+  for (const n of ['Main B', 'Main C', 'Main D']) for (let s = 0; s < o[n].bars * 16; s++) { assert.equal(o[n].grid.kick[s], grid.kick[s % 32]); assert.equal(o[n].grid.snare[s], grid.snare[s % 32]); }
+  // no roll in the song: then four different ones are made, and they say so
+  const rolls = ['BB', 'CC', 'DD'].map(c => ['snare', 'tomh', 'toml'].map(r => o['Fill In ' + c].grid[r].map(v => v ? 1 : 0).join('')).join()); assert.equal(new Set(rolls).size, 3); assert.equal(o['Fill In CC'].origin, 'made');
+});
+test('a fill is the roll the drummer played, hit for hit, with the kick of its part under it', () => {
+  const grid = E.blank(32); [0, 8, 16, 24].forEach(i => { grid.kick[i] = 112; }); [4, 12, 20, 28].forEach(i => { grid.snare[i] = 110; });
+  const m = { grid, bars: 2, from: 0, used: 8, origin: 'song' }, fill = (on, low, from) => { const g = E.blank(16); g.kick[0] = g.kick[9] = 112; for (const i of on) g.snare[i] = 110; for (const i of low) g.toml[i] = 100; return { grid: g, start: 8, hits: on.length + low.length, near: 0, worth: 3, from, used: 1, bars: 1, doubt: {}, origin: 'song' }; };
+  const o = E.finish({ mains: [m, m, m, m].map(q => ({ ...q })), fg: [fill([8, 10, 11], [14], 7), fill([8, 9, 10, 11, 12], [13, 14, 15], 15)], intro: null, ending: null, brk: null }, [], 16, 4, 4).sections, on = g => g.map((v, i) => v ? i : -1).filter(i => i >= 0);
+  assert.deepEqual([on(o['Fill In BB'].grid.snare), on(o['Fill In BB'].grid.toml), o['Fill In BB'].from], [[4, 8, 10, 11], [14], 7]); assert.deepEqual([on(o['Fill In DD'].grid.toml), o['Fill In DD'].from], [[13, 14, 15], 15]); assert.deepEqual(on(o['Fill In DD'].grid.kick), [0, 8]); assert.ok(o['Fill In DD'].grid.crash[15]);
+});
+test("the song's own intro is told from the drummer's: only the lead-in goes into the style", () => {
+  const sr = E.SR, one = song(), x = new Float32Array(sr * 54); let seed = 7; const rnd = () => { seed = seed * 16807 % 2147483647; return seed / 1073741824 - 1; };
+  // eight seconds of slow chords, then four bars of hats alone, then the beat
+  for (let i = 0; i < sr * 8; i++) x[i] = .1 * Math.sin(2 * Math.PI * 220 * i / sr) * Math.sin(Math.PI * (i / sr % 2.7) / 2.7); for (let e = 0; e < 32; e++) { let last = 0; for (let i = 0; i < sr * .05; i++) { const n = rnd(), h = n - last; last = n; x[Math.round((8.5 + e * .25) * sr) + i] += h * .16 * Math.exp(-i / sr * 80); } } for (let i = 0; i < one.length; i++) x[sr * 16 + i] += one[i];
+  const { song: q } = E.listen(x, {}), at = i => q.bars[i].t0; assert.ok(Math.abs(at(q.parts.g0) - 16.5) < 1.2, 'beat ' + at(q.parts.g0)); assert.ok(Math.abs(at(q.parts.start) - 8.5) < 2.2, 'lead-in ' + at(q.parts.start)); assert.ok(q.parts.intro && at(q.parts.intro.from) > 7);
 });
 test('Main A plays the snare when the song does, and a part without a kick borrows the right one', () => {
   const make = (o, sure) => { const g = E.blank(32), soft = E.blank(16); for (const r in o) for (const i of o[r]) { g[r][i] = E.LEVEL[r]; soft[r][i % 16] = sure; } return [g, soft]; }, A = { snare: [4, 12, 20, 28], hat: [0, 4, 8, 12, 16, 20, 24, 28] }, B = { kick: [0, 7, 8, 16, 26], snare: [4, 12, 20, 28], hat: [0, 4, 8, 12, 16, 20, 24, 28] };

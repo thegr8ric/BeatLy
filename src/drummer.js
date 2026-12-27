@@ -95,8 +95,8 @@
       const g = copy(m.grid), crash = g.crash.slice();
       if (f && m.bars === 1) {
         const k = 'ABCD'.indexOf(f[1]), from = Math.min(start(g), steps - sub), long = Math.min(from - from % sub, steps - sub * Math.min(meter, k + 1)); shape(g, x, 1, rnd);
-        // Rolls the song has are kept. The one into Main D, and any it doesn't have, are the drummer's own.
-        if (m.origin === 'song' && k < 3) weigh(g, long, x); else roll(g, long, k, x, x.seed + k * 5); g.crash = crash; out[n] = { ...m, grid: g, doubt: {} }; continue;
+        // The song's own rolls are kept, and only weighed. A song without any gets the drummer's.
+        if (m.origin === 'song') weigh(g, long, x); else roll(g, long, k, x, x.seed + k * 5); g.crash = crash; out[n] = { ...m, grid: g, doubt: {} }; continue;
       }
       shape(g, x, 1, rnd); if (m.land) { const N = g.kick.length, one = E.blank(steps); for (const r of E.ROWS) one[r] = g[r].slice(N - steps); const from = start(one); if (steps - from >= sub) weigh(g, N - steps + from, x); } out[n] = { ...m, grid: g, doubt: {} };
     }
