@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-require('../src/model.js'); require('../src/engine.js'); require('../src/kits.js'); require('../src/sty.js');
+require('../src/model.js'); require('../src/engine.js'); require('../src/drummer.js'); require('../src/kits.js'); require('../src/sty.js');
 const { BeatEngine: E, BeatStyle: Y } = globalThis;
 
 // Eight bars of a plain rock beat at 120, made from noise and a falling tone.
@@ -142,6 +142,17 @@ test('Main A plays the snare when the song does, and a part without a kick borro
   const run = sure => { const [a, x] = make(A, sure), [b, y] = make(B, .9), bars = Array.from({ length: 16 }, (_, i) => ({ t0: i * 2, t1: i * 2 + 2, soft: i < 8 ? x : y, body: new Float32Array(16).fill(1) })); return E.finish({ mains: [{ grid: a, bars: 2, from: 0, used: 8, origin: 'song' }, { grid: b, bars: 2, from: 8, used: 8, origin: 'song' }], fg: [] }, bars, 16, 4, 4).sections; };
   const on = g => g.map((v, i) => v ? i : -1).filter(i => i >= 0), clear = run(.9), dim = run(.4); assert.deepEqual(on(clear['Main A'].grid.snare), A.snare); assert.ok(!clear['Main A'].grid.rim.some(Boolean)); assert.ok(!dim['Main A'].grid.snare.some(Boolean) && dim['Main A'].grid.rim.some(Boolean));
   assert.deepEqual(on(clear['Main A'].grid.kick), B.kick); assert.deepEqual(on(clear['Main B'].grid.snare), B.snare); // the song's own part is left as it is
+});
+test('the creative drummer keeps the song\'s kick, backbeat and congas, and every part full', () => {
+  const D = globalThis.BeatDrummer, put = (o, v = {}) => { const g = E.blank(32); for (const r in o) for (const i of o[r]) g[r][i] = v[r] || E.LEVEL[r]; return g; }, song = put({ kick: [0, 8, 12, 16, 26], snare: [3, 6, 12, 19, 22, 28], hat: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30], congal: [6, 7, 14, 22] });
+  const roll = E.blank(16); [0, 4, 8, 12].forEach(i => { roll.kick[i] = 112; }); [8, 10, 12, 13, 14, 15].forEach(i => { roll.snare[i] = 100; }); roll.crash[15] = 100;
+  const parts = {}; for (const c of 'ABCD') { parts['Main ' + c] = { grid: song, bars: 2, from: 0, used: 8, origin: 'song', doubt: {} }; parts['Fill In ' + c + c] = { grid: roll, bars: 1, from: 0, used: 1, origin: c === 'D' ? 'made' : 'song', land: 1, doubt: {} }; }
+  const before = JSON.stringify(parts), out = D.play(parts, { sub: 4, meter: 4 }), soft = c => out['Main ' + c].grid.snare.filter(v => v && v < 60).length; assert.equal(JSON.stringify(parts), before); assert.deepEqual(D.play(parts, { sub: 4, meter: 4 }), out);
+  for (const c of 'ABCD') {
+    const g = out['Main ' + c].grid; assert.equal(out['Main ' + c].bars, 4); for (let s = 0; s < 64; s++) { assert.equal(!!g.kick[s], !!song.kick[s % 32]); assert.equal(g.congal[s], song.congal[s % 32]); if (song.snare[s % 32]) assert.ok(g.snare[s] > 60); }
+    assert.ok(new Set(g.hat.filter(Boolean)).size > 3); const f = out['Fill In ' + c + c].grid; assert.ok(f.crash[15]); assert.ok(['snare', 'tomh', 'toml'].some(r => f[r].some(Boolean)));
+  }
+  assert.ok(soft('D') > soft('B') && soft('B') > soft('A'));
 });
 test('refuses a file that is not a style', () => { assert.throws(() => O.read(new Uint8Array(400))); });
 test('keeps the swing in the style, and leaves a straight song straight', () => {

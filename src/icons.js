@@ -15,6 +15,9 @@ const Icons = (() => {
     "Keys": svg(wash('M4.6 6.5h14.8a2.6 2.6 0 0 1 2.6 2.6v6.8a2.6 2.6 0 0 1-2.6 2.6H4.6A2.6 2.6 0 0 1 2 15.9V9.1a2.6 2.6 0 0 1 2.6-2.6z') + line('M4.6 6.5h14.8a2.6 2.6 0 0 1 2.6 2.6v6.8a2.6 2.6 0 0 1-2.6 2.6H4.6A2.6 2.6 0 0 1 2 15.9V9.1a2.6 2.6 0 0 1 2.6-2.6zM8.7 12.8v5.4M15.3 12.8v5.4M12 6.9v5M7 6.9v5M17 6.9v5')),
     "Swap": svg(line('M4 8.6h14.6M15 5l3.7 3.6L15 12.2M20 15.4H5.4M9 11.8l-3.7 3.6L9 19')),
     "Refresh": svg(line('M19.6 12a7.6 7.6 0 1 1-2.3-5.4M19.8 3.8v4.4h-4.4')),
+    // the song's own beat: a target. The creative drummer: two crossed sticks
+    "Exact": svg(wash('M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16z') + line('M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16z') + dot('M12 9.6a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8z')),
+    "Sticks": svg(line('M5.2 19.2L17.6 6.8M18.8 19.2L6.4 6.8') + dot('M18.4 3.6a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM5.6 3.6a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4z')),
     "Build": svg(line('M4.6 19v-2.6M9.5 19v-6M14.5 19V9.4M19.4 19V5')),
     "Trash": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\"><path d=\"M6.1 6.9l.7 10a3.8 3.8 0 0 0 3.8 3.6h2.8a3.8 3.8 0 0 0 3.8-3.6l.7-10z\" fill=\"currentColor\" fill-opacity=\".2\"/><path d=\"M6.1 6.9l.7 10a3.8 3.8 0 0 0 3.8 3.6h2.8a3.8 3.8 0 0 0 3.8-3.6l.7-10M4.3 6.9h15.4M9 6.7v-.9a2.3 2.3 0 0 1 2.3-2.3h1.4A2.3 2.3 0 0 1 15 5.8v.9M10.3 11.2v4.6M13.7 11.2v4.6\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
     "Minus": svg('<path d="M5 12h14" stroke="currentColor" stroke-width="2.35" stroke-linecap="round"/>'),

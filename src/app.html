@@ -60,7 +60,7 @@ header>div:not(.step){flex:1}header>div>b,header small{display:block;overflow:hi
 .tray button{position:relative;z-index:1;height:36px;padding:0 12px;border-radius:12px;font-size:13px;color:var(--soft);white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
 .tray button[aria-selected=true],.tray button[aria-pressed=true]{color:var(--ink)}
 .thumb{position:absolute;left:0;top:0;border-radius:12px;background:var(--lift);box-shadow:0 1px 4px rgb(0 0 0/.14);transition:transform .32s var(--out),width .32s var(--out),height .32s var(--out)}
-#mode{grid-template-columns:repeat(3,auto)}#mode button{padding:0 14px}#mode i{width:20px;height:20px}
+#mode{grid-template-columns:repeat(3,auto)}#feelOf{grid-template-columns:repeat(2,auto);margin-left:auto}#from{gap:8px}#mode button,#feelOf button{padding:0 14px}#mode i,#feelOf i{width:20px;height:20px}
 #tabs{grid-template-columns:repeat(6,minmax(0,1fr))}#tabs button:last-of-type{grid-column:6;grid-row:1/3;height:auto}
 #tabs .thumb{background:var(--ink);box-shadow:none}#tabs button[aria-selected=true]{color:var(--paper)}
 #board{display:grid;grid-template-columns:68px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px;max-height:640px}
@@ -122,7 +122,7 @@ input{height:50px;border:0;border-radius:99px;padding:0 20px;font-size:16px;widt
 
 aside{display:none}kbd{margin-left:auto;font:500 12px/18px Poppins,system-ui,sans-serif;color:var(--faint);display:none}
 .two .barp{flex-basis:calc(50% - 6px)}.two #track.single .barp{flex-basis:100%}.two #pages:not(.many){display:none}
-@media(min-width:760px){:root{--pad:24px;--gap:14px}#board{grid-template-columns:158px minmax(0,1fr);column-gap:14px}#lanes span{display:inline}#tabs button,#mode button{font-size:14px}dialog{inset:0;margin:auto;height:fit-content;border-radius:26px;padding-bottom:24px;transform:translateY(24px) scale(.97);opacity:0;transition:transform .28s var(--out),opacity .2s,overlay .28s allow-discrete,display .28s allow-discrete}dialog[open]{opacity:1}@starting-style{dialog[open]{transform:translateY(24px) scale(.97);opacity:0}}.grab{visibility:hidden}}
+@media(min-width:760px){:root{--pad:24px;--gap:14px}#board{grid-template-columns:158px minmax(0,1fr);column-gap:14px}#lanes span{display:inline}#tabs button,#mode button,#feelOf button{font-size:14px}dialog{inset:0;margin:auto;height:fit-content;border-radius:26px;padding-bottom:24px;transform:translateY(24px) scale(.97);opacity:0;transition:transform .28s var(--out),opacity .2s,overlay .28s allow-discrete,display .28s allow-discrete}dialog[open]{opacity:1}@starting-style{dialog[open]{transform:translateY(24px) scale(.97);opacity:0}}.grab{visibility:hidden}}
 /* computer window: songs on the left, settings on the right */
 @media(min-width:1000px){
 #edit{max-width:none;padding:0;gap:12px 0;grid-template:"left head right" 72px "left band right" auto "left from right" auto "left tabs right" auto "left board right" minmax(236px,1fr) "left . right" 8px/208px minmax(0,1fr) 280px;overflow:hidden}
@@ -144,7 +144,7 @@ aside h2{font-size:15px;margin:0 0 8px;padding-left:4px}#left h2{padding:2px 10p
 }
 @media(hover:hover){.round:hover:not(:disabled),.menu:hover:not(:disabled){background:color-mix(in srgb,var(--raised) 75%,transparent)}.step .round:hover:not(:disabled){background:var(--lift)}.tray button:hover:not(:disabled){color:var(--ink)}.tray button[aria-selected=true]:hover{color:var(--paper)}.pill.main:hover:not(:disabled){filter:brightness(1.07)}.cell:hover{box-shadow:inset 0 0 0 1.5px var(--faint)}#lanes button:hover{color:var(--ink)}.part.one:hover{color:var(--accent)!important}}
 @keyframes fromL{from{opacity:0;transform:translateX(-24px)}}@keyframes fromR{from{opacity:0;transform:translateX(24px)}}@keyframes wink{30%{box-shadow:0 0 0 6px var(--tint);background:var(--tint)}}
-@media(max-width:759px){#addDrum span{display:none}#addDrum{width:44px;padding:0}#toSave{width:44px;padding:0}#toSave span{display:none}header{gap:10px}#tempo{width:132px}#tabs button{font-size:12.5px;letter-spacing:-.3px;padding:0 4px}#mode span{display:none}#mode button{width:44px;padding:0}}
+@media(max-width:759px){#addDrum span{display:none}#addDrum{width:44px;padding:0}#toSave{width:44px;padding:0}#toSave span{display:none}header{gap:10px}#tempo{width:132px}#tabs button{font-size:12.5px;letter-spacing:-.3px;padding:0 4px}#mode span,#feelOf span{display:none}#mode button,#feelOf button{width:40px;padding:0}}
 @keyframes look{from{outline-offset:12px;outline-color:transparent}}@keyframes breathe{to{transform:scale(.72);opacity:.5}}
 @keyframes turn{from{transform:rotate(-80deg) scale(.4);opacity:0}}
 @keyframes rise{from{opacity:0;transform:translateY(18px)}}
@@ -164,6 +164,7 @@ aside h2{font-size:15px;margin:0 0 8px;padding-left:4px}#left h2{padding:2px 10p
   <header><button id="open" aria-label="Songs"><i data-icon="Folder"></i></button><div><b id="title"></b><small id="meta"></small></div><div class="step" id="tempo" role="group" aria-label="Tempo"><button class="round" id="slower" aria-label="Slower"><i data-icon="Minus"></i></button><b id="bpm"></b><button class="round" id="faster" aria-label="Faster"><i data-icon="Plus"></i></button></div><button class="pill main" id="toSave" aria-label="Save"><i data-icon="Save"></i><span>Save</span></button></header>
   <div id="band"><canvas id="wave" aria-label="Song. Tap a place to take this section's drums from there."></canvas><div id="pace" role="group" aria-label="Song tempo"></div><button class="pill" id="again"><i data-icon="Wave"></i><span></span></button></div>
   <div id="from"><div id="pick"><button class="round" id="prev" aria-label="Earlier bar"><i data-icon="Back"></i></button><span id="origin"></span><button class="round" id="next" aria-label="Later bar"><i data-icon="Next"></i></button><button class="round" id="swap" aria-label="Another one from this song"><i data-icon="Swap"></i></button><button class="pill small" id="doubts" hidden><i data-icon="Eye"></i><span></span></button></div>
+    <div class="tray" id="feelOf" role="group" aria-label="Drummer"><button data-free="" aria-label="Exact: the song’s own beat"><i data-icon="Exact"></i><span>Exact</span></button><button data-free="1" aria-label="Creative: played by a skilled drummer"><i data-icon="Sticks"></i><span>Creative</span></button></div>
     <div class="tray" id="mode" role="group" aria-label="Listen to"><button data-mode="drums" aria-label="Drums"><i data-icon="snare"></i><span>Drums</span></button><button data-mode="song" aria-label="Song"><i data-icon="Wave"></i><span>Song</span></button><button data-mode="both" aria-label="Both"><i data-icon="Cards"></i><span>Both</span></button></div></div>
   <div class="tray" id="tabs" role="tablist" aria-label="Sections"></div>
   <div id="board"><div id="lanes"></div><div id="view"><div id="track"></div></div><button class="pill small" id="addDrum" aria-label="Add a drum"><i data-icon="Plus"></i><span>Drum</span></button><div class="tray" id="pages" role="group" aria-label="Bar shown"></div></div>
@@ -190,6 +191,7 @@ aside h2{font-size:15px;margin:0 0 8px;padding-left:4px}#left h2{padding:2px 10p
 <div id="bub"></div><div id="toast" role="status"><span></span><button hidden></button></div>
 <script>/*ICONS*/</script>
 <script id="engine">/*MODEL*//*ENGINE*/</script>
+<script>/*DRUMMER*/</script>
 <script>/*KITS*/</script>
 <script>/*STY*/</script>
 <script>/*DRUMS*/</script>
