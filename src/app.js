@@ -135,7 +135,7 @@
     return new Promise((ok, no) => { const id = ++job, w = engine(); w.onerror = no; w.onmessage = e => { if (e.data.id !== id) return; if (e.data.p != null) { if (!quietly) progress(e.data.p < .7 ? 'Listening' : 'Finding the drums', .12 + .86 * e.data.p); } else if (e.data.error) no(e.data.error); else ok(e.data.song); }; w.postMessage({ x, opts, id }, x ? [x.buffer] : []); });
   }
   const late = s => st.sub === 3 ? 0 : s.swing ?? st.swing ?? 0;
-  const EAR = 9; // goes up when the converter hears better, so older songs can be offered another listen
+  const EAR = 10; // goes up when the converter hears better, so older songs can be offered another listen
   const put = song => { Object.assign(st, facts(song)); delete st.kept; if (st.free) { st.exact = st.sections; st.sections = perform(); } }, facts = song => ({ ear: EAR, found: Math.round(song.bpm), bpm: Math.round(song.bpm), tempos: song.tempos.map(q => ({ t0: q.t0, t1: q.t1, bpm: Math.round(q.bpm), held: q.held })), sub: song.sub, meter: song.meter, unit: song.unit, time: song.time, swing: song.swing, swaps: song.swaps, shift: song.shift, tracked: song.tracked, clarity: song.clarity, bars: pack(song), detail: song.detail, sections: song.sections });
   const pickFile = () => { ready(); all('dialog[open]').forEach(d => d.close()); $('file').click(); };
   const decode = async f => new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, E.SR).decodeAudioData(await f.arrayBuffer());
@@ -207,6 +207,8 @@
   let ac, playing = null; const kitBuf = {};
   /* BeatLy's own drums, one per key and kit, so a song's chosen sounds can be told apart here too. Their pitch follows
      the same table the converter picks from. */
+  // How much the recorded cymbals are lifted to stand next to the drums the way they do in a band.
+  const LIFT = { 42: 2.8, 44: 2.2, 46: 1.9, 51: 2.7, 59: 2.4 };
   const SKIN = { 60: [420, 20], 61: [300, 17], 62: [240, 42], 63: [230, 13], 64: [165, 11], 65: [330, 11], 66: [220, 9] };
   function voice(ac, key, kit, hard, long = 1) {
     const sr = ac.sampleRate, mk = (len, f) => { const b = ac.createBuffer(1, Math.ceil(len * sr), sr), d = b.getChannelData(0); let hp = 0, last = 0; const noise = c => { const n = Math.random() * 2 - 1; hp = c * (hp + n - last); last = n; return hp; }; for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = f(t, noise) * Math.min(1, (len - t) * 60); } return b; }, sin = p => Math.sin(2 * Math.PI * p), exp = Math.exp;
@@ -235,11 +237,12 @@
     if (key === 13 || key === 14) return mk(.9, (t, n) => sin(68 * t + .5 * (1 - exp(-t * 40))) * exp(-t * (key === 13 ? 13 : 4)) * .8 + n(.4) * exp(-t * 150) * .15);
     if (key === 29) return mk(.5, (t, n) => n(.7) * exp(-(t % .042) * 38) * exp(-t * 4) * .5); if (key === 27 || key === 25 || key === 28) return play('40/' + (key === 28 ? 40 : 38), key === 25 ? 1.2 : 1, key === 25 ? 14 : 3, .8);
     if (key === 30) return play('0/75', 1.25, 0, .8); if (key === 19 || key === 16) return play(key === 19 ? '0/75' : '0/39', key === 19 ? .8 : 1.3, key === 19 ? 0 : 10, .8);
-    if (!E.TOMS[0][key] && key < 85 && key !== 36 && key !== 35 && key !== 33 && key !== 38 && key !== 40 && key !== 31 && has('0/' + key)) return play('0/' + key, /^(37|34|32|39|54|56)$/.test(key) ? tune : 1, 0, key === 37 ? .85 : key > 61 && key < 65 ? .7 : 1);
+    if (!E.TOMS[0][key] && key < 85 && key !== 36 && key !== 35 && key !== 33 && key !== 38 && key !== 40 && key !== 31 && has('0/' + key)) return play('0/' + key, /^(37|34|32|39|54|56)$/.test(key) ? tune : 1, 0, LIFT[key] || (key === 37 ? .85 : key > 61 && key < 65 ? .7 : 1));
     if (E.TOMS[0][key]) { const f = (E.TOMS[old ? 25 : plug ? 24 : 0])[key] * .97, d = old ? 7 : plug ? 10 : big || wet ? 6.5 : 8.5; return mk(.6, (t, n) => sin(f * t + (plug ? 30 : old ? 5 : 11) * (1 - exp(-t * 22)) * f / 110 * (old || plug ? .5 : 1)) * exp(-t * d) * .8 + n(.5) * exp(-t * 90) * (old || plug ? .05 : .2)); }
     if (SKIN[key]) { const [f, d] = SKIN[key]; return mk(.4, (t, n) => sin(f * t + 1.1 * (1 - exp(-t * 55))) * exp(-t * d) * .75 + n(.4) * exp(-t * 190) * .3); }
     switch (key) {
-      case 36: return kick(...K); case 35: return kick(K[0] * 1.08, K[1] * 1.7, K[2]); case 33: return kick(K[0], K[1] * 1.15, K[2] * .3);
+      // A church kick is short, and the beater is heard on it.
+      case 36: return live ? both(mk, kick(K[0], K[1] * 1.5, K[2]), mk(.05, (t, n) => n(.35) * Math.min(1, t * 2000) * exp(-t * 170) * .3)) : kick(...K); case 35: return kick(K[0] * 1.08, K[1] * 1.7, K[2]); case 33: return kick(K[0], K[1] * 1.15, K[2] * .3);
       case 38: return kit === 40 ? mk(.4, (t, n) => n(.5) * Math.min(1, t * 90) * exp(-t * 11) * .6 + sin(200 * t) * exp(-t * 40) * .15) : snare(...W); case 40: return snare(W[0] * 1.35, W[1] * 1.35, W[2] * .85, W[3]); case 31: return snare(W[0] * .95, W[1] * 1.5, W[2], W[3] * .7);
       case 42: return mk(.09, (t, n) => (n(.25) * (old ? .4 : 1.1) + metal(t) * (old ? .5 : .12)) * exp(-t * 60) * .7); case 46: return mk(.5, (t, n) => (n(.25) * (old ? .4 : 1.1) + metal(t) * (old ? .5 : .12)) * exp(-t * 8) * .6);
       case 51: case 59: return mk(.8, (t, n) => (n(.12) * .8 + metal(t * (key === 59 ? 1.12 : 1)) * .12) * exp(-t * 9) * .8 + n(.3) * exp(-t * 120) * .2); case 53: return mk(.8, (t, n) => sin(1950 * t) * exp(-t * 7) * .3 + sin(3180 * t) * exp(-t * 9) * .2 + n(.2) * exp(-t * 30) * .2);
@@ -291,7 +294,7 @@
   }
   const ready = () => { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); } if (ac.state !== 'running') ac.resume(); };
   const kitFor = r => Y.kitFor(r, st), keyOf = r => Y.noteOf(r, st.sounds, kitFor(r)), sound = (key, kit, v) => { const hard = key === 62 && v >= 42, long = key === 84 ? Y.ringing(st.bpm / (st.unit === 1.5 ? 1.5 : 1)) : 1, id = kit + '/' + key + (hard ? '!' : '') + (long > 1 ? long : ''); return kitBuf[id] = kitBuf[id] || voice(ac, key, kit, hard, long); };
-  const hit = (r, v, t, out) => { if (keyOf(r) == null) return; if (port) { const at = clock(t || 0), n = keyOf(r); try { const c = Y.CHANNEL[Y.partOf(r, st.part)]; port.send([0x90 | c, n, Math.round(v)], at); port.send([0x80 | c, n, 0], at + 90); } catch (e) { port = null; keysOn(); } return; } const b = ac.createBufferSource(), a = ac.createGain(); b.buffer = sound(keyOf(r), kitFor(r), v); a.gain.value = Math.pow(v / 127, 1.5) * .8; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = Math.min(BeatDrums.tone(v), ac.sampleRate * .45); b.playbackRate.value = BeatDrums.stroke(); b.connect(f).connect(a).connect(out || ac.destination); b.start(t || 0); };
+  const hit = (r, v, t, out) => { if (keyOf(r) == null) return; if (port) { const at = clock(t || 0), n = keyOf(r); try { const c = Y.CHANNEL[Y.partOf(r, st.part)]; port.send([0x90 | c, n, Math.round(v)], at); port.send([0x80 | c, n, 0], at + 90); } catch (e) { port = null; keysOn(); } return; } const b = ac.createBufferSource(), a = ac.createGain(); b.buffer = sound(keyOf(r), kitFor(r), v); a.gain.value = Math.pow(v / 127, 1.5) * .8; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = Math.min(BeatDrums.tone(v, r), ac.sampleRate * .45); b.playbackRate.value = BeatDrums.stroke(); b.connect(f).connect(a).connect(out || ac.destination); b.start(t || 0); };
   const songPart = () => { const s = sec(), a = st.bars[s.from], b = st.bars[s.from + s.bars - 1]; return buffer && s.origin === 'song' && a ? { t0: a.t0, t1: (b || a).t1 } : null; };
   const effMode = () => songPart() ? mode : 'drums';
   // `when` is the moment step `at` is due. `out` is what the last section played through, so its hits ring on.

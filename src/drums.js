@@ -77,8 +77,9 @@
   // One recorded drum: its samples between -1 and 1, how many there are to a second, and how loud it plays.
   const drum = name => D[name] && (done[name] = done[name] || { rate: D[name][0], level: D[name][1], data: Float32Array.from(atob(D[name][2]), c => { const v = (c.charCodeAt(0) << 24 >> 24) / 127; return Math.sign(v) * (Math.pow(256, Math.abs(v)) - 1) / 255; }) });
   // A drum struck softly is darker as well as quieter: how bright a hit of this loudness is (Hz). The keyboard does the same with its own recordings.
-  const tone = v => Math.min(20000, 1100 * Math.pow(2, v / 110 * 4.2));
+  // Metal stays bright however softly it is touched.
+  const tone = (v, metal) => Math.min(20000, metal ? 9000 * Math.pow(2, v / 110 * 1.2) : 1100 * Math.pow(2, v / 110 * 4.2)), METAL = ['hat', 'open', 'ride', 'crash', 'shaker', 'tamb', 'chime', 'cowbell'];
   // No two strokes are alike: how much higher or lower the next one of a drum sounds.
   let last = 1; const stroke = () => 1 + ((last = last * 48271 % 2147483647) / 2147483647 - .5) * .024;
-  root.BeatDrums = { drum, tone, stroke, pitch: { quinto: 216, conga: 165, snare: 202, crisp: 231, low: 108, high: 176, '24/45': 179, '24/50': 315 } };
+  root.BeatDrums = { drum, tone: (v, r) => tone(v, METAL.includes(r)), stroke, pitch: { quinto: 216, conga: 165, snare: 202, crisp: 231, low: 108, high: 176, '24/45': 179, '24/50': 315 } };
 })(typeof window === 'undefined' ? globalThis : window);
