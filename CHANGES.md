@@ -7,6 +7,7 @@ The newest version comes first. Its lines become the release notes, and BeatLy s
 - Change one drum into another, such as a conga into chimes, with the arrow beside it.
 - Copy one drum, or all of them, to any other parts in one go.
 - A volume slider for every drum.
+- Straight and triplet beats in one style, even in the same beat. Right-click a beat to switch it.
 - See and install updates inside BeatLy.
 - Right-click a song, a section or a drum for more.
 
