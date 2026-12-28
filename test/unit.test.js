@@ -243,3 +243,10 @@ test('glass plays the real glass of the one kit that has it, and opens as glass'
   assert.equal(Y.noteOf('glass', {}, 58), 67); assert.equal(Y.noteOf('glass', {}, 0), 80); const sections = { 'Main A': { bars: 1, grid: E.blank(16) } }; for (const r of ['kick', 'glass']) sections['Main A'].grid[r][4] = E.LEVEL[r];
   const r = O.read(Y.write({ name: 'x', bpm: 100, meter: 4, sub: 4, sections, kit: 91, kit3: 58, part: { glass: 3 }, sounds: { glass: 68 } })); assert.ok(r.sections['Main A'].grid.glass[4]); assert.equal(r.sections['Main A'].grid.glass.filter(Boolean).length, 1);
 });
+test('listens to rolls a second time without touching the main parts', () => {
+  const bars = 40, { x, beat, hit } = madeSong(bars, 96);
+  for (let b = 0; b < bars; b++) for (let q = 0; q < 4; q++) { const t = (b * 4 + q) * beat + .02, roll = b % 8 === 7 && q > 1; if (!q || q === 2 && !roll) hit('kick', t); if (q % 2 && !roll) hit('snare', t); for (const p of [0, .25, .5, .75]) if (roll) hit('snare', t + p * beat); else if (p % .5 === 0) hit('hat', t + p * beat); }
+  const S = Object.assign(E.hear(E.spectrum(x)), { foot: E.footing(x) }), after = E.arrange(S, {}), was = E.CH.rolls; E.CH.rolls = 0; let before; try { before = E.arrange(S, {}); } finally { E.CH.rolls = was; }
+  for (const n of ['Main A', 'Main B', 'Main C', 'Main D']) assert.deepEqual(after.sections[n].grid, before.sections[n].grid); assert.ok(after.bars.every(b => !b.roll));
+  const g = after.sections['Fill In DD'].grid, at = [8, 9, 10, 11, 12, 13, 14, 15].filter(s => g.snare[s] || g.tomh[s] || g.toml[s]); assert.ok(at.length >= 6, 'the roll is there: ' + at);
+});
