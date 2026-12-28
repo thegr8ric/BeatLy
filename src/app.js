@@ -84,7 +84,7 @@
   // Under the song: how fast the band plays, part by part. A tap plays the style at that speed.
   function speeds() {
     const every = [5, 10, 15, 30, 60, 120, 300].find(s => s / st.dur * $('band').clientWidth > 56) || 600; $('times').replaceChildren(...!st.style && buffer ? Array.from({ length: Math.ceil(st.dur / every) }, (_, i) => { const e = document.createElement('span'); e.textContent = time(i * every); e.style.left = i * every / st.dur * 100 + '%'; return e; }) : []);
-    const l = !st.style && buffer && st.tempos || [], w = $('band').clientWidth; $('band').classList.toggle('paced', !!l.length); $('pace').replaceChildren(...l.map((q, i) => {
+    const l = !st.style && buffer && st.tempos || [], w = $('band').clientWidth; $('band').classList.toggle('paced', l.length > 1); $('pace').replaceChildren(...l.map((q, i) => {
       const b = document.createElement('button'), end = i + 1 < l.length ? l[i + 1].t0 : st.dur, x0 = i ? q.t0 : 0, wide = (end - x0) / st.dur * w - 9, slow = l.length > 1 && q.bpm < st.found * .98, word = l.length < 2 || !q.held ? '' : slow ? 'Slow ' : 'Fast '; b.style.left = x0 / st.dur * 100 + '%'; b.style.width = `calc(${(end - x0) / st.dur * 100}%)`;
       b.className = (q.held ? '' : 'loose ') + (slow || !q.held || l.length < 2 ? '' : 'fast'); b.textContent = !q.held ? '' : wide > 74 ? word + q.bpm : wide > 38 ? q.bpm : ''; b.title = q.held ? `${word}${q.bpm}, from ${time(x0)}` : `Loose timing, from ${time(x0)}`; b.setAttribute('aria-label', b.title); b.disabled = !q.held; b.onclick = () => faster(q.bpm - st.bpm); return b;
     })); placed();
@@ -572,6 +572,7 @@
     const data = Y.zipAll(out); if (hosted) { try { const d = await saver; if (!d) return say('Can’t save here. Open in a browser'); await d.save({ filename: 'BeatLy styles.zip', data }); } catch (e) { if (e?.code !== 'declined') say('Can’t save here. Open in a browser'); return; } } else download('BeatLy styles.zip', data); say(out.length + ' styles saved');
   };
   const download = (name, data) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  $('saveT').onclick = () => $('save').click();
   $('save').onclick = async () => {
     let data; const file = nameOf(st); try { data = await bytes(st); } catch (e) { console.error(e); return say('Open the original style again first', 'Open', pickFile); } const no = t => { $('saveS').close(); say(t); };
     if (shell) { try { const p = await shell.save(file + '.sty', data); if (p) { label(true); say('Saved', 'Show file', () => shell.show(p)); } } catch (e) { console.error(e); say('Can’t save there. Try another folder'); } return; }

@@ -36,7 +36,9 @@
     View: () => [{ ...act('Songs panel', '', () => side('l'), () => now.l), off: () => !editing() }, { ...act('Settings panel', '', () => side('r'), () => now.r), off: () => !editing() }, gap, act('Dark theme', '', theme, dark), ...(shell?.view ? [gap, act('Zoom in', ctrl('+'), () => shell.view('in')), act('Zoom out', ctrl('−'), () => shell.view('out')), act('Actual size', ctrl('0'), () => shell.view('reset')), gap, act('Full screen', 'F11', () => shell.view('full'))] : [])],
     Help: () => [act('Shortcuts', 'F1', keys), act(shell ? 'Check for updates…' : 'What’s new', '', updates)],
   };
-  const KEYS = [['Space', 'Play or stop'], ['1 to 4', 'Main A to D'], ['Shift+1 to 4', 'Fill A to D'], ['X', 'Another one from this song'], ['[ and ]', 'Earlier or later bar'], ['+ and −', 'Tempo'], ['Click or drag', 'Draw hits'], ['Right-click a hit', 'Remove it'], ['Scroll on a hit', 'Softer or louder'], ['Del', 'Clear the section'], [ctrl('Z'), 'Undo'], [ctrl('S'), 'Save style']];
+  // A window opens with nothing in it picked, so its Close button isn't ringed.
+  const showModal = HTMLDialogElement.prototype.showModal; HTMLDialogElement.prototype.showModal = function () { showModal.call(this); this.focus(); };
+  const KEYS = [['Space', 'Play or stop'], ['1 to 4', 'Main A to D'], ['Shift+1 to 4', 'Fill A to D'], ['X', 'Another one from this song'], ['[ and ]', 'Earlier or later bar'], ['+ and −', 'Tempo'], ['Click or drag', 'Draw or remove hits'], ['Right-click a beat', 'Straight or triplet'], ['Scroll on a hit', 'Softer or louder'], ['Del', 'Clear the section'], [ctrl('Z'), 'Undo'], [mac ? '⇧⌘Z' : 'Ctrl+Y', 'Redo'], [ctrl('C') + ', ' + ctrl('V'), 'Copy and paste the section'], [ctrl('O'), 'Open a song or style'], [ctrl('S'), 'Save style']];
   function keys() { $('keyList').replaceChildren(...KEYS.flatMap(([k, t]) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = t; return [a, b]; })); const d = $('keyS'); if (!d.open && !document.querySelector('dialog[open]')) d.showModal(); }
 
   let drop = null, owner = null, back = null;
