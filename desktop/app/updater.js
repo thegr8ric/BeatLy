@@ -31,7 +31,7 @@ exports.state = () => state; exports.watch = fn => { watcher = fn; }; exports.ch
 exports.start = tell => { told = tell; if (!app.isPackaged) return; setTimeout(() => check(tell), testing ? 0 : 4000); setInterval(() => check(tell), 6 * 3600e3); };
 exports.now = () => { if (ready) { reopen = true; app.quit(); } };
 exports.quitting = () => {
-  if (!ready) return; const go = (cmd, args) => spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref(), r = ready; ready = null;
+  if (!ready) return; const go = (cmd, args) => spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', e => console.error('update', e.message)).unref(), r = ready; ready = null;
   if (!mac) return go(r.file, reopen ? ['/S', '/REOPEN'] : ['/S']);
   // Waits for BeatLy to close, then swaps the app. If the swap fails the old one goes back.
   go('/bin/sh', ['-c', 'while kill -0 "$1" 2>/dev/null; do sleep .2; done; rm -rf "$2.old"; mv "$2" "$2.old" && { mv "$3" "$2" && rm -rf "$2.old" || mv "$2.old" "$2"; }; [ "$4" = 1 ] && open "$2"', 'sh', String(process.pid), r.here, r.fresh, reopen ? '1' : '0']);
