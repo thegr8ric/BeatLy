@@ -533,9 +533,19 @@
       o.notes.rim = n < 8 ? 32 : ring >= .5 ? 75 : bright >= 3200 ? 30 : 32; }
     o.heard = Object.fromEntries(Object.entries(heard).map(([k, v]) => [k, [Math.round(v.pitch), Math.round(v.bright), Math.round(v.long * 10) / 10, v.n]])); return o;
   }
+  /* Two snares in a row are real when the bars around agree on both. If not, it is one hit that rang on or fell between two
+     steps, and one goes: the one the bars around rarely play or, when they can't tell, the one fainter in the copied bar. */
+  function single(avg, usual, own, steps) {
+    const n = steps * 2, get = (o, k) => o[k / steps | 0][k % steps], put = k => { avg[k / steps | 0].snare[k % steps] = .39; };
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n; if (avg[i / steps | 0].snare[i % steps] < .5 || avg[j / steps | 0].snare[j % steps] < .5) continue;
+      const a = get(usual, i), b = get(usual, j), clear = Math.min(a, b) < Math.max(a, b) * CH.twice; if (!clear && Math.max(a, b) >= CH.both) continue;
+      put((clear ? a < b : get(own, i) < get(own, j)) ? i : j);
+    }
+  }
   /* A rim, a conga or a snare deep in a busy band never sounds certain on any one hit. But when it lands in the same places
      bar after bar and nowhere else, it is there. This looks for that over all the bars that share a beat. */
-  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ second: .6, air: .42, metal: .65, look: .6, trace: .25, firm: .4, half: .5, nearly: .8, root: .5, hint: .4, husk: .25, husked: 1, entry: .4, loose: .025, kin: .3, real: .3, snares: .8, skins: .6, feet: 0, sn: 1.5, sub: .6, answer: .7, wood: 290, k: 0, s: 0, level: .25, bare: .2, finest: .15, chimes: 1, slaps: 2, stray: 1.25, solid: .6, n: 6, ears: 1, lift: .1, times: 2.2, sure: 1.8, apart: 2.5, same: .6, hand: .16, skins: 1.3, deep: 1.9, leak: .5, ties: .5, sway: .8, plainly: .125, match: .7, enter: .35, spell: 8, habit: 2.2, heard: 0, most: .3, other: 2, keeps: .5, gap: .7, tapped: .3, palm: .7, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
+  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ second: .6, air: .42, metal: .65, look: .6, trace: .25, firm: .4, half: .5, nearly: .8, root: .5, hint: .4, husk: .25, husked: 1, entry: .4, loose: .025, kin: .3, real: .3, snares: .8, skins: .6, feet: 0, sn: 1.5, twice: .65, both: .6, sub: .6, answer: .7, wood: 290, k: 0, s: 0, level: .25, bare: .2, finest: .15, chimes: 1, slaps: 2, stray: 1.25, solid: .6, n: 6, ears: 1, lift: .1, times: 2.2, sure: 1.8, apart: 2.5, same: .6, hand: .16, skins: 1.3, deep: 1.9, leak: .5, ties: .5, sway: .8, plainly: .125, match: .7, enter: .35, spell: 8, habit: 2.2, heard: 0, most: .3, other: 2, keeps: .5, gap: .7, tapped: .3, palm: .7, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
   /* Kicks, snares and toms throw a faint shadow on the rows of quieter drums, and it repeats just as neatly as a real part.
      A quiet drum that is really there is also heard between them, so that is where its place in the band is measured. */
   const PLACE = { rim: .06, shaker: .12, cowbell: .15, congah: .115, congal: .115, bongoh: .115, bongol: .115 }, SKINS = ['congah', 'congal', 'bongoh', 'bongol'];
@@ -727,6 +737,7 @@
       for (const a of avg) a.crash.fill(0); if (CH.plain) plain(avg, usual, steps, sub, m.length);
       /* What usually sounds right is not what this song plays. A snare stays only if it is heard in the very bars the part is
          copied from. Heard faintly there, it is kept and marked as unsure; not heard there, it goes. */
+      if (CH.twice) single(avg, [0, 1].map(q => { const l = [...soft.keys()].filter(i => Math.abs(i - from) <= 13 && (i - from & 1) === q && label[i] === label[from] && !kind[i]); return l.length > 3 ? Float32Array.from({ length: steps }, (_, s) => l.reduce((t, i) => t + soft[i].snare[s], 0) / l.length) : usual[q].snare; }), [0, 1].map(q => soft[from + q].snare), steps);
       const unsure = doubts(avg); if (CH.real && bd > -1e9) for (let q = 0; q < 2; q++) for (let s = 0; s < steps; s++) for (const r of ['snare', 'clap']) if (avg[q][r][s] >= .5) {
         const b = soft[from + q], v = Math.max(b.snare[s], b.clap[s]); if (v < CH.real) avg[q][r][s] = 0; else if (v < .5 || Math.max(usual[q].snare[s], usual[q].clap[s]) < .4) { const l = unsure[r] = unsure[r] || [], k = q * steps + s; if (!l.includes(k)) l.push(k); }
       }
@@ -865,7 +876,7 @@
       // A bass note often sounds like a kick, but it wanders. What the drummer really plays comes back about as often as the surest hits do.
       const top = u.filter((_, i) => p[i]).sort((a, b) => b - a).slice(0, 3).reduce((a, b, _, l) => a + b / l.length, 0), firm = r === 'kick' ? CH.firm : r === 'snare' ? CH.back : 0;
       for (let i = 0; i < n; i++) if (p[i] && u[i] < Math.max(m * low, top * firm)) p[i] = 0;
-      for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (p[i] && p[j] && Math.min(u[i], u[j]) < (r === 'kick' ? Math.max(CH.twin, m * CH.pair) : m * (r === 'snare' ? CH.flam : .7))) p[u[i] < u[j] ? i : j] = 0; }
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (p[i] && p[j] && Math.min(u[i], u[j]) < (r === 'kick' ? Math.max(CH.twin, m * CH.pair) : r === 'snare' ? Math.max(m * CH.flam, Math.max(u[i], u[j]) * CH.twice) : m * .7)) p[u[i] < u[j] ? i : j] = 0; }
       // the same in both bars, unless the song really answers itself
       let both = 0, tot = 0; for (let i = 0; i < steps; i++) { both += 2 * (p[i] & p[i + steps]); tot += p[i] + p[i + steps]; }
       if (tot && both / tot >= .6) for (let i = 0; i < steps; i++) if (p[i] !== p[i + steps]) { const a = u[i], b = u[i + steps]; if (Math.min(a, b) > Math.max(a, b) * alone || Math.max(a, b) < .5) p[i] = p[i + steps] = (a + b) / 2 >= m * .7 ? 1 : 0; }
@@ -1057,6 +1068,6 @@
   // One stretch of the song exactly as played, for picking a part by hand.
   function take(song, from, n, toms) { const list = []; for (let i = 0; i < n; i++) list.push(song.bars[Math.min(song.bars.length - 1, from + i)].soft); return toGrid(list, song.steps, toms !== false); }
 
-  root.BeatEngine = { VIEW, views, look, turns, airy, footing, husk, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
+  root.BeatEngine = { VIEW, views, look, turns, airy, footing, husk, single, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
 if (typeof module !== 'undefined') module.exports = globalThis.BeatEngine;
