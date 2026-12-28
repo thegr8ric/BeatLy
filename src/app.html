@@ -133,7 +133,7 @@ body:not([data-view=edit]) #doc{display:none}
 .lane button[data-lane]{height:100%;display:flex;align-items:center;gap:8px;padding-left:10px;text-align:left;overflow:hidden}.lane button[data-lane]:hover{background:var(--hover)}.lane i{width:19px;height:19px;color:var(--soft)}.lane span{overflow:hidden;text-overflow:ellipsis}
 .lane button.off{color:var(--faint);text-decoration:line-through}.lane button.off i{opacity:.4}.lane .hit i{animation:kick .18s var(--out)}
 .part{width:20px;height:18px;border:1px solid var(--edge);border-radius:var(--r2);font-size:11px;line-height:15px;text-align:center;color:var(--soft);font-variant-numeric:tabular-nums}.part:hover{background:var(--hover);color:var(--ink)}.part.one{border-color:var(--accent);color:var(--accent)}.part.hit{animation:kick .2s var(--out)}
-#view{grid-column:2;grid-row:1;position:relative;overflow:hidden;touch-action:none}
+#view{grid-column:2;grid-row:1;position:relative;overflow:clip;touch-action:none}
 #track{position:relative;display:flex;height:100%;counter-reset:bar;transition:transform .28s var(--out)}
 .barp{flex:0 0 100%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);counter-reset:beat;counter-increment:bar;border-right:1px solid var(--bar)}
 .two .barp{flex-basis:50%}.two #track.single .barp{flex-basis:100%}#edit:has(.two) #pages:not(.many),#pages.one{display:none}

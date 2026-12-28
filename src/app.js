@@ -93,7 +93,7 @@
   const tempo = () => { $('meta').textContent = st.style ? 'Style' : st.file ? time(st.dur) : st.bars.length ? '' : 'No song yet'; $('bpm').textContent = st.bpm; };
   function section(pop = true) {
     const s = sec(), n = s.bars * steps(), sub = st.sub; page = Math.min(page, s.bars - 1);
-    two = $('view').clientWidth >= 560; $('board').classList.toggle('two', two);
+    two = $('view').clientWidth >= 480; $('board').classList.toggle('two', two);
     all('[data-tab]').forEach(b => { b.disabled = !st.sections[b.dataset.tab]; const on = b.dataset.tab === st.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }); slide($('tabs'));
     const R = rows(); if ($('lanes').dataset.rows !== R.join()) { $('lanes').dataset.rows = R.join(); $('board').style.setProperty('--rows', R.length); $('lanes').innerHTML = R.map(r => `<div class="lane" data-row="${r}"><button data-lane="${r}" aria-label="${NAMES[r]}"><i data-icon="${r}"></i><span>${NAMES[r]}</span></button><button class="to" data-to="${r}" aria-haspopup="menu" aria-label="${NAMES[r]}: copy, change or sound" title="Copy, change or sound"><i data-icon="Down"></i></button><input type="range" class="vol" data-vol="${r}" min="10" max="150" step="5" aria-label="${NAMES[r]} volume"><button class="part" data-part="${r}"></button></div>`).join(''); draw($('lanes')); }
     let html = ''; for (let b = 0; b < s.bars; b++) { html += '<div class="barp">'; for (let q = 0; q < st.meter; q++) { html += '<div class="beat">'; for (let k = 0; k < sub; k++) { const i = b * steps() + q * sub + k; for (const r of R) html += `<button class="cell" data-r="${r}" data-i="${i}" tabindex="-1" style="--x:${i}"></button>`; } html += '</div>'; } html += '</div>'; }
@@ -559,7 +559,7 @@
   grooves(); songs();
   const boot = d => { if (busy) return; let s = good(d) ? d : null; if (!s) try { const l = JSON.parse(localStorage.getItem('beatly')); if (good(l) && l.file) s = l; } catch { } if (s) load(s); else view('start'); };
   if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
-  const fit = () => { if (!st) return; two = $('view').clientWidth >= 560; $('board').classList.toggle('two', two); all('.thumb').forEach(t => { t.style.transition = 'none'; slide(t.parentNode); void t.offsetWidth; t.style.transition = ''; }); turn(page); measure(); speeds(); if (!playing) drawWave(); };
+  const fit = () => { if (!st) return; two = $('view').clientWidth >= 480; $('board').classList.toggle('two', two); all('.thumb').forEach(t => { t.style.transition = 'none'; slide(t.parentNode); void t.offsetWidth; t.style.transition = ''; }); turn(page); measure(); speeds(); if (!playing) drawWave(); };
   const fitRO = new ResizeObserver(fit); fitRO.observe($('view')); fitRO.observe($('band')); document.fonts?.ready.then(fit);
   // Follows the computer until someone picks light or dark.
   const isDark = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light')) === 'dark';
