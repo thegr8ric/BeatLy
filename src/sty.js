@@ -2,7 +2,7 @@
    SFF1 is the older of Yamaha's two style formats. Newer keyboards convert it when they load it. */
 (function (root) {
   'use strict';
-  const PPQ = 480, NOTES = { chime: 84, crash: 49, ride: 51, open: 46, hat: 42, shaker: 82, tamb: 54, cowbell: 56, timbh: 65, timbl: 66, bongoh: 60, bongol: 61, congah: 63, congal: 64, congam: 62, clap: 39, rim: 37, tomh: 48, toml: 43, snare: 38, kick: 36 };
+  const PPQ = 480, NOTES = { chime: 84, crash: 49, ride: 51, open: 46, hat: 42, shaker: 82, tamb: 54, glass: 80, cowbell: 56, timbh: 65, timbl: 66, bongoh: 60, bongol: 61, congah: 63, congal: 64, congam: 62, clap: 39, rim: 37, tomh: 48, toml: 43, snare: 38, kick: 36 };
   // The kick sits alone on Rhythm 2 (channel 10), everything else on Rhythm 1 (channel 9), each with its own kit. A drum
   // borrowed from a third kit plays on part 3: channel 16, the second phrase part, set up as drums that never follow the
   // chord. The keyboard's own editor allows drum kits on the rhythm parts only, but plays files made this way. Like every
@@ -26,7 +26,9 @@
     clap: [[39, 'Hand clap'], [19, 'Finger snap'], [16, 'Whip slap']], shaker: [[82, 'Shaker'], [70, 'Maracas'], [69, 'Cabasa'], [73, 'Guiro short'], [74, 'Guiro long']], tamb: [[54, 'Tambourine'], [83, 'Jingle bells']],
     cowbell: [[56, 'Cowbell'], [67, 'Agogo H'], [68, 'Agogo L'], [76, 'Wood block H'], [77, 'Wood block L'], [75, 'Claves'], [58, 'Vibraslap']], timbh: [[65, 'Timbale H'], [66, 'Timbale L'], [60, 'Bongo H'], [63, 'Conga H']], timbl: [[66, 'Timbale L'], [65, 'Timbale H'], [61, 'Bongo L'], [14, 'Surdo open'], [13, 'Surdo mute']],
     bongoh: [[60, 'Bongo H'], [61, 'Bongo L'], [65, 'Timbale H']], bongol: [[61, 'Bongo L'], [60, 'Bongo H'], [66, 'Timbale L']], congah: [[63, 'Open'], [62, 'Mute'], [64, 'Low'], [60, 'Bongo H']], congal: [[64, 'Low'], [63, 'High'], [62, 'Mute'], [61, 'Bongo L'], [14, 'Surdo open']], congam: [[62, 'Mute'], [63, 'Open'], [60, 'Bongo H'], [61, 'Bongo L']],
-    chime: [[84, 'Chimes'], [81, 'Triangle'], [80, 'Triangle mute'], [83, 'Jingle bells']] };
+    chime: [[84, 'Chimes'], [81, 'Triangle'], [80, 'Triangle mute'], [83, 'Jingle bells']], glass: [[80, 'Triangle mute'], [81, 'Triangle'], [53, 'Ride cup']] };
+  // The one kit with real glass, and its two keys. Other kits' nearest sounds stand in.
+  const GLASS = { kit: 58, keys: [[67, 'Glass H'], [68, 'Glass L']] };
   // Where a kit has its own sound on a key, its own name for it.
   const OWN = {
     1: { 31: 'Soft 2', 34: 'Open rim high', 36: 'Short', 38: 'Short', 40: 'Tight high' },
@@ -39,6 +41,7 @@
     32: { 31: 'Jazz high', 36: 'Jazz', 37: 'Light stick', 38: 'Jazz low', 40: 'Jazz mid' },
     40: { 31: 'Brush slap 2', 36: 'Jazz', 37: 'Light stick', 38: 'Brush slap 3', 40: 'Brush tap 2', 41: 'Brush 1', 43: 'Brush 2', 45: 'Brush 3', 47: 'Brush 4', 48: 'Brush 5', 50: 'Brush 6' },
     48: { 33: 'Soft 2', 35: 'Gran cassa', 36: 'Gran cassa mute', 38: 'Band', 40: 'Band 2', 49: 'Hand cymbal', 57: 'Hand cymbal 2' },
+    58: { 67: 'Glass H', 68: 'Glass L' },
     57: { 25: 'Hip', 26: 'Lo-fi', 27: 'Clappy', 28: 'Ludwig', 29: 'Rock roll', 30: 'Gate', 31: 'Mid', 32: 'Break rim', 33: 'Heavy', 34: 'Hip rim 4', 35: 'Break 2', 36: 'Break 1', 37: 'Hip rim 1', 38: 'Break 3', 39: 'Break 1', 40: 'Break 2', 41: 'Break 1', 43: 'Break 2', 45: 'Break 3', 47: 'Break 4', 48: 'Break 5', 50: 'Break 6' },
     60: { 25: 'T8 rim', 26: 'T8 5', 27: 'Hand clap', 28: 'Garage low', 29: 'Roll', 30: 'T9 3', 31: 'T8 1', 32: 'T9 5', 33: 'T9 1', 34: 'T9 gate', 35: 'T9 2', 36: 'T9 5', 37: 'T9 rim', 38: 'T9 1', 39: 'T9 clap', 40: 'T9 2', 54: 'Hit', 41: 'T9 1', 43: 'T9 2', 45: 'T9 3', 47: 'T9 4', 48: 'T9 5', 50: 'T9 6' },
     86: { 31: 'Studio 2', 33: 'Ambience high', 35: 'Ambience low', 36: 'Studio', 38: 'Studio mid', 40: 'Studio low' },
@@ -55,17 +58,17 @@
       bongoh: [[84, 'Bata open 1'], [85, 'Bata open 2'], [88, 'Bata slap'], [83, 'Bata left slap'], [86, 'Bata damped']], bongol: [[74, 'Bembe open'], [72, 'Bembe mute'], [73, 'Bembe dead'], [77, 'Bembe snap mute'], [79, 'Bembe snap open']],
       shaker: [[17, 'Shekere hit'], [13, 'Shekere left'], [15, 'Shekere right'], [20, 'Shekere 2 hit'], [18, 'Shekere 2 left'], [19, 'Shekere 2 right'], [91, 'Shekere 3 hit'], [89, 'Shekere 3 left'], [90, 'Shekere 3 right']], tamb: [[76, 'Bembe shekere'], [58, 'Front bells'], [59, 'Rear bells']],
       cowbell: [[75, 'Agogo black 1'], [78, 'Agogo black 2'], [80, 'Agogo black 3'], [82, 'Agogo silver 1'], [81, 'Agogo silver 2']] },
-    299: { congam: [[22, 'Tip'], [23, 'Heel'], [25, 'Mute']], congah: [[24, 'Open'], [26, 'Slap open'], [27, 'Slap'], [28, 'Slap mute']], congal: [[31, 'Open'], [29, 'Tip'], [30, 'Heel'], [32, 'Mute'], [33, 'Slap open'], [34, 'Slap'], [35, 'Slide']],
+    299: { glass: [[81, 'Triangle mute'], [82, 'Triangle']], congam: [[22, 'Tip'], [23, 'Heel'], [25, 'Mute']], congah: [[24, 'Open'], [26, 'Slap open'], [27, 'Slap'], [28, 'Slap mute']], congal: [[31, 'Open'], [29, 'Tip'], [30, 'Heel'], [32, 'Mute'], [33, 'Slap open'], [34, 'Slap'], [35, 'Slide']],
       bongoh: [[36, 'Open'], [37, 'Open three finger'], [38, 'Rim'], [39, 'Tip'], [40, 'Heel'], [41, 'Slap']], bongol: [[42, 'Open'], [43, 'Open three finger'], [44, 'Rim'], [45, 'Tip'], [46, 'Heel'], [47, 'Slap']], timbh: [[54, 'Timbale H'], [59, 'Paila H']], timbl: [[48, 'Timbale L'], [53, 'Paila L'], [13, 'Cajon low'], [14, 'Cajon slap'], [15, 'Cajon tip']],
       rim: [[16, 'Claves high'], [17, 'Claves low'], [21, 'Castanet'], [15, 'Cajon tip']], clap: [[18, 'Hand clap'], [20, 'Finger snap']], cowbell: [[60, 'Cowbell'], [61, 'Cowbell 1'], [62, 'Cowbell 2'], [63, 'Cowbell 3']], chime: [[84, 'Chimes'], [82, 'Triangle'], [81, 'Triangle mute']], shaker: [[73, 'Shaker'], [72, 'Maracas'], [74, 'Cabasa'], [79, 'Shekere']], tamb: [[68, 'Tambourine'], [19, 'Pandeiro']] },
-    370: { kick: [[31, 'Dhol open'], [24, 'Baya ge'], [57, 'Mridangam low']], snare: [[32, 'Dhol slap'], [34, 'Dhol open slap'], [82, 'Thavil slap']], rim: [[36, 'Dandia short'], [37, 'Dandia long'], [39, 'Chipri'], [18, 'Dafli rim'], [50, 'Dhol rim']], clap: [[15, 'Hand clap'], [38, 'Chutki snap']], tomh: [[45, 'Dholak open'], [81, 'Thavil open']], toml: [[48, 'Dhol 2 open'], [19, 'Duff open']],
+    370: { glass: [[69, 'Manjira close'], [68, 'Manjira open']], kick: [[31, 'Dhol open'], [24, 'Baya ge'], [57, 'Mridangam low']], snare: [[32, 'Dhol slap'], [34, 'Dhol open slap'], [82, 'Thavil slap']], rim: [[36, 'Dandia short'], [37, 'Dandia long'], [39, 'Chipri'], [18, 'Dafli rim'], [50, 'Dhol rim']], clap: [[15, 'Hand clap'], [38, 'Chutki snap']], tomh: [[45, 'Dholak open'], [81, 'Thavil open']], toml: [[48, 'Dhol 2 open'], [19, 'Duff open']],
       hat: [[69, 'Manjira close'], [71, 'Jhanji close']], open: [[68, 'Manjira open'], [70, 'Jhanji open']], tamb: [[84, 'Khartaal'], [58, 'Chimta']], congah: [[28, 'Tabla na'], [29, 'Tabla tin'], [40, 'Khanjira open']], congal: [[26, 'Baya ghe'], [65, 'Khol open']], congam: [[41, 'Khanjira slap'], [27, 'Baya ka'], [42, 'Khanjira mute']], bongoh: [[60, 'Dholki high'], [63, 'Dholki slap']], bongol: [[62, 'Dholki low'], [64, 'Dholki slide']] },
-    380: { kick: [[26, 'Da gu loud'], [24, 'Da gu soft']], snare: [[59, 'Ban gu'], [61, 'Ban gu roll']], rim: [[60, 'Ban'], [58, 'Bang zi'], [56, 'Mu yu high'], [55, 'Mu yu mid'], [53, 'Mu yu low'], [25, 'Da gu rim']], tomh: [[35, 'Pai gu 1'], [34, 'Pai gu 2 high'], [33, 'Pai gu 2']], toml: [[29, 'Pai gu 4'], [30, 'Pai gu 4 high'], [31, 'Pai gu 3'], [32, 'Pai gu 3 high']],
+    380: { glass: [[51, 'Finger bell'], [50, 'Qing']], kick: [[26, 'Da gu loud'], [24, 'Da gu soft']], snare: [[59, 'Ban gu'], [61, 'Ban gu roll']], rim: [[60, 'Ban'], [58, 'Bang zi'], [56, 'Mu yu high'], [55, 'Mu yu mid'], [53, 'Mu yu low'], [25, 'Da gu rim']], tomh: [[35, 'Pai gu 1'], [34, 'Pai gu 2 high'], [33, 'Pai gu 2']], toml: [[29, 'Pai gu 4'], [30, 'Pai gu 4 high'], [31, 'Pai gu 3'], [32, 'Pai gu 3 high']],
       crash: [[43, 'Da cha'], [45, 'Zhong cha'], [47, 'Xiao cha'], [52, 'Big luo']], cowbell: [[36, 'Luo high'], [48, 'Mang luo low']], chime: [[50, 'Qing'], [51, 'Finger bell']], congam: [[27, 'Da gu hand']] } };
   { const { congah, congal, congam, bongoh, bongol } = PERC[299]; PERC[296] = { congah, congal, congam, bongoh, bongol, timbh: [[54, 'Timbale H'], [59, 'Paila H']], timbl: [[48, 'Timbale L'], [53, 'Paila L']], cowbell: PERC[299].cowbell, tamb: [[68, 'Tambourine']], shaker: [[73, 'Shaker'], [72, 'Maracas'], [74, 'Cabasa']], rim: [[38, 'Bongo rim'], [44, 'Bongo rim L']] }; }
   // The sounds a kit offers for a drum, and the key that plays it: the one chosen, or the kit's usual one.
-  const KIND = { kick: /kick|bass$|zap/i, snare: /snare/i, clap: /clap|snap/i, cowbell: /cowbell/i, congah: /conga/i, congal: /conga/i, congam: /conga/i, shaker: /shaker/i, tamb: /tamb/i, chime: /chime|triangle|bells/i, rim: /rim/i }, own = (k, kit, r) => (OWN[kit] || {})[k] && !(r === 'clap' && k !== 39);
-  const choices = (r, kit) => { if (isPerc(kit)) return (PERC[kit] || {})[r] || []; const m = KN.keys(kit), mix = EXTRA.some(k => k[1] === kit), l = (SOUNDS[r] || []).filter(([k]) => !mix || !KN.differs(kit, k) || (KIND[r] || /./).test(m[k])).map(([k, n]) => [k, own(k, kit, r) ? OWN[kit][k] : KN.differs(kit, k) && mix ? m[k] : n]); return l; };
+  const KIND = { kick: /kick|bass$|zap/i, snare: /snare/i, clap: /clap|snap/i, cowbell: /cowbell/i, congah: /conga/i, congal: /conga/i, congam: /conga/i, shaker: /shaker/i, tamb: /tamb/i, chime: /chime|triangle|bells/i, glass: /glass|triangle/i, rim: /rim/i }, own = (k, kit, r) => (OWN[kit] || {})[k] && !(r === 'clap' && k !== 39);
+  const choices = (r, kit) => { if (r === 'glass' && kit === GLASS.kit) return GLASS.keys; if (isPerc(kit)) return (PERC[kit] || {})[r] || []; const m = KN.keys(kit), mix = EXTRA.some(k => k[1] === kit), l = (SOUNDS[r] || []).filter(([k]) => !mix || !KN.differs(kit, k) || (KIND[r] || /./).test(m[k])).map(([k, n]) => [k, own(k, kit, r) ? OWN[kit][k] : KN.differs(kit, k) && mix ? m[k] : n]); return l; };
   // Any drum can also borrow any other sound of a kit. Its hits stay as they are.
   const every = kit => { const l = Object.entries(KN.keys(kit)).map(([k, n]) => [+k, n]); return l.length ? l : Object.values(PERC[kit] || {}).flat(); };
   // The cymbal a roll ends on belongs to the next bar's one, but the next part must not repeat it every time round. So it is
@@ -137,5 +140,5 @@
   }
   // Whether a key is the very same sound on two kits: most kits share their percussion.
   const same = (a, b, key) => a === b || !isPerc(a) && !isPerc(b) && !(OWN[a] || {})[key] && !(OWN[b] || {})[key] && !KN.differs(a, key) && !KN.differs(b, key);
-  root.BeatStyle = { ringing, tuned, nrpn, write, zip, zipAll, plain, ORDER, KITS, EXTRA, ALL, every, NOTES, SOUNDS, PERC, choices, isPerc, bank, noteOf, partOf, partsOf, CHANNEL, same, kitOf, kitFor, lands, HAIR, VOLUME };
+  root.BeatStyle = { GLASS, ringing, tuned, nrpn, write, zip, zipAll, plain, ORDER, KITS, EXTRA, ALL, every, NOTES, SOUNDS, PERC, choices, isPerc, bank, noteOf, partOf, partsOf, CHANNEL, same, kitOf, kitFor, lands, HAIR, VOLUME };
 })(globalThis);

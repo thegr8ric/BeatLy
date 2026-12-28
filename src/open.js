@@ -3,11 +3,11 @@
   'use strict';
   const Y = root.BeatStyle, PARTS = ['Intro A', 'Intro B', 'Intro C', 'Intro D', 'Main A', 'Main B', 'Main C', 'Main D', 'Fill In AA', 'Fill In BB', 'Fill In CC', 'Fill In DD', 'Fill In BA', 'Ending A', 'Ending B', 'Ending C', 'Ending D'];
   // Every drum key of a Yamaha kit that belongs to one of the rows.
-  const KEYS = { kick: [36, 35, 33], snare: [38, 40, 31, 34, 29, 25, 26], rim: [37], clap: [39], hat: [42, 44], open: [46], ride: [51, 59, 53], crash: [49, 57, 55, 52], tomh: [48, 50, 47], toml: [43, 45, 41], shaker: [82, 70, 69], tamb: [54], chime: [84], timbh: [65], timbl: [66], cowbell: [56, 67, 68], bongoh: [60], bongol: [61], congah: [63], congal: [64], congam: [62] }, ROW = {};
+  const KEYS = { kick: [36, 35, 33], snare: [38, 40, 31, 34, 29, 25, 26], rim: [37], clap: [39], hat: [42, 44], open: [46], ride: [51, 59, 53], crash: [49, 57, 55, 52], tomh: [48, 50, 47], toml: [43, 45, 41], shaker: [82, 70, 69], tamb: [54], glass: [], chime: [84], timbh: [65], timbl: [66], cowbell: [56, 67, 68], bongoh: [60], bongol: [61], congah: [63], congal: [64], congam: [62] }, ROW = {};
   for (const r in KEYS) for (const k of KEYS[r]) ROW[k] = r; for (const r of ['rim', 'clap', 'cowbell', 'shaker', 'tamb', 'chime', 'crash', 'toml', 'snare']) for (const [k] of Y.SOUNDS[r]) ROW[k] = ROW[k] || r;
   // The percussion kits have their own layout.
   const PROW = {}; for (const k in Y.PERC) { PROW[k] = {}; for (const r in Y.PERC[k]) for (const [key] of Y.PERC[k][r]) PROW[k][key] = r; }
-  const rowOf = (key, kit) => (PROW[kit] || ROW)[key];
+  const rowOf = (key, kit) => kit === Y.GLASS.kit && Y.GLASS.keys.some(k => k[0] === key) ? 'glass' : (PROW[kit] || ROW)[key];
   // The kit each channel starts with.
   const kitsOf = f => Object.fromEntries([...Array(16).keys()].map(c => { const p = f.ev.find(e => e.cmd === 12 && e.ch === c), b = f.ev.find(e => e.cmd === 11 && e.ch === c && e.a === 0); return [c, p && p.a + (b && b.v === 126 && Y.PERC[p.a + 256] ? 256 : 0)]; }));
   const str = (d, a, n) => String.fromCharCode(...d.subarray(a, a + n)), u32 = (d, p) => (d[p] << 24 | d[p + 1] << 16 | d[p + 2] << 8 | d[p + 3]) >>> 0;

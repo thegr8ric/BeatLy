@@ -73,7 +73,7 @@ test('fills are rolls without holes, and Main A has a snare because the song sta
 
 require('../src/open.js');
 const O = BeatOpen;
-const filled = (meter, sub, unit = 1) => { const S = {}; Y.ORDER.forEach((n, k) => { const bars = /Fill/.test(n) ? 1 : 2, grid = E.blank(meter * sub * bars); E.ROWS.forEach((r, i) => grid[r].forEach((_, s) => { if ((s * 7 + i + k) % 5 === 0) grid[r][s] = E.LEVEL[r]; })); S[n] = { bars, grid }; }); return { name: 'abc', bpm: 97, meter, unit, sub, kit: 8, sections: S }; };
+const filled = (meter, sub, unit = 1) => { const S = {}; Y.ORDER.forEach((n, k) => { const bars = /Fill/.test(n) ? 1 : 2, grid = E.blank(meter * sub * bars); E.ROWS.forEach((r, i) => grid[r].forEach((_, s) => { if ((s * 7 + i + k) % 5 === 0) grid[r][s] = E.LEVEL[r]; })); S[n] = { bars, grid }; }); return { name: 'abc', bpm: 97, meter, unit, sub, kit: 8, kit3: 58, part: { glass: 3 }, sounds: { glass: 67 }, sections: S }; };
 
 test('opens a style, and saving it again only changes the part that was edited', () => {
   for (const [meter, sub, unit, time] of [[4, 4, 1, '4/4'], [4, 3, 1, '4/4'], [3, 4, 1, '3/4'], [5, 4, 1, '5/4'], [2, 6, 1.5, '6/8'], [7, 2, .5, '7/8']]) {
@@ -218,12 +218,28 @@ test('the creative drummer keeps both feels', () => {
   const part = { ...mixedPart(), origin: 'song', doubt: {} }, a = BeatDrummer.play({ 'Main A': part }, { sub: 4, meter: 4 })['Main A']; assert.equal(a.bars, 4); assert.deepEqual(Object.keys(a.odd.hat), ['1', '5', '9', '13']); for (const b of [1, 5, 9, 13]) assert.ok(!a.grid.hat.slice(b * 4, b * 4 + 4).some(Boolean));
   const g = E.blank(12); g.kick[0] = g.kick[6] = 110; g.snare[3] = g.snare[9] = 84; g.hat.fill(62); const t = E.recast({ grid: g, bars: 1, origin: 'song' }, 3, 4), b = BeatDrummer.play({ 'Main B': t }, { sub: 4, meter: 4 })['Main B']; assert.equal(b.grid.kick.filter(Boolean).length, 8); assert.equal(E.recast(b, 4, 3).odd, undefined, 'a triplet part stays one');
 });
+// A made song: clicks and noise on a steady beat.
+function madeSong(bars, bpm) {
+  const SR = E.SR, beat = 60 / bpm, x = new Float32Array(Math.round(SR * beat * 4 * bars + SR)), noise = (() => { let s = 7; return () => { s = s * 16807 % 2147483647; return s / 1073741823 - 1; }; })();
+  const hit = (r, at) => { const o = Math.round(at * SR); for (let i = 0; i < SR * (r === 'hat' ? .03 : .16); i++) { const t = i / SR; x[o + i] += r === 'kick' ? .8 * Math.sin(2 * Math.PI * (50 * t + 4 * (1 - Math.exp(-t * 30)))) * Math.exp(-t * 18) : r === 'snare' ? .5 * (noise() * Math.exp(-t * 26) + .7 * Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t * 30)) : .28 * (noise() - noise()) * Math.exp(-t * 110); } };
+  return { x, beat, hit };
+}
 test('hears a song whose parts are in triplets first and straight later, and gives buttons to both', () => {
   // Made of clicks and noise: sixteen bars of a shuffled beat, then as many of a straight one, twice over.
-  const SR = E.SR, beat = 60 / 112, bars = 64, x = new Float32Array(Math.round(SR * beat * 4 * bars + SR)), noise = (() => { let s = 7; return () => { s = s * 16807 % 2147483647; return s / 1073741823 - 1; }; })();
-  const hit = (r, at) => { const o = Math.round(at * SR); for (let i = 0; i < SR * (r === 'hat' ? .03 : .16); i++) { const t = i / SR; x[o + i] += r === 'kick' ? .8 * Math.sin(2 * Math.PI * (50 * t + 4 * (1 - Math.exp(-t * 30)))) * Math.exp(-t * 18) : r === 'snare' ? .5 * (noise() * Math.exp(-t * 26) + .7 * Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t * 30)) : .28 * (noise() - noise()) * Math.exp(-t * 110); } };
+  const bars = 64, { x, beat, hit } = madeSong(bars, 112);
   for (let b = 0; b < bars; b++) { const three = Math.floor(b / 16) % 2 === 0; for (let q = 0; q < 4; q++) { const t = (b * 4 + q) * beat + .02; hit(q % 2 ? 'snare' : 'kick', t); if (q === 2) hit('kick', t + beat * (three ? 2 / 3 : .5)); for (const p of three ? [0, 1 / 3, 2 / 3] : [0, .25, .5, .75]) hit('hat', t + p * beat); } }
   const { song } = E.listen(x, {}), odd = n => Object.values(song.sections[n].odd || {}).flatMap(o => Object.values(o)).some(l => l.length === 3); assert.equal(song.mixed, true); assert.equal(song.sub, 4);
   assert.deepEqual(['Main A', 'Main B', 'Main C', 'Main D'].map(odd), [true, true, false, false]); assert.ok(song.bars.slice(2, 14).every(b => b.soft.three)); assert.ok(!song.bars.slice(18, 30).some(b => b.soft.three));
   for (const s of Object.values(song.sections)) for (const r of E.ROWS) { assert.ok(s.grid[r].every(v => v % 1 === 0), 'no marks left behind'); for (const b in s.odd?.[r] || {}) assert.ok(!s.grid[r].slice(b * 4, b * 4 + 4).some(Boolean)); }
+});
+test('hears a triplet answer on the snare in an otherwise straight part', () => {
+  const bars = 40, { x, beat, hit } = madeSong(bars, 104);
+  for (let b = 0; b < bars; b++) for (let q = 0; q < 4; q++) { const t = (b * 4 + q) * beat + .02, answer = b % 2 && q === 3; hit(q % 2 ? 'snare' : 'kick', t); if (answer) for (const p of [1 / 3, 2 / 3]) hit('snare', t + p * beat); if (q === 2) hit('kick', t + beat * .5); if (!answer) for (const p of [0, .25, .5, .75]) hit('hat', t + p * beat); }
+  const { song } = E.listen(x, {}), odd = song.sections['Main B'].odd; assert.equal(song.sub, 4); assert.deepEqual(Object.keys(odd || {}).filter(r => ['kick', 'hat'].includes(r)), []);
+  const l = Object.values(odd?.snare || {}); assert.equal(l.length, song.sections['Main B'].bars / 2); assert.ok(l.every(v => v.length === 3 && v.every(Boolean)));
+});
+
+test('glass plays the real glass of the one kit that has it, and opens as glass', () => {
+  assert.equal(Y.noteOf('glass', {}, 58), 67); assert.equal(Y.noteOf('glass', {}, 0), 80); const sections = { 'Main A': { bars: 1, grid: E.blank(16) } }; for (const r of ['kick', 'glass']) sections['Main A'].grid[r][4] = E.LEVEL[r];
+  const r = O.read(Y.write({ name: 'x', bpm: 100, meter: 4, sub: 4, sections, kit: 91, kit3: 58, part: { glass: 3 }, sounds: { glass: 68 } })); assert.ok(r.sections['Main A'].grid.glass[4]); assert.equal(r.sections['Main A'].grid.glass.filter(Boolean).length, 1);
 });

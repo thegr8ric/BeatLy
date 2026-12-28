@@ -30,7 +30,7 @@ Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the 
 - **Changing tempo.** Songs that speed up, slow down or jump to another tempo are followed. A strip under the song shows where it is slow and where it is fast. The style gets one tempo, the fast one; change it on the keyboard while you play.
 - **Chimes.** Songs slower than 70 open with one sweep of chimes, longer the slower the song.
 - **Swing.** A swung or shuffled song keeps its swing, in playback and in the style. Everything is still in time.
-- **Straight and triplet.** BeatLy hears both in one song. Parts and drums can each have their own feel, even in the same beat. Right-click a beat to switch it, the drum's whole row or the whole part. Opening a style finds them too.
+- **Straight and triplet.** BeatLy hears both in one song. Parts and drums can each have their own feel, even in the same beat. **Straight** and **Triplet**, under Timing, set the section that is open, and **Feel by part** sets several at once, and BeatLy listens to the song there again in that feel. Right-click a beat to switch only that beat, or the drum's whole row. Opening a style finds them too.
 - **Percussion.** Congas, bongos, cowbell, shaker, clap and rim get rows of their own when a song has them. Press + Drum to add any of them, or timbales and tambourine, yourself.
 - **Kit and Sounds.** BeatLy picks the keyboard kit, snare and toms closest to the song. Change any of them, and playback follows.
 - **Exact or Creative.** Exact is the song's own beat. Creative plays that beat as a skilled drummer would: strong and light hits, soft snare touches where the song has faint ones, hats that open, and rolls that lead into the next part. The kick pattern, the congas and the tempo stay the song's. Each keeps its own edits.
@@ -38,6 +38,7 @@ Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the 
 - **Two kits, and a third.** The kick has Rhythm 2 to itself and everything else plays on Rhythm 1, each with its own kit. A drum borrowed from a third kit gets a part of its own (channel 16), which the keyboard plays while a chord is held.
 - **Drum voices.** Under Sounds, tap a kit or a drum's sound to see them all: the PSR-SX600's drum kits and its African, Latin, Cuban, Indian and Chinese ones. Any drum can play any sound of any kit, such as finger snaps for the snare, and keeps its pattern. Tap a sound to hear it. BeatLy plays its own recordings, close to the keyboard's; over USB you hear the keyboard's.
 - **Copy to.** The arrow beside a drum copies it to any other parts, or all of them. Right-click a section to copy all its drums.
+- **Glass.** A tapped glass, from the keyboard's Analog T8 kit. It has a part of its own, heard while a chord is held.
 - **Change a drum.** The same arrow turns it into another, such as a conga into chimes, in every section. Its hits stay the same.
 - **Fills.** Rolls come from the song. When it has none that work, BeatLy makes one in its style. Every roll ends in a cymbal on the next one.
 - **One drum's volume.** The slider beside each drum makes it softer or louder in every section, in playback and in the style. Double-click it for 100%.

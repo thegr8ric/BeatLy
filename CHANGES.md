@@ -2,6 +2,15 @@
 
 The newest version comes first. Its lines become the release notes, and BeatLy shows them under Help, Updates.
 
+## 1.4.1
+- Straight and Triplet, under Timing, now set the part that is open, and it stays that way. Feel by part sets several at once.
+- Glass, tapped, is a drum too: add it with + Drum, or change another drum into it.
+- Hears toms a little better.
+- Hears more triplet rolls, and more short triplets inside straight parts.
+- Save is on the toolbar too, so it's always in reach in a small window.
+- The shortcuts list is complete and up to date.
+- The song strip hides when a song keeps one tempo, which leaves more room for the drums.
+
 ## 1.4.0
 - A new desktop look: menus in the title bar, one toolbar, side panels you can resize or hide.
 - Change one drum into another, such as a conga into chimes, with the arrow beside it.
