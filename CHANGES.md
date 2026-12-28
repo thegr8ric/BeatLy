@@ -1,0 +1,18 @@
+# What changed
+
+The newest version comes first. Its lines become the release notes, and BeatLy shows them under Help, Updates.
+
+## 1.4.0
+- A new desktop look: menus in the title bar, one toolbar, side panels you can resize or hide.
+- Change one drum into another, such as a conga into chimes, with the arrow beside it.
+- Copy one drum, or all of them, to any other parts in one go.
+- A volume slider for every drum.
+- Hears straight and triplet beats in the same song, even in the same beat. Right-click a beat to switch it yourself.
+- See and install updates inside BeatLy.
+- Right-click a song, a section or a drum for more.
+
+## 1.3.0
+- Hears snares, congas and the song's own rolls better.
+- Exact or Creative: the song's own beat, or the same beat played by a skilled drummer.
+- Follows songs that change tempo and shows where.
+- Hundreds of drum sounds to choose from, and kits you can mix.

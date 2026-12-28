@@ -108,8 +108,8 @@
     let at = bar;
     for (const n of names) {
       const s = style.sections[n], len = s.bars * bar, taken = new Map(); add(at, 1, meta(6, text(n)));
-      for (const r in NOTES) { const ch = CHANNEL[partOf(r, style.part)], key = noteOf(r, style.sounds, kitFor(r, style)); if (key != null) (s.grid[r] || []).forEach((v, i) => {
-        const t = lands(s, r, i) ? len - HAIR : Math.round((i + (i % 2 && style.sub !== 3 ? s.swing ?? style.swing ?? 0 : 0)) * step); if (!v || t >= len) return; const same = ch + '/' + key + '/' + i, was = taken.get(same); if (was) { was.bytes[2] = Math.max(was.bytes[2], Math.min(127, Math.round(v))); return; }
+      for (const r in NOTES) { const ch = CHANNEL[partOf(r, style.part)], key = noteOf(r, style.sounds, kitFor(r, style)); if (key != null) root.BeatEngine.notes(s, r, style.sub, s.swing ?? style.swing ?? 0).forEach(({ at: b, v, i }) => {
+        const t = lands(s, r, i) ? len - HAIR : Math.round(b * unit * PPQ); if (t >= len) return; const same = ch + '/' + key + '/' + t, was = taken.get(same); if (was) { was.bytes[2] = Math.max(was.bytes[2], Math.min(127, Math.round(v))); return; }
         add(at + t, 2, [0x90 | ch, key, Math.max(1, Math.min(127, Math.round(v)))]); taken.set(same, ev[ev.length - 1]); add(Math.min(at + t + Math.min(step, 120) - 10, at + len - 1), 0, [0x80 | ch, key, 64]);
       }); }
       at += len;

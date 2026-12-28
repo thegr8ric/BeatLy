@@ -57,7 +57,7 @@ jobs:
           path: |
             dist/BeatLy-Setup-Windows.exe
             dist/BeatLy-Mac-*.zip
-            dist/screen.png
+            dist/screen*.png
   # A new version number on main becomes a release, which is where installed copies look for updates.
   release:
     needs: build
@@ -72,5 +72,7 @@ jobs:
         run: |
           V="v$(node -p "require('./package.json').version")"
           if gh release view "$V" >/dev/null 2>&1; then echo "$V is already out"; exit 0; fi
-          gh release create "$V" --target "$GITHUB_SHA" --title "BeatLy ${V#v}" --notes "Windows: BeatLy-Setup-Windows.exe. Mac: AppleSilicon for M1 and newer, Intel for older ones." \
+          gh release create "$V" --target "$GITHUB_SHA" --title "BeatLy ${V#v}" --notes "$(awk -v v="## ${V#v}" '$0==v{on=1;next} /^## /{on=0} on' CHANGES.md)
+
+          Windows: BeatLy-Setup-Windows.exe. Mac: AppleSilicon for M1 and newer, Intel for older ones." \
             got/BeatLy-Windows/BeatLy-Setup-Windows.exe got/BeatLy-Mac-Intel/BeatLy-Mac-AppleSilicon.zip got/BeatLy-Mac-Intel/BeatLy-Mac-Intel.zip

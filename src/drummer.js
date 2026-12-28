@@ -87,7 +87,19 @@
   function weigh(g, from, x) { const N = g.kick.length; for (let s = from; s < N; s++) { const p = (s - from) / Math.max(1, N - from); for (const r of DRUMS) if (g[r][s]) { const turn = s === from || !g[r][s - 1], beat = s % x.sub === 0; g[r][s] = put(g[r][s] * (beat || turn ? .92 + .14 * p : .62 + .3 * p)); } } }
 
   /* parts: the style's sections as the song has them; detail: what BeatLy heard of how they are played. Gives new ones, and leaves the old untouched. */
-  function play(parts, { sub, meter, detail }) {
+  /* A part in the other feel is played on a grid of that feel, and put back afterwards. Where a drum leaves the grid for single
+     beats only, the song's own hits stay: soft touches there would blur the two feels. */
+  function play(parts, song) {
+    const { sub, meter } = song, n = sub === 4 ? 3 : sub === 3 ? 4 : 0, groups = { [sub]: {}, [n]: {} }, all = {}; for (const k in parts) { const m = parts[k]; if (!m) continue; const q = m.odd && n ? E.recast(m, sub, n) : m; groups[m.odd && n && !q.odd ? n : sub][k] = m.odd && n && !q.odd ? q : m; }
+    for (const [size, l] of Object.entries(groups)) if (Object.keys(l).length) { const own = +size === sub, made = perform(l, { sub: +size, meter, detail: own ? song.detail : null }); for (const k in made) all[k] = own ? mixed(l[k], made[k], sub) : E.recast(made[k], n, sub); }
+    return Object.fromEntries(Object.keys(parts).filter(k => all[k]).map(k => [k, all[k]]));
+  }
+  function mixed(from, to, sub) {
+    if (!from.odd) return to; const n = from.grid.kick.length / sub, N = to.grid.kick.length / sub, out = { ...to, odd: {} };
+    for (const l of [['kick'], DRUMS, [...CYMBALS, 'open'], ['crash']]) for (let b = 0; b < N; b++) if (l.some(r => from.odd[r] && from.odd[r][b % n])) for (const r of l) { for (let k = 0; k < sub; k++) out.grid[r][b * sub + k] = from.grid[r][b % n * sub + k]; const o = from.odd[r] && from.odd[r][b % n]; if (o) (out.odd[r] = out.odd[r] || {})[b] = o.slice(); }
+    for (const r in from.odd) for (let b = 0; b < N; b++) { const o = from.odd[r][b % n]; if (o && !(out.odd[r] && out.odd[r][b])) (out.odd[r] = out.odd[r] || {})[b] = o.slice(); } return out;
+  }
+  function perform(parts, { sub, meter, detail }) {
     const x = { ...style(parts, sub, meter), roll: detail && detail.roll, toms: detail ? detail.toms : null }, out = {}, { steps } = x, start = g => { let s = steps; while (s > 0 && DRUMS.some(r => g[r][s - 1] > 60)) s--; return s; }, ridden = m => m && hits(m.grid, ['ride']) > 0;
     for (const n in parts) {
       const m = parts[n], lv = MAINS.indexOf(n), f = /^Fill In ([A-D])\1/.exec(n), rnd = chance(x.seed + n.length * 31 + n.charCodeAt(n.length - 1)); if (!m) continue;
