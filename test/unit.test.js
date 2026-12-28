@@ -163,13 +163,17 @@ test('a kick jumps out of its low band, and a bass note above it does not', () =
   const F = E.footing(x), most = (a, b) => { let v = 0; for (let t = a; t < b; t++) v = Math.max(v, F[t * (F.length / 200) + 1]); return v; }; assert.equal(F.length % 200, 0); assert.ok(most(40, 80) > 1.7 * most(120, 160));
 });
 test('the second look fits its lessons and leaves the congas alone', () => {
-  assert.equal(globalThis.BeatModel.look.rows, E.VIEW); const x = song(), S = E.hear(E.spectrum(x)); S.foot = E.footing(x); const n = 64, beats = Array.from({ length: n / 4 + 1 }, (_, i) => 20 + i * 50), h = { n }; for (const d of globalThis.BeatModel.drums) h[d] = Float32Array.from({ length: n }, (_, i) => i % 8 ? .1 : .9);
+  assert.equal(globalThis.BeatModel.sight.rows, E.VIEW); const x = song(), S = E.hear(E.spectrum(x)); S.foot = E.footing(x); const n = 64, beats = Array.from({ length: n / 4 + 1 }, (_, i) => 20 + i * 50), h = { n }; for (const d of globalThis.BeatModel.drums) h[d] = Float32Array.from({ length: n }, (_, i) => i % 8 ? .1 : .9);
   const o = E.look(S, beats, 4, h, 16); assert.equal(o.congah, h.congah); assert.equal(o.kick.length, n); for (const d of ['kick', 'snare', 'hat', 'back']) for (const v of o[d]) assert.ok(v >= 0 && v <= 1, d);
 });
 test('a weak snare beside a sure one is one hit, and a real double stays', () => {
   const row = o => Float32Array.from({ length: 16 }, (_, i) => o[i] || .05), run = (usual, own = usual) => { const a = [0, 1].map(() => { const g = E.blank(16); for (const i in own) g.snare[i] = 1; return g; }); E.single(a, [row(usual), row(usual)], [row(own), row(own)], 16); return a.map(g => [...g.snare].map((v, i) => v >= .5 ? i : -1).filter(i => i >= 0)); };
   assert.deepEqual(run({ 3: .98, 10: .96, 13: .5, 14: .94 }), [[3, 10, 14], [3, 10, 14]]); assert.deepEqual(run({ 3: .98, 13: .8, 14: .94 }), [[3, 13, 14], [3, 13, 14]]);
   assert.deepEqual(run({ 3: .98, 12: .5, 13: .45 }, { 3: 1, 12: .52, 13: .81 }), [[3, 13], [3, 13]]); // the bars around can't tell, the copied bar can
+});
+test('the finer ear changes only cymbals, shaker and rim, and leaves nothing behind in the song', () => {
+  const S = E.hear(E.spectrum(song())); S.foot = E.footing(song()); const run = v => { const was = E.CH.sight; E.CH.sight = v; const s = E.arrange(S, {}); E.CH.sight = was; return s; }, a = run(0), b = run(.8);
+  assert.ok(b.bars.every(x => !('fine' in x))); for (const n of ['Main A', 'Main B', 'Main C', 'Main D']) { assert.equal(b.sections[n].from, a.sections[n].from); assert.deepEqual([...b.sections[n].grid.kick], [...a.sections[n].grid.kick]); assert.deepEqual([...b.sections[n].grid.snare], [...a.sections[n].grid.snare]); }
 });
 test('a click without a body is not a snare', () => {
   const n = 20, x = new Float32Array(E.SR * n * 2), bars = Array.from({ length: n }, (_, i) => { const soft = {}; for (const r of E.ROWS) soft[r] = new Float32Array(16); return { t0: i * 2, t1: i * 2 + 2, soft }; });
