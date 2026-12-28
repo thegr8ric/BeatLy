@@ -29,10 +29,10 @@ Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the 
 - **Percussion.** Congas, bongos, cowbell, shaker, clap and rim get rows of their own when a song has them. Press + Drum to add any of them, or timbales and tambourine, yourself.
 - **Kit and Sounds.** BeatLy picks the keyboard kit, snare and toms closest to the song. Change any of them, and playback follows.
 - **Exact or Creative.** Exact is the song's own beat. Creative plays that beat as a skilled drummer would: strong and light hits, soft snare touches where the song has faint ones, hats that open, and rolls that lead into the next part. The kick pattern, the congas and the tempo stay the song's. Each keeps its own edits.
-- **The song's own beat.** Main A plays the snare if the song does there, and the rim if not. Every part has a kick, so it can be muted with Rhythm 2 on the keyboard. Parts BeatLy has to make up get soft snare touches and longer phrases; parts taken from the song stay as played.
+- **The song's own beat.** Main A plays the snare if the song does there, and the rim if not. Every part has a kick, so it can be muted with Rhythm 2 on the keyboard. Exact adds no snare the song doesn't have.
 - **Two kits, and a third.** The kick has Rhythm 2 to itself and everything else plays on Rhythm 1, each with its own kit. A drum borrowed from a third kit gets a part of its own (channel 16), which the keyboard plays while a chord is held.
 - **Drum voices.** Under Sounds, tap a kit or a drum's sound to see them all: the PSR-SX600's drum kits and its African, Latin, Cuban, Indian and Chinese ones. Any drum can play any sound of any kit, such as finger snaps for the snare, and keeps its pattern. Tap a sound to hear it. BeatLy plays its own recordings, close to the keyboard's; over USB you hear the keyboard's.
-- **Fills.** Rolls come from the song. When it has none that work, BeatLy makes one in its style. Every roll ends in a cymbal on the next one. Main A opens on the rim, and the snare joins at B.
+- **Fills.** Rolls come from the song. When it has none that work, BeatLy makes one in its style. Every roll ends in a cymbal on the next one.
 - **Volume.** Sets how loud the drums sit on the keyboard. Open a style made for your keyboard and press Match to copy its level.
 - **Open a style.** A `.sty` opens too. Change its drums and save: everything else in the file stays as it was.
 - **Several songs.** Open many at once, then Save all.
