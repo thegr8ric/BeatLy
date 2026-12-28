@@ -91,6 +91,9 @@
   }
   const placed = () => { const p = songPart(), l = st.tempos || []; [...$('pace').children].forEach((b, i) => b.classList.toggle('on', l.length > 1 && !!p && p.t0 >= (i ? l[i].t0 : 0) - .1 && (i + 1 === l.length || p.t0 < l[i + 1].t0 - .1))); };
   const tempo = () => { $('meta').textContent = st.style ? 'Style' : st.file ? time(st.dur) : st.bars.length ? '' : 'No song yet'; $('bpm').textContent = st.bpm; };
+  // A part's own feel, which can differ from the song's, or both when its drums mix them.
+  const feelOf = s => { const own = st.sub === 4 ? 'Straight' : 'Triplet', main = E.ROWS.some(r => s.grid[r].some(Boolean)), l = Object.values(s.odd || {}).flatMap(o => Object.values(o)).filter(o => o.some(Boolean)).map(o => o.length === 4 ? 'Straight' : 'Triplet'), all = new Set(main || !l.length ? [own, ...l] : l); return all.size > 1 ? 'Straight and triplet' : [...all][0]; };
+  const status = () => { const s = sec(); $('stat').replaceChildren(...[TABS[st.tab], s.bars + (s.bars > 1 ? ' bars' : ' bar'), st.time, feelOf(s), st.style ? 'Style' : st.file ? time(st.dur) : 'Demo'].map(t => { const e = document.createElement('span'); e.textContent = t; return e; })); };
   function section(pop = true) {
     const s = sec(), n = s.bars * steps(), sub = st.sub; page = Math.min(page, s.bars - 1);
     two = $('view').clientWidth >= 480; $('board').classList.toggle('two', two);
@@ -104,7 +107,7 @@
     $('pages').className = 'tray' + (s.bars === 1 ? ' one' : s.bars > 2 ? ' many' : ''); $('pages').style.setProperty('--n', s.bars); $('pages').innerHTML = Array.from({ length: s.bars }, (_, i) => `<button data-page="${i}">Bar ${i + 1}</button>`).join(''); turn(page); measure();
     const src = s.origin === 'song' && st.bars.length; $('origin').textContent = src ? 'Bar ' + (s.from + 1) : st.style ? 'Style' : st.file ? 'Added' : 'Demo'; $('origin').classList.toggle('alone', !st.bars.length); $('prev').hidden = $('next').hidden = !st.bars.length; $('swap').hidden = !swaps().length; $('prev').disabled = src && s.from <= 0; $('next').disabled = s.from >= st.bars.length - s.bars;
     lanes(); parts(); faders(); buttons(); all('#mode button').forEach(b => { b.disabled = b.dataset.mode !== 'drums' && !songPart(); }); press($('mode'), b => b.dataset.mode === effMode()); $('feelOf').hidden = !!st.style; press($('feelOf'), b => !!b.dataset.free === !!st.free); glide(); placed();
-    $('pos').textContent = lead(page) + 1 + '.1'; $('stat').replaceChildren(...[TABS[st.tab], s.bars + (s.bars > 1 ? ' bars' : ' bar'), st.time, st.style ? 'Style' : st.file ? time(st.dur) : 'Demo'].map(t => { const e = document.createElement('span'); e.textContent = t; return e; }));
+    $('pos').textContent = lead(page) + 1 + '.1'; status();
   }
   const unsure = () => { const l = []; for (const k of KEYS) { const d = st.sections[k]?.origin === 'song' && st.sections[k].doubt; if (d) for (const r of E.ROWS) if (d[r] && !off(r)) for (const i of d[r]) l.push([k, r, i]); } return l; };
   const buttons = () => { const n = unsure().length; $('doubts').hidden = !n; $('doubts').lastElementChild.textContent = n; $('doubts').title = 'Unsure hits'; $('doubts').setAttribute('aria-label', n + ' unsure hits. Show the next one'); $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('paste').disabled = !clip; };
@@ -201,7 +204,7 @@
   // ---------- kept beats ----------
   async function grooves() {
     const list = (await db.all('grooves')).sort((a, b) => b.at - a.at); $('beatsH').classList.toggle('none', !list.length);
-    $('grooves').replaceChildren(...list.map(g => { const d = document.createElement('div'); d.className = 'song groove'; d.innerHTML = `<button class="menu"><span class="mini">${['hat', 'snare', 'kick'].map(r => Array.from({ length: 16 }, (_, i) => { const n = g.meter * g.sub, k = Math.floor(i * n / 16), on = r === 'hat' ? g.grid.hat[k] || g.grid.open[k] || g.grid.ride[k] : r === 'snare' ? g.grid.snare[k] || g.grid.clap[k] || g.grid.rim[k] : g.grid.kick[k]; return `<b${on ? ' class="x"' : ''}></b>`; }).join('')).join('')}</span><span><b></b></span></button><button class="round"><i data-icon="Trash"></i></button>`; d.querySelector('span b,span:last-child b').textContent = ''; d.querySelector('.menu>span:last-child>b').textContent = g.name; d.firstElementChild.setAttribute('aria-label', 'Use ' + g.name); d.lastElementChild.setAttribute('aria-label', 'Remove ' + g.name); draw(d);
+    $('grooves').replaceChildren(...list.map(g => { const d = document.createElement('div'); d.className = 'song groove'; d.innerHTML = `<button class="menu"><span class="mini">${['hat', 'snare', 'kick'].map(r => Array.from({ length: 16 }, (_, i) => { const at = i * g.meter / 16, n = g.sub, hits = r => { const l = g.odd?.[r]?.[Math.floor(at)]; return l ? l[Math.floor(at % 1 * l.length)] : g.grid[r][Math.floor(at * n)]; }, on = r === 'hat' ? hits('hat') || hits('open') || hits('ride') : r === 'snare' ? hits('snare') || hits('clap') || hits('rim') : hits('kick'); return `<b${on ? ' class="x"' : ''}></b>`; }).join('')).join('')}</span><span><b></b></span></button><button class="round"><i data-icon="Trash"></i></button>`; d.querySelector('span b,span:last-child b').textContent = ''; d.querySelector('.menu>span:last-child>b').textContent = g.name; d.firstElementChild.setAttribute('aria-label', 'Use ' + g.name); d.lastElementChild.setAttribute('aria-label', 'Remove ' + g.name); draw(d);
       d.firstElementChild.onclick = () => { if (!st) return; if ((g.time || g.meter + '/4') !== st.time) return say(`That beat is in ${g.time || g.meter + '/4'}`); mark(); const s = sec(), n = steps(), per = g.meter * g.sub, o = E.blank(s.bars * n); for (const r of E.ROWS) (g.grid[r] || []).forEach((v, i) => { if (v) for (let b = Math.floor(i / per); b < s.bars; b += g.bars) o[r][b * n + Math.min(n - 1, Math.round(i % per * st.sub / g.sub))] = v; }); const made = st.sections[st.tab] = { grid: o, bars: s.bars, from: s.from, used: 0, origin: 'kept' }; for (const r in g.odd || {}) for (const b in g.odd[r]) for (let at = +b; at < s.bars * st.meter; at += g.bars * g.meter) beatOf(made, r, at, g.odd[r][b]); $('songS').close(); ready(); section(); carry(); done(); say(g.name + ' in ' + TABS[st.tab], 'Undo', () => swap(undo, redo)); };
       d.lastElementChild.onclick = async () => { await db.del('grooves', g.id); grooves(); say(g.name + ' removed', 'Undo', async () => { await db.put('grooves', g); grooves(); }); }; return d; }));
   }
@@ -350,7 +353,7 @@
   // Changing a step, or stepping past it, settles it.
   const settle = (r, i) => { const l = sec().doubt?.[r]; if (l && l.includes(+i)) { sec().doubt[r] = l.filter(k => k !== +i); if (!sec().doubt[r].length) delete sec().doubt[r]; } };
   const set = (c, v) => { if (c.dataset.b != null) { oddOf(c)[c.dataset.k] = v; return paint(c); } settle(c.dataset.r, c.dataset.i); const g = sec().grid[c.dataset.r]; if (g[c.dataset.i] === v) return; if (!g[c.dataset.i] !== !v) teach(c.dataset.r, +c.dataset.i, v); g[c.dataset.i] = v; paint(c); };
-  const done = () => { sec().edited = true; buttons(); keep(); };
+  const done = () => { sec().edited = true; status(); buttons(); keep(); };
   let g = null; const LOUD = E.LEVEL;
   const bubble = (c, v) => { const b = $('bub'), r = c.getBoundingClientRect(); b.textContent = v < 75 ? 'Soft' : v < 108 ? 'Normal' : 'Loud'; b.classList.add('on'); b.style.transform = `translate(${clamp(r.left + r.width / 2 - b.offsetWidth / 2, 8, innerWidth - b.offsetWidth - 8)}px,${Math.max(8, r.top - 52)}px)`; };
   $('view').onpointerdown = e => {
@@ -367,7 +370,10 @@
   };
   const up = e => { if (!g || e.pointerId !== g.id) return; clearTimeout(g.t); touched = performance.now(); if (g.loud) { g.c.classList.remove('hold'); $('bub').classList.remove('on'); if (!playing) hit(g.c.dataset.r, g.loud); } else if (g.erase && !g.moved && e.type === 'pointerup') set(g.c, 0); g = null; done(); };
   $('view').onpointerup = up; $('view').onpointercancel = up;
-  $('view').oncontextmenu = e => { e.preventDefault(); const c = e.target.closest('.cell'); if (c && !g && valueOf(c)) { e.gone = true; mark(); set(c, 0); done(); } };
+  // Straight and triplet can be mixed in every rhythm but 6/8 and 9/8, which are made of triplets.
+  const feels = () => E.turn && st.sub <= 4;
+  $('view').oncontextmenu = e => { e.preventDefault(); const c = e.target.closest('.cell'); if (c && !g && valueOf(c) && !feels()) { mark(); set(c, 0); done(); } };
+  addEventListener('beatly-off', e => { mark(); set(e.detail, 0); done(); });
   let spun = 0; $('view').addEventListener('wheel', e => { const c = e.target.closest('.cell'), v = c && valueOf(c); if (!v || g) return; e.preventDefault(); $('track').classList.remove('pop'); if (performance.now() - spun > 700) mark(); spun = performance.now(); const n = clamp(v - Math.sign(e.deltaY) * 6, 45, 124); set(c, n); bubble(c, n); clearTimeout(g0); g0 = setTimeout(() => $('bub').classList.remove('on'), 700); done(); }, { passive: false }); let g0;
   const flip = c => { mark(); const v = valueOf(c); set(c, v ? 0 : LOUD[c.dataset.r]); done(); };
   $('view').onclick = e => { const c = e.target.closest('.cell'); if (c && e.detail === 0 && e.pointerType === '') flip(c); };
@@ -452,7 +458,7 @@
   };
   // Switches one beat of one drum, or all of its beats here, between straight and triplet.
   addEventListener('beatly-feel', e => { const { r, b, n } = e.detail, s = sec(); mark(); for (const q of b === 'part' ? E.ROWS.filter(q => has(s, q)) : [r]) for (const at of typeof b === 'number' ? [b] : Array.from({ length: s.bars * st.meter }, (_, i) => i)) E.turn(s, q, at, n, st.sub); section(false); done(); });
-  $('view').addEventListener('contextmenu', e => { const c = e.target.closest('.cell'); if (!c || e.gone || !E.turn || st.sub > 4) return; e.feel = { r: c.dataset.r, b: Math.floor(placeOf(c) + .001), n: c.dataset.b == null ? st.sub : oddOf(c).length }; });
+  $('view').addEventListener('contextmenu', e => { const c = e.target.closest('.cell'); if (!c || g || !feels()) return; e.feel = { hit: valueOf(c) && c, r: c.dataset.r, b: Math.floor(placeOf(c) + .001), n: c.dataset.b == null ? st.sub : oddOf(c).length }; });
   addEventListener('beatly-drum', e => { const { what, r } = e.detail; if (!st) return; if (what === 'change') changeList(r); if (what === 'copy') copyList(r); if (what === 'sound') { changing = r; $('otherSound').click(); } });
   $('copy').onclick = () => { clip = clone({ grid: sec().grid, bars: sec().bars, odd: sec().odd }); buttons(); $('moreS').close(); say(TABS[st.tab] + ' copied'); };
   $('paste').onclick = () => { mark(); for (const r of E.ROWS) lay(sec(), r, clip); $('moreS').close(); section(); done(); };

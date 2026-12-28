@@ -5,7 +5,7 @@ Turns an MP3 or FLAC into a drum style (`.sty`) for Yamaha arranger keyboards. R
 ## Use it
 
 1. Open a song. BeatLy finds the tempo and the drums, and fills Intro, Main A to D, the fills, Break and Ending.
-2. Play it next to the song and fix what's off. Click or drag to draw hits, scroll on a hit for loudness, right-click to remove it.
+2. Play it next to the song and fix what's off. Click or drag to draw hits, scroll on a hit for loudness, right-click to remove it or to switch between straight and triplet.
 3. Save the style to a USB stick and open it on the keyboard.
 
 | Key | Does |
