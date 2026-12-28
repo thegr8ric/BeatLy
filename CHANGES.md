@@ -2,6 +2,9 @@
 
 The newest version comes first. Its lines become the release notes, and BeatLy shows them under Help, Updates.
 
+## 1.4.2
+- Hears drum rolls as a whole, and picks real rolls first for the fills.
+
 ## 1.4.1
 - Straight and Triplet, under Timing, now set the part that is open, and it stays that way. Feel by part sets several at once.
 - Glass, tapped, is a drum too: add it with + Drum, or change another drum into it.
