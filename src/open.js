@@ -30,17 +30,26 @@
     while (p + 8 <= end) { const e = p + 8 + u32(d, p + 4); if (str(d, p, 4) === 'CSEG') { let q = p + 8, names = []; while (q + 8 <= e) { const id = str(d, q, 4), n = u32(d, q + 4), b = q + 8; if (id === 'Sdec') names = str(d, b, n).split(',').map(s => s.trim()); else if ((id === 'Ctab' || id === 'Ctb2') && (d[b + 9] === 8 || d[b + 9] === 9 || third && d[b] === 15 && d[b + 9] === 15)) for (const s of names) (out[s] = out[s] || {})[d[b]] = d[b + 9] === 15 ? 3 : d[b + 9] - 7; q = b + n; } } p = e; }
     return out;
   }
+  /* A style can hold both feels, so each drum is looked at beat by beat. A beat only leaves the file's main feel when a hit of it
+     sits on a step that feel doesn't have. Late off-steps of a file that swings are not triplets. */
+  const EARLY = .06, NEAR = .035;
+  function feels(parts, ppq, sub) {
+    const near = (x, l) => l.some(y => Math.abs(x - y) < NEAR), all = parts.flatMap(p => p.notes.map(e => ((e.t - p.t) / ppq + EARLY) % 1 - EARLY)), count = l => all.filter(x => near(x, l)).length, swings = count([.835, .86, .89]) > count([2 / 3]) * .5;
+    return at => { const three = at.some(x => near(x, swings ? [2 / 3] : [1 / 3, 2 / 3])), four = at.some(x => near(x, [.25, .5, .75])); return sub === 4 ? three && !four ? 3 : 4 : sub === 3 ? four && !three ? 4 : 3 : sub; };
+  }
   function read(data) {
     const d = data instanceof Uint8Array ? data : new Uint8Array(data), f = parse(d), marks = f.ev.filter(e => e.type === 6 && PARTS.includes(e.text)); if (!marks.length) throw Error('no parts');
     const tempo = f.ev.find(e => e.type === 0x51), sig = f.ev.find(e => e.type === 0x58), nn = sig ? sig.data[0] : 4, dd = sig ? 1 << sig.data[1] : 4, unit = dd === 8 ? (nn % 3 ? .5 : 1.5) : 4 / dd, meter = unit === 1.5 ? nn / 3 : nn, time = nn + '/' + dd, bpm = tempo ? 6e7 / (tempo.data[0] << 16 | tempo.data[1] << 8 | tempo.data[2]) : 120, last = f.ev[f.ev.length - 1].t, parts = [], chans = kitsOf(f), rowAt = e => rowOf(e.a, chans[e.ch]);
     marks.forEach((m, i) => { const to = marks[i + 1] ? marks[i + 1].t : last, map = f.ctab[m.text] || { 8: 1, 9: 2 }; parts.push({ name: m.text, t: m.t, to, map, notes: f.ev.filter(e => e.cmd === 9 && e.v && e.t >= m.t && e.t < to && map[e.ch] && rowAt(e)) }); });
     // straight or triplet: whichever grid the notes sit closer to
-    const miss = n => { let s = 0; for (const p of parts) for (const e of p.notes) { const x = (e.t - p.t) / f.ppq * n; s += Math.abs(x - Math.round(x)) / n; } return s; }, sub = unit === 1.5 ? 6 : unit === .5 ? 2 : miss(3) < miss(4) * .6 ? 3 : 4, beat = f.ppq * unit, part = {}, used = {}, sections = {}, kits = [chans[8], chans[9]], kit = kits[0] ?? kits[1] ?? 0;
+    const miss = n => { let s = 0; for (const p of parts) for (const e of p.notes) { const x = (e.t - p.t) / f.ppq * n; s += Math.abs(x - Math.round(x)) / n; } return s; }, sub = unit === 1.5 ? 6 : unit === .5 ? 2 : miss(3) < miss(4) * .6 ? 3 : 4, beat = f.ppq * unit, feel = feels(parts, f.ppq, sub), part = {}, used = {}, sections = {}, kits = [chans[8], chans[9]], kit = kits[0] ?? kits[1] ?? 0;
     for (const p of parts) {
-      const steps = meter * sub, bars = Math.max(1, Math.round((p.to - p.t) / beat / meter)), grid = root.BeatEngine.blank(steps * bars);
-      for (const e of p.notes) { const s = Math.min(steps * bars - 1, Math.round((e.t - p.t) / beat * sub)), r = rowAt(e); grid[r][s] = Math.max(grid[r][s], e.v); (part[r] = part[r] || [0, 0, 0, 0])[p.map[e.ch]]++; const u = used[r] = used[r] || {}; u[e.a] = (u[e.a] || 0) + 1; }
+      const steps = meter * sub, bars = Math.max(1, Math.round((p.to - p.t) / beat / meter)), grid = root.BeatEngine.blank(steps * bars), own = {}, odd = {};
+      if (unit === 1) for (const e of p.notes) { const x = (e.t - p.t) / beat, b = Math.floor(x + EARLY), r = rowAt(e); if (b < bars * meter) ((own[r] = own[r] || {})[b] = own[r][b] || []).push([x - b, e.v]); }
+      for (const r in own) for (const b in own[r]) { const n = feel(own[r][b].map(q => q[0])); if (n === sub) { delete own[r][b]; continue; } const l = new Array(n).fill(0); for (const [x, v] of own[r][b]) { const k = Math.min(n - 1, Math.round(Math.max(0, x) * n)); l[k] = Math.max(l[k], v); } (odd[r] = odd[r] || {})[b] = l; }
+      for (const e of p.notes) { const s = Math.min(steps * bars - 1, Math.round((e.t - p.t) / beat * sub)), r = rowAt(e); if (!odd[r]?.[Math.floor((e.t - p.t) / beat + EARLY)]) grid[r][s] = Math.max(grid[r][s], e.v); (part[r] = part[r] || [0, 0, 0, 0])[p.map[e.ch]]++; const u = used[r] = used[r] || {}; u[e.a] = (u[e.a] || 0) + 1; }
       const land = p.notes.some(e => rowAt(e) === 'crash' && p.to - e.t <= f.ppq / 24 + 1);
-      sections[p.name] = { grid, bars, ...(land ? { land: 1 } : {}), from: 0, used: 0, origin: 'style' };
+      sections[p.name] = { grid, bars, ...(Object.keys(odd).length ? { odd } : {}), ...(land ? { land: 1 } : {}), from: 0, used: 0, origin: 'style' };
     }
     for (const r in part) part[r] = part[r].indexOf(Math.max(...part[r]));
     // which key each drum mostly plays, so added hits sound like the ones already there
@@ -61,7 +70,7 @@
     marks.forEach((m, i) => {
       if (!changed.includes(m.text) || !st.sections[m.text]) return; const to = marks[i + 1] ? marks[i + 1].t : last, map = f.ctab[m.text] || { 8: 1, 9: 2 }, chan = n => { const c = Object.keys(map).find(c => map[c] === n); return c == null ? +Object.keys(map)[0] : +c; };
       f.ev.forEach((e, k) => { if ((e.cmd === 9 || e.cmd === 8) && e.t >= m.t && e.t < to && map[e.ch] && rowOf(e.a, chans[e.ch])) drop.add(k); });
-      for (const r in KEYS) (st.sections[m.text].grid[r] || []).forEach((v, s) => { if (!v) return; const t = Y.lands(st.sections[m.text], r, s) ? to - Math.round(f.ppq * Y.HAIR / 480) : m.t + Math.round(s * f.ppq * (st.unit || 1) / st.sub), ch = chan(Y.partOf(r, st.part)), key = Y.noteOf(r, st.sounds, Y.kitFor(r, st)); if (t >= to || key == null) return; add.push({ t, raw: [0x90 | ch, key, Math.round(v)] }, { t: Math.min(to - 1, t + Math.max(1, Math.round(f.ppq / 5))), off: 1, raw: [0x80 | ch, key, 64] }); });
+      for (const r in KEYS) root.BeatEngine.notes(st.sections[m.text], r, st.sub, st.sections[m.text].swing ?? st.swing ?? 0).forEach(({ at, v, i }) => { const t = Y.lands(st.sections[m.text], r, i) ? to - Math.round(f.ppq * Y.HAIR / 480) : m.t + Math.round(at * f.ppq * (st.unit || 1)), ch = chan(Y.partOf(r, st.part)), key = Y.noteOf(r, st.sounds, Y.kitFor(r, st)); if (t >= to || key == null) return; add.push({ t, raw: [0x90 | ch, key, Math.round(v)] }, { t: Math.min(to - 1, t + Math.max(1, Math.round(f.ppq / 5))), off: 1, raw: [0x80 | ch, key, 64] }); });
     });
     // A kit chosen in BeatLy replaces the file's own.
     const kitted = e => { if (!st.rekit || e.ch !== 8 && e.ch !== 9 && !(e.ch === 15 && st.kit3 != null)) return e.raw; const [b, p] = Y.bank(Y.kitOf(e.ch === 15 ? 3 : e.ch - 7, st)); return e.cmd === 12 ? [0xC0 | e.ch, p] : e.cmd === 11 && e.a === 0 ? [0xB0 | e.ch, 0, b] : e.cmd === 11 && e.a === 32 ? [0xB0 | e.ch, 32, 0] : e.raw; };

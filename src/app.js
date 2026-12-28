@@ -316,7 +316,13 @@
     ready(); const s = sec(), m = effMode(), p = songPart(), n = s.bars * steps(), dur = m === 'drums' ? s.bars * st.meter * st.unit * 60 / st.bpm : p.t1 - p.t0, i0 = at % n, first = when ?? ac.currentTime + .06, me = playing = { m, p, n, dur, t0: first - i0 / n * dur, next: i0, src: [] };
     if (!out) { out = ac.createGain(); out.connect(ac.destination); } me.out = out; me.lag = ac.outputLatency || ac.baseLatency || 0;
     if (m !== 'drums') { const b = ac.createBufferSource(); b.buffer = buffer; b.loop = true; b.loopStart = p.t0; b.loopEnd = p.t1; const g = ac.createGain(); g.gain.value = m === 'both' ? .5 : .9; b.connect(g).connect(out); b.start(first, p.t0 + i0 / n * dur); me.src.push(b); }
-    const tick = () => { if (playing !== me) return; const g = sec().grid; while (me.t0 + me.next * dur / n < ac.currentTime + .15) { const i = me.next % n, t = me.t0 + (me.next + (i % 2 ? late(sec()) : 0)) * dur / n; if (m !== 'song') for (const r of E.ROWS) if (g[r][i] && !off(r)) hit(r, g[r][i], Math.max(Y.lands(sec(), r, i) ? me.t0 + (me.next + 1) * dur / n - .005 : t, ac.currentTime), out); me.next++; } };
+    // Beats with a feel of their own fall between the grid's steps, so they are followed by time. `me.odd` is the moment they are done up to, which is
+    // where the grid stands, so that nothing is lost or doubled when another part takes over.
+    me.odd = first - .001; const odd = () => {
+      const s = sec(), until = me.t0 + me.next * dur / n - .001, len = dur / (s.bars * st.meter); if (m !== 'song') for (const r in s.odd || {}) if (!off(r)) for (const b in s.odd[r]) s.odd[r][b].forEach((v, k, l) => {
+        if (!v) return; const x = me.t0 + (+b + k / l.length) * len; for (let c = Math.max(0, Math.ceil((me.odd - x) / dur)), t = x + c * dur; t < until; t += dur) if (t >= me.odd) hit(r, v, Math.max(t, ac.currentTime), out); }); me.odd = until;
+    };
+    const tick = () => { if (playing !== me) return; const g = sec().grid; while (me.t0 + me.next * dur / n < ac.currentTime + .15) { const i = me.next % n, t = me.t0 + (me.next + (i % 2 ? late(sec()) : 0)) * dur / n; if (m !== 'song') for (const r of E.ROWS) if (g[r][i] && !off(r)) hit(r, g[r][i], Math.max(Y.lands(sec(), r, i) ? me.t0 + (me.next + 1) * dur / n - .005 : t, ac.currentTime), out); me.next++; } odd(); };
     me.timer = setInterval(tick, 30); tick(); me.shown = -1; $('head').classList.add('on'); $('pos').classList.add('on'); $('play').classList.add('on'); $('play').setAttribute('aria-label', 'Stop');
     const frame = () => {
       if (playing !== me) return; const el = Math.max(0, ac.currentTime - me.lag - me.t0) % dur, f = el / dur * n, i = Math.min(n - 1, Math.floor(f)); me.i = i;

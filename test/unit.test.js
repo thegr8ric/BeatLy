@@ -197,3 +197,24 @@ test('keeps the swing in the style, and leaves a straight song straight', () => 
   const grid = E.blank(16); grid.hat[0] = grid.hat[1] = 80; const at = swing => { const d = Y.write({ name: 'a', bpm: 100, meter: 4, sub: 4, kit: 0, swing, sections: { 'Main A': { grid, bars: 1 } } }); let n = 0; for (let i = 0; i < d.length - 2; i++) if (d[i] >= 0x90 && d[i] <= 0x9F && d[i + 1] === 42) n = Buffer.from(d.slice(i - 2, i + 3)).toString('hex') + n; return n; };
   assert.notEqual(at(0), at(.3));
 });
+const mixedPart = () => { const grid = E.blank(32); for (let i = 0; i < 32; i += 8) { grid.kick[i] = 110; grid.snare[i + 4] = 84; } for (let i = 0; i < 32; i++) grid.hat[i] = 62; const s = { grid, bars: 2 }; for (const b of [1, 5]) E.turn(s, 'hat', b, 3, 4); return s; };
+test('a drum can play single beats in the other feel, and turn back', () => {
+  const s = mixedPart(), was = JSON.stringify(s); assert.deepEqual(s.odd, { hat: { 1: [62, 62, 62], 5: [62, 62, 62] } }); assert.deepEqual(s.grid.hat.slice(3, 9), [62, 0, 0, 0, 0, 62]);
+  E.turn(s, 'hat', 1, 3, 4); assert.equal(JSON.stringify(s), was, 'nothing changes when the beat has that feel already');
+  assert.deepEqual(E.notes(s, 'hat', 4, 0).filter(h => h.at >= 1 && h.at < 2).map(h => +h.at.toFixed(3)), [1, 1.333, 1.667]);
+  E.turn(s, 'hat', 1, 4, 4); E.turn(s, 'hat', 5, 4, 4); assert.equal(s.odd, undefined); assert.ok(s.grid.hat.every(v => v === 62));
+  E.turn(s, 'tomh', 0, 3, 4); assert.deepEqual(s.odd, { tomh: { 0: [0, 0, 0] } }, 'an empty beat can be set to triplets before anything is played there');
+});
+test('a part changes grids hit for hit', () => {
+  const g = E.blank(12); g.kick[0] = g.kick[6] = 110; g.hat.fill(62); g.crash[11] = 100; const s = { grid: g, bars: 1, land: 1 }, q = E.recast(s, 3, 4); assert.equal(q.grid.kick[0], 110); assert.equal(q.grid.kick[8], 110); assert.equal(q.odd.kick, undefined); assert.deepEqual(q.odd.hat[2], [62, 62, 62]); assert.equal(q.grid.crash[15], 100);
+  const back = E.recast(q, 4, 3); assert.equal(back.odd, undefined); assert.deepEqual(back.grid, g);
+});
+test('both feels are written to the file, and survive opening it and saving an edit', () => {
+  const st = { name: 'a', bpm: 100, meter: 4, unit: 1, sub: 4, swing: 0, kit: 0, kit2: 0, sections: { 'Main A': mixedPart(), 'Main B': mixedPart() } }, d = Y.write(st), o = O.read(d); assert.equal(o.sub, 4); for (const k of ['Main A', 'Main B']) { assert.deepEqual(o.sections[k].odd, st.sections[k].odd); assert.deepEqual(o.sections[k].grid.hat, st.sections[k].grid.hat); }
+  E.turn(o.sections['Main A'], 'hat', 2, 3, 4); const p = O.read(O.patch(d, o, ['Main A'])); assert.deepEqual(p.sections['Main A'].odd, o.sections['Main A'].odd); assert.deepEqual(p.sections['Main B'].odd, st.sections['Main B'].odd);
+  for (const swing of [.2, .34, .5]) { const s = mixedPart(); delete s.odd; s.grid.hat.fill(62); assert.equal(O.read(Y.write({ ...st, swing, sections: { 'Main A': s } })).sections['Main A'].odd, undefined, 'swing is not a triplet'); }
+});
+test('the creative drummer keeps both feels', () => {
+  const part = { ...mixedPart(), origin: 'song', doubt: {} }, a = BeatDrummer.play({ 'Main A': part }, { sub: 4, meter: 4 })['Main A']; assert.equal(a.bars, 4); assert.deepEqual(Object.keys(a.odd.hat), ['1', '5', '9', '13']); for (const b of [1, 5, 9, 13]) assert.ok(!a.grid.hat.slice(b * 4, b * 4 + 4).some(Boolean));
+  const g = E.blank(12); g.kick[0] = g.kick[6] = 110; g.snare[3] = g.snare[9] = 84; g.hat.fill(62); const t = E.recast({ grid: g, bars: 1, origin: 'song' }, 3, 4), b = BeatDrummer.play({ 'Main B': t }, { sub: 4, meter: 4 })['Main B']; assert.equal(b.grid.kick.filter(Boolean).length, 8); assert.equal(E.recast(b, 4, 3).odd, undefined, 'a triplet part stays one');
+});

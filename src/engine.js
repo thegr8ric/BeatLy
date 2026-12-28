@@ -986,7 +986,7 @@
   const roll = softs => { const n = (...rows) => softs.reduce((a, b) => a + count(b, rows), 0), least = Math.max(4, softs.length * .04); return n('tomh', 'toml') >= Math.min(least, 6) ? ['snare', 'tomh', 'toml'] : n('bongoh', 'bongol') >= least * 4 ? ['snare', 'bongoh', 'bongol'] : ['snare', 'tomh', 'toml']; };
   const OFF = { 2: 1, 3: 2, 4: 2, 6: 4 }; // the step between two beats
   // Three more versions of a beat: with less in it, moved to the ride, and opened up.
-  const copyGrid = g => { const o = {}; for (const r of ROWS) o[r] = g[r].slice(); return o; }, version = (m, change) => { const g = copyGrid(m.grid); for (let s = 0; s < g.kick.length; s++) change(g, s); return { ...m, grid: g, doubt: {}, origin: 'made' }; };
+  const copyGrid = g => { const o = {}; for (const r of ROWS) o[r] = g[r].slice(); return o; }, version = (m, change) => { const g = copyGrid(m.grid); for (let s = 0; s < g.kick.length; s++) change(g, s); return { ...m, grid: g, ...(m.odd ? { odd: JSON.parse(JSON.stringify(m.odd)) } : {}), doubt: {}, origin: 'made' }; };
   const lighter = (m, sub) => version(m, (g, s) => { if (s % sub) g.kick[s] = g.snare[s] = g.clap[s] = 0; g.shaker[s] = 0; if (g.open[s]) { g.hat[s] = LEVEL.hat; g.open[s] = 0; } });
   const riding = m => version(m, (g, s) => { if (g.hat[s] || g.open[s]) { g.ride[s] = LEVEL.ride; g.hat[s] = g.open[s] = 0; } });
   const fuller = (m, sub) => version(m, (g, s) => { if (s % sub === OFF[sub]) { g.open[s] = LEVEL.open; g.hat[s] = g.ride[s] = 0; } });
@@ -1083,6 +1083,30 @@
   // One stretch of the song exactly as played, for picking a part by hand.
   function take(song, from, n, toms) { const list = []; for (let i = 0; i < n; i++) list.push(song.bars[Math.min(song.bars.length - 1, from + i)].soft); return toGrid(list, song.steps, toms !== false); }
 
-  root.BeatEngine = { VIEW, views, look, turns, airy, footing, husk, single, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
+  /* Two feels at once. A part keeps one grid, but any drum may play single beats in another feel: section.odd[drum][beat] then
+     holds that beat's evenly spaced hits (3 for a triplet, 4 for straight sixteenths), and its cells in the grid stay empty. */
+  const beatOf = (s, r, b, sub) => (s.odd && s.odd[r] && s.odd[r][b]) || Array.from({ length: sub }, (_, k) => (s.grid[r] || [])[b * sub + k] || 0);
+  // Every hit of a drum, with its place in beats. Only the grid swings: a beat with a feel of its own is played as it is.
+  function hitsOf(s, r, sub, swing = 0) {
+    const out = [], g = s.grid[r] || []; for (let i = 0; i < g.length; i++) if (g[i]) out.push({ at: (i + (i % 2 && sub !== 3 ? swing : 0)) / sub, v: g[i], i });
+    const o = s.odd && s.odd[r]; for (const b in o || {}) o[b].forEach((v, k) => { if (v) out.push({ at: +b + k / o[b].length, v, beat: +b, k }); }); return out.sort((a, b) => a.at - b.at);
+  }
+  // A beat's hits on another number of steps: each goes to the nearest one, and a beat with every step played stays full.
+  function moved(l, n) { const out = new Array(n).fill(0); if (l.every(Boolean)) return out.map((_, k) => l[Math.min(l.length - 1, Math.round(k * l.length / n))]); l.forEach((v, k) => { const q = Math.min(n - 1, Math.round(k * n / l.length)); out[q] = Math.max(out[q], v); }); return out; }
+  // Lays a beat down as it is: in the grid when it has the grid's feel, or no more than its first hit, and beside it otherwise.
+  function lay(s, r, b, l, sub, stay) {
+    const plain = l.length === sub || !stay && !l.some((v, k) => v && k); for (let k = 0; k < sub; k++) s.grid[r][b * sub + k] = plain ? (l.length === sub ? l[k] : k ? 0 : l[0]) : 0;
+    if (!plain) { s.odd = s.odd || {}; (s.odd[r] = s.odd[r] || {})[b] = l.slice(); } else if (s.odd && s.odd[r]) { delete s.odd[r][b]; if (!Object.keys(s.odd[r]).length) delete s.odd[r]; if (!Object.keys(s.odd).length) delete s.odd; }
+  }
+  // Gives one beat of a drum another feel, or the grid's own again.
+  const turnBeat = (s, r, b, n, sub) => { const l = beatOf(s, r, b, sub); if (l.length !== n) lay(s, r, b, moved(l, n), sub, true); };
+  // The same part, hit for hit, on a grid with `n` steps to the beat.
+  function recast(s, sub, n) {
+    const beats = s.grid.kick.length / sub, out = { ...s, grid: blank(beats * n), doubt: {} }; delete out.odd; for (const r of ROWS) for (let b = 0; b < beats; b++) { const l = beatOf(s, r, b, sub); if (l.some(Boolean)) lay(out, r, b, l, n); }
+    if (s.land) { const l = beatOf(s, 'crash', beats - 1, sub), v = l[l.length - 1]; if (v) { lay(out, 'crash', beats - 1, new Array(n).fill(0), n); out.grid.crash[beats * n - 1] = v; } }
+    for (const r in s.doubt || {}) { const l = s.doubt[r].filter(i => i % sub === 0 || sub === n).map(i => i / sub * n); if (l.length) out.doubt[r] = l; } return out;
+  }
+
+  root.BeatEngine = { notes: hitsOf, turn: turnBeat, recast, VIEW, views, look, turns, airy, footing, husk, single, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
 if (typeof module !== 'undefined') module.exports = globalThis.BeatEngine;
