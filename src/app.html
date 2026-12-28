@@ -45,7 +45,7 @@ h1,h2{margin:0;font-weight:600}b{font-weight:600}
 b.up{animation:tick .14s var(--out)}b.down{animation:tick .14s var(--out) reverse}
 input{height:var(--h);width:100%;border:1px solid var(--edge);border-radius:var(--r);padding:0 8px;background:var(--field);user-select:text;-webkit-user-select:text;caret-color:var(--accent);cursor:text}
 input:focus{outline:2px solid var(--accent);outline-offset:-1px}
-.opt{display:grid;grid-template-columns:minmax(0,1fr) 148px;align-items:center;min-height:34px;color:var(--soft)}.opt>:last-child{color:var(--ink)}.opt .tray{display:grid}.opt .tray button{padding:0 6px}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) 148px;align-items:center;min-height:34px;color:var(--soft)}.opt>:last-child{color:var(--ink)}.opt .tray{display:grid}.opt:has(>#feel){grid-template-columns:minmax(0,1fr) 188px}.opt #feel{grid-template-columns:1.25fr 1.1fr .9fr}.opt .tray button{padding:0 6px}
 .menu{display:flex;align-items:center;gap:9px;width:100%;height:32px;padding:0 8px;border-radius:var(--r);text-align:left}.menu i{color:var(--soft)}.menu:hover:not(:disabled){background:var(--hover)}.menu.on,.menu.on i{color:var(--accent)}
 kbd{margin-left:auto;font:inherit;font-size:12px;color:var(--faint)}
 
@@ -242,7 +242,7 @@ dialog h2{position:sticky;z-index:4;top:0;height:40px;line-height:39px;margin:0 
   <button class="menu" id="ramp"><i data-icon="Build"></i><span>Build A to D</span></button><button class="menu ico" id="copy"><i data-icon="Copy"></i><span>Copy</span><kbd data-key="C"></kbd></button><button class="menu ico" id="paste"><i data-icon="Paste"></i><span>Paste</span><kbd data-key="V"></kbd></button><button class="menu ico" id="clear"><i data-icon="Eraser"></i><span>Clear</span><kbd>Del</kbd></button><button class="menu ico" id="drumsAll" title="Drums in the grid"><i data-icon="congah"></i><span>Drums</span></button></dialog>
 <dialog id="timeS" aria-label="Timing"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2>Timing</h2>
   <div class="opt">Speed<div class="step"><button class="round" id="half" aria-label="Half speed" title="Half speed">½</button><b id="found"></b><button class="round" id="dbl" aria-label="Double speed" title="Double speed">×2</button></div></div>
-  <div class="opt">Feel<div class="tray" id="feel"><button data-sub="4">Straight</button><button data-sub="3">Triplet</button></div></div>
+  <div class="opt">Feel<div class="tray" id="feel"><button data-sub="4">Straight</button><button data-sub="3">Triplet</button><button data-sub="0" title="Straight and triplet, each where the song plays it">Both</button></div></div>
   <div class="opt">Beats<div class="step" id="beats"><button class="round" id="timeDn" aria-label="Fewer beats in a bar"><i data-icon="Back"></i></button><b id="sign"></b><button class="round" id="timeUp" aria-label="More beats in a bar"><i data-icon="Next"></i></button></div></div>
   <div class="opt">Bar line<div class="step"><button class="round" id="earlier" aria-label="Half a beat earlier"><i data-icon="Back"></i></button><b id="moved"></b><button class="round" id="later" aria-label="Half a beat later"><i data-icon="Next"></i></button></div></div></dialog>
 <dialog id="saveS" aria-label="Sound and style"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2>Sound</h2>
