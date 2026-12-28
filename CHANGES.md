@@ -3,7 +3,7 @@
 The newest version comes first. Its lines become the release notes, and BeatLy shows them under Help, Updates.
 
 ## 1.4.1
-- Choose straight or triplet for each part: Feel by part, under Timing.
+- Straight and Triplet, under Timing, now set the part that is open, and it stays that way. Feel by part sets several at once.
 - Hears more triplet rolls, and more short triplets inside straight parts.
 - Save is on the toolbar too, so it's always in reach in a small window.
 - The shortcuts list is complete and up to date.

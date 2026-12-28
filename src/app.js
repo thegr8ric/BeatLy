@@ -78,7 +78,7 @@
   function render(pop = true) {
     $('title').textContent = st.file ? st.file.replace(/\.[^.]+$/, '') : 'Demo'; tempo(); $('name').value = st.name; label();
     $('again').hidden = !!buffer || !!st.style; $('band').hidden = !!st.style; $('right').classList.toggle('styled', !!st.style); $('again').lastElementChild.textContent = st.file ? (loading ? 'Loading song' : 'Reopen song') : 'Open song or style'; $('again').disabled = loading; $('wave').style.visibility = buffer ? '' : 'hidden';
-    press($('feel'), b => +b.dataset.sub === songFeel()); $('byPart').disabled = st.unit !== 1; all('#feel button').forEach(b => { b.disabled = st.unit !== 1; }); $('sign').textContent = st.time; $('vol').textContent = volume(st); $('found').textContent = st.found || st.bpm; const m = st.shift > st.meter ? st.shift - st.meter * 2 : st.shift; $('moved').textContent = m ? (m > 0 ? '+' : '−') + Math.abs(m) / 2 : '0';
+    $('byPart').disabled = st.unit !== 1; all('#feel button').forEach(b => { b.disabled = st.unit !== 1; }); $('sign').textContent = st.time; $('vol').textContent = volume(st); $('found').textContent = st.found || st.bpm; const m = st.shift > st.meter ? st.shift - st.meter * 2 : st.shift; $('moved').textContent = m ? (m > 0 ? '+' : '−') + Math.abs(m) / 2 : '0';
     voices(); section(pop); speeds();
   }
   // Under the song: how fast the band plays, part by part. A tap plays the style at that speed.
@@ -93,13 +93,11 @@
   const tempo = () => { $('meta').textContent = st.style ? 'Style' : st.file ? time(st.dur) : st.bars.length ? '' : 'No song yet'; $('bpm').textContent = st.bpm; };
   // A part's own feel, which can differ from the song's, or both when its drums mix them. Hits on the beat fit either.
   const feelOf = (s, q = st) => { const own = q.sub === 4 ? 'Straight' : 'Triplet', main = E.ROWS.some(r => s.grid[r].some((v, i) => v && i % q.sub)), l = Object.values(s.odd || {}).flatMap(o => Object.values(o)).filter(o => o.some((v, k) => v && k)).map(o => o.length === 4 ? 'Straight' : 'Triplet'), all = new Set(main ? [own, ...l] : l.length ? l : [s.feel ? s.feel === 4 ? 'Straight' : 'Triplet' : own]); return all.size > 1 ? 'Straight and triplet' : [...all][0]; };
-  // The whole song's: both when some parts are straight and others triplet, whether BeatLy heard that or it was chosen.
-  const songFeel = () => { const l = [...new Set(Object.values(st.sections).map(s => feelOf(s)).filter(f => !/ and /.test(f)))]; return l.length === 1 ? st.sub > 4 ? st.sub : l[0] === 'Straight' ? 4 : 3 : 0; };
   // Gives every beat of a part the same feel, on empty rows too, so new hits land on it.
   const even = (s, n, q = st) => { for (const r of E.ROWS) for (let b = 0; b < s.bars * q.meter; b++) if (n !== 3 || s.odd?.[r]?.[b]?.length !== 6) E.turn(s, r, b, n, q.sub); s.feel = n; return s; };
   const lined = (s, q = st) => { const n = { Straight: 4, Triplet: 3 }[feelOf(s, q)]; return n && n !== q.sub && q.unit === 1 ? even(s, n, q) : s; };
   const lineAll = q => { for (const k in q.sections) lined(q.sections[k], q); return q; };
-  const status = () => { const s = sec(); press($('feel'), b => +b.dataset.sub === songFeel()); $('stat').replaceChildren(...[TABS[st.tab], s.bars + (s.bars > 1 ? ' bars' : ' bar'), st.time, feelOf(s), st.style ? 'Style' : st.file ? time(st.dur) : 'Demo'].map(t => { const e = document.createElement('span'); e.textContent = t; return e; })); };
+  const status = () => { const s = sec(); feelLit(); $('feelName').textContent = TABS[st.tab] + ' feel'; $('stat').replaceChildren(...[TABS[st.tab], s.bars + (s.bars > 1 ? ' bars' : ' bar'), st.time, feelOf(s), st.style ? 'Style' : st.file ? time(st.dur) : 'Demo'].map(t => { const e = document.createElement('span'); e.textContent = t; return e; })); };
   function section(pop = true) {
     const s = sec(), n = s.bars * steps(), sub = st.sub; page = Math.min(page, s.bars - 1);
     two = $('view').clientWidth >= 480; $('board').classList.toggle('two', two);
@@ -148,7 +146,7 @@
   // One song at a time: later ones wait their turn.
   let line = Promise.resolve(); const listen = (...a) => line = line.catch(() => { }).then(() => hearing(...a));
   function hearing(x, opts, quietly) {
-    return new Promise((ok, no) => { const id = ++job, w = engine(); w.onerror = no; w.onmessage = e => { if (e.data.id !== id) return; if (e.data.p != null) { if (!quietly) progress(e.data.p < .7 ? 'Listening' : 'Finding the drums', .12 + .86 * e.data.p); } else if (e.data.error) no(e.data.error); else ok(e.data.song); }; w.postMessage({ x, opts, id }, x ? [x.buffer] : []); });
+    return new Promise((ok, no) => { const id = ++job, w = engine(); w.onerror = no; w.onmessage = e => { if (e.data.id !== id) return; if (e.data.p != null) { if (!quietly) progress(e.data.p < .7 ? 'Listening' : 'Finding the drums', .12 + .86 * e.data.p); } else if (e.data.error) no(e.data.error); else ok(e.data.song); }; if (typeof x === 'function') try { x = x(); } catch (e) { return no(e); } w.postMessage({ x, opts, id }, x ? [x.buffer] : []); });
   }
   const late = s => st.sub === 3 ? 0 : s.swing ?? st.swing ?? 0;
   const EAR = 19; // goes up when the converter hears better, so older songs can be offered another listen
@@ -157,7 +155,7 @@
   const decode = async f => new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, E.SR).decodeAudioData(await f.arrayBuffer());
   const mono = buf => { const x = new Float32Array(buf.length); for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += d[i] / buf.numberOfChannels; } return x; };
   const outline = buf => { const x = buf.getChannelData(0), pk = new Float32Array(1200); let top = 0; for (let i = 0; i < x.length; i += 7) { const k = Math.floor(i / x.length * 1200), v = Math.abs(x[i]); if (v > pk[k]) pk[k] = v; if (v > top) top = v; } for (let k = 0; k < 1200; k++) pk[k] /= top || 1; return pk; };
-  const fresh = () => { undo = []; redo = []; clip = null; page = 0; mk = null; grow = 0; };
+  const fresh = () => { for (const k in asked) delete asked[k]; undo = []; redo = []; clip = null; page = 0; mk = null; grow = 0; };
   const isStyle = f => /\.(sty|prs|sst|pcs|bcs|fps)$/i.test(f.name), isSong = f => /\.(mp3|flac)$/i.test(f.name) || /^audio\//.test(f.type);
   // One file opens on the screen. Several are worked through one after the other and wait in the list.
   let queue = [];
@@ -187,7 +185,7 @@
       const buf = await decode(file); if (buf.duration < 8) return back('That song is too short'); if (buf.duration > 2400) return back('That file is over 40 minutes');
       progress('Listening', .1); const song = await listen(mono(buf), await opts()); if (!song || !song.bars.length) return back('No steady beat found');
       clearTimeout(keepT); loading = false; st = record(song, id, file, buf.duration); buffer = buf; peaks = outline(buf); heard = id; fresh();
-      progress('Done', 1); buzz(12); await new Promise(r => setTimeout(r, calm.matches ? 0 : 380)); busy = false; view('edit'); render(); keep(); progress('', 0); mind = song.mind; db.put('files', { id, file, mind });
+      progress('Done', 1); buzz(12); await new Promise(r => setTimeout(r, calm.matches ? 0 : 380)); busy = false; view('edit'); render(); keep(); progress('', 0); mind = song.mind; db.put('files', { id, file, mind }); ahead();
       if (st.clarity < .2) say('This beat is hard to hear', 'Fix timing', () => sheet($('timeS')));
     } catch (e) { console.error(e); heard = null; back(isStyle(file) ? 'Can’t read that style' : 'Can’t open that file'); }
   }
@@ -203,7 +201,7 @@
     const list = (await db.all('songs')).filter(r => good(r.st)).sort((a, b) => a.st.file.localeCompare(b.st.file, undefined, { numeric: true }));
     $('songs').replaceChildren(...list.map(r => { const d = document.createElement('div'), title = r.st.file.replace(/\.[^.]+$/, ''); d.className = 'song' + (st && st.id === r.id ? ' on' : ''); d.innerHTML = '<button class="menu"><i data-icon="Wave"></i><span><b></b><small></small></span></button><button class="round"><i data-icon="Trash"></i></button>'; d.querySelector('b').textContent = title; d.querySelector('small').textContent = r.st.style ? `Style · ${r.st.bpm}` : `${time(r.st.dur)} · ${r.st.bpm}`; d.lastElementChild.setAttribute('aria-label', 'Remove ' + title); draw(d);
       d.firstElementChild.onclick = () => st && st.id === r.id ? $('songS').close() : load(r.st);
-      d.lastElementChild.onclick = async () => { const f = await db.get('files', r.id); if (st && st.id === r.id) { stop(); clearTimeout(keepT); st = null; buffer = peaks = null; try { localStorage.removeItem('beatly'); } catch { } view('start'); } await db.del('songs', r.id); await db.del('files', r.id); $('songS').close(); const left = list.find(q => q !== r); if (!st && left) load(left.st); else songs(); say(title + ' removed', 'Undo', async () => { if (f) await db.put('files', f); await db.put('songs', r); await load(r.st); }); }; return d; }));
+      d.lastElementChild.onclick = async () => { const f = await db.get('files', r.id); if (st && st.id === r.id) { stop(); clearTimeout(keepT); st = null; buffer = peaks = null; try { localStorage.removeItem('beatly'); } catch { } view('start'); } await db.del('songs', r.id); await db.del('files', r.id); await db.del('files', r.id + '#feels'); $('songS').close(); const left = list.find(q => q !== r); if (!st && left) load(left.st); else songs(); say(title + ' removed', 'Undo', async () => { if (f) await db.put('files', f); await db.put('songs', r); await load(r.st); }); }; return d; }));
     for (const q of queue) { if (list.some(r => r.id === q.file.name + '|' + q.file.size && r.st.ear >= EAR)) continue; const d = document.createElement('div'); d.className = 'song wait'; d.innerHTML = '<div class="menu"><i data-icon="Wave"></i><span><b></b><small>Waiting</small></span></div>'; d.querySelector('b').textContent = title(q.file); draw(d); $('songs').append(d); }
     $('saveAll').hidden = list.length < 2; all('.song .menu').forEach(b => { b.title = b.querySelector('b:not(.mini b)')?.textContent || ''; }); return list.length;
   }
@@ -216,9 +214,9 @@
   }
   $('star').onclick = async () => { if (!st) return; const s = sec(); if (!E.ROWS.some(r => has(s, r))) return say('This part is empty'); const g = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), at: Date.now(), name: `${st.file ? title({ name: st.file }) : 'Demo'}, ${TABS[st.tab]}`, meter: st.meter, time: st.time, sub: st.sub, bars: s.bars, grid: clone(s.grid), odd: s.odd && clone(s.odd) }; await db.put('grooves', g); $('star').firstElementChild.innerHTML = Icons.StarOn; again($('star'), 'hit'); setTimeout(() => { $('star').firstElementChild.innerHTML = Icons.Star; }, 900); await grooves(); say('Beat kept'); };
   async function retime(o) {
-    if (busy || !buffer) return; const was = !!playing, before = clone(st); stop(); busy = true; all('#feel button,#beats button,#half,#dbl,#earlier,#later').forEach(b => { b.disabled = true; }); shown = 0; progress('', .05);
-    try { const cold = heard !== st.id; heard = st.id; const song = await listen(cold ? mono(buffer) : null, { bpm: st.tracked, sub: st.mixed ? undefined : st.sub, own: !st.forced, time: st.time, shift: st.shift, ...o }); if (!song || !song.bars.length) say('That doesn’t fit this song'); else { put(song); if (o.own === false) st.forced = true; else if (o.own) delete st.forced; mind = song.mind; db.get('files', st.id).then(f => f && db.put('files', { ...f, mind: song.mind })); undo = []; redo = []; render(); keep(); if (was) start(); say(o.own && !st.mixed ? 'This song has one feel' : 'Timing changed', 'Undo', () => { stop(); st = before; render(); keep(); }); } } catch (e) { console.error(e); say('That doesn’t fit this song'); }
-    busy = false; progress('', 0); all('#feel button,#beats button,#half,#dbl,#earlier,#later').forEach(b => { b.disabled = b.dataset.sub && st.unit !== 1; });
+    if (busy || !buffer) return; const was = !!playing, before = clone(st), kept = 'own' in o ? [] : locks(); stop(); busy = true; all('#feel button,#beats button,#half,#dbl,#earlier,#later').forEach(b => { b.disabled = true; }); shown = 0; progress('', .05);
+    try { const cold = heard !== st.id; heard = st.id; const song = await listen(cold ? mono(buffer) : null, { bpm: st.tracked, sub: st.mixed ? undefined : st.sub, own: !st.forced, time: st.time, shift: st.shift, ...o }); if (!song || !song.bars.length) say('That doesn’t fit this song'); else { put(song); await Promise.all([...new Set(kept.map(l => l[1]))].map(inFeel)); keepFeel(kept); if (o.own === false) st.forced = true; else if (o.own) delete st.forced; mind = song.mind; db.get('files', st.id).then(f => f && db.put('files', { ...f, mind: song.mind })); undo = []; redo = []; render(); keep(); if (was) start(); say(o.own && !st.mixed ? 'This song has one feel' : 'Timing changed', 'Undo', () => { stop(); st = before; render(); keep(); }); } } catch (e) { console.error(e); say('That doesn’t fit this song'); }
+    busy = false; progress('', 0); all('#feel button,#beats button,#half,#dbl,#earlier,#later').forEach(b => { b.disabled = b.dataset.sub && st.unit !== 1; }); ahead();
   }
 
   // ---------- sound ----------
@@ -347,7 +345,7 @@
   /* ---------- the drummer ----------
      Exact is the song's own beat. Creative is the same beat played by a skilled drummer. Each keeps its own edits: `exact` holds
      the song's while the creative one shows, and `kept` holds the creative one while the song's shows. */
-  const perform = () => BeatDrummer.play(st.exact, st), sum = l => { let h = 7; for (const k in l) for (const r of E.ROWS) for (const v of l[k].grid[r] || []) h = (h * 31 + v) % 2147483647; for (const k in l) for (const c of l[k].odd ? JSON.stringify(l[k].odd) : '') h = (h * 31 + c.charCodeAt(0)) % 2147483647; return h; };
+  const perform = () => { const l = whole({ sections: BeatDrummer.play(st.exact, st) }).sections; for (const k in l) { delete l[k].before; if (st.exact[k].lock) even(l[k], l[k].lock = st.exact[k].lock); } return l; }, sum = l => { let h = 7; for (const k in l) for (const r of E.ROWS) for (const v of l[k].grid[r] || []) h = (h * 31 + v) % 2147483647; for (const k in l) for (const c of l[k].odd ? JSON.stringify(l[k].odd) : '') h = (h * 31 + c.charCodeAt(0)) % 2147483647; return h; };
   function drummer(free) {
     if (!!st.free === free || st.style) return; const mine = st.sections;
     if (free) { const id = sum(mine), old = st.kept; st.exact = mine; st.sections = old && old.of === id ? old.sections : perform(); delete st.kept; } else { st.kept = { of: sum(st.exact), sections: mine }; st.sections = st.exact; delete st.exact; }
@@ -360,8 +358,8 @@
   // ---------- drawing beats by hand ----------
   const mark = () => { undo.push({ tab: st.tab, s: clone(sec()) }); touch(st.tab); if (undo.length > 200) undo.shift(); redo = []; };
   const touch = (...tabs) => { if (st.style) st.changed = [...new Set([...(st.changed || []), ...tabs])]; };
-  const markAll = () => { undo.push({ tab: st.tab, whole: clone(st.sections) }); redo = []; };
-  const swap = (a, b) => { const u = a.pop(); if (!u) return; if ('level' in u) { b.push({ level: st.level }); st.level = u.level; if (!u.level) delete st.level; faders(); buttons(); return keep(); } if (u.whole) { b.push({ tab: st.tab, whole: clone(st.sections) }); st.sections = u.whole; st.tab = u.tab; section(); carry(); return keep(); } b.push({ tab: u.tab, s: clone(st.sections[u.tab]) }); const same = u.tab === st.tab && u.s.bars === sec().bars && u.s.from === sec().from, was = same && sec().grid, was2 = JSON.stringify(sec().odd); if (was) for (const r of E.ROWS) u.s.grid[r].forEach((v, i) => { if (!v !== !was[r][i]) teach(r, i, v); }); st.tab = u.tab; st.sections[u.tab] = u.s; touch(u.tab); if (same && was2 === JSON.stringify(sec().odd)) { all('.cell').forEach(paint); buttons(); } else if (same) section(false); else { section(); carry(); } keep(); };
+  const every = () => ({ tab: st.tab, whole: clone(st.sections), ...(st.exact ? { exact: clone(st.exact) } : {}) }), markAll = () => { undo.push(every()); redo = []; };
+  const swap = (a, b) => { const u = a.pop(); if (!u) return; if ('level' in u) { b.push({ level: st.level }); st.level = u.level; if (!u.level) delete st.level; faders(); buttons(); return keep(); } if (u.whole) { b.push(every()); st.sections = u.whole; if (u.exact && st.exact) st.exact = u.exact; st.tab = u.tab; section(); carry(); return keep(); } b.push({ tab: u.tab, s: clone(st.sections[u.tab]) }); const same = u.tab === st.tab && u.s.bars === sec().bars && u.s.from === sec().from, was = same && sec().grid, was2 = JSON.stringify(sec().odd); if (was) for (const r of E.ROWS) u.s.grid[r].forEach((v, i) => { if (!v !== !was[r][i]) teach(r, i, v); }); st.tab = u.tab; st.sections[u.tab] = u.s; touch(u.tab); if (same && was2 === JSON.stringify(sec().odd)) { all('.cell').forEach(paint); buttons(); } else if (same) section(false); else { section(); carry(); } keep(); };
   // Changing a step, or stepping past it, settles it.
   const settle = (r, i) => { const l = sec().doubt?.[r]; if (l && l.includes(+i)) { sec().doubt[r] = l.filter(k => k !== +i); if (!sec().doubt[r].length) delete sec().doubt[r]; } };
   const set = (c, v) => { if (c.dataset.b != null) { oddOf(c)[c.dataset.k] = v; return paint(c); } settle(c.dataset.r, c.dataset.i); const g = sec().grid[c.dataset.r]; if (g[c.dataset.i] === v) return; if (!g[c.dataset.i] !== !v) teach(c.dataset.r, +c.dataset.i, v); g[c.dataset.i] = v; paint(c); };
@@ -415,11 +413,11 @@
   $('tabs').onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; const b = document.querySelector(`[data-tab="${KEYS[(KEYS.indexOf(st.tab) + d + KEYS.length) % KEYS.length]}"]`); b.click(); b.focus(); };
   $('pages').onclick = e => { const b = e.target.closest('[data-page]'); if (b) { touched = performance.now(); turn(+b.dataset.page); } };
   $('mode').onclick = e => { const b = e.target.closest('[data-mode]'); if (!b) return; mode = b.dataset.mode; press($('mode'), q => q === b); carry(); };
-  const takeFrom = i => { const s = sec(), from = clamp(i, 0, Math.max(0, st.bars.length - s.bars)); st.sections[st.tab] = { ...E.piece({ bars: st.bars, steps: steps() }, from, s.bars), bars: s.bars, from, used: s.bars, origin: 'song' }; lined(sec()); seat(st.tab); section(); carry(); keep(); };
+  const takeFrom = i => { const s = sec(), from = clamp(i, 0, Math.max(0, st.bars.length - s.bars)); st.sections[st.tab] = { ...E.piece({ bars: st.bars, steps: steps() }, from, s.bars), bars: s.bars, from, used: s.bars, origin: 'song' }; lined(sec()); seat(st.tab); keepFeel([[st.tab, s.lock]]); section(); carry(); keep(); };
   const move = d => { mark(); const s = sec(); takeFrom(s.origin === 'song' ? s.from + d : s.from); }; 
   // Another intro, fill, beat or ending from the same song.
   const swaps = () => st.swaps?.[{ M: 'main', B: 'brk', I: 'intro', E: 'ending', F: 'fill' }[st.tab === 'Fill In BA' ? 'B' : st.tab[0]]] || [], played2 = s => E.ROWS.map(r => Object.entries(s.odd?.[r] || {}).filter(([, l]) => l.some((v, k) => v && k)).join('|')).join(), first = (s, r, i) => s.grid[r]?.[i] || (i % st.sub ? 0 : s.odd?.[r]?.[i / st.sub]?.[0]), same = (a, b) => a.bars === b.bars && played2(a) === played2(b) && E.ROWS.every(r => a.grid[r].every((v, i) => !first(a, r, i) === !first(b, r, i)));
-  $('swap').onclick = () => { const l = swaps(), s = sec(); if (!l.length) return; let at = l.findIndex(o => same(o, s)); if (at < 0) at = l.findIndex(o => o.from === s.from && o.bars === s.bars); const next = l.slice(at + 1).concat(l.slice(0, at + 1)).find(o => !same(o, s)); again($('swap'), 'turn'); if (!next) return say('This is the only one'); mark(); st.sections[st.tab] = lined(whole({ sections: { a: clone(next) } }).sections.a); seat(st.tab); page = 0; section(); carry(); done(); };
+  $('swap').onclick = () => { const l = swaps(), s = sec(); if (!l.length) return; let at = l.findIndex(o => same(o, s)); if (at < 0) at = l.findIndex(o => o.from === s.from && o.bars === s.bars); const next = l.slice(at + 1).concat(l.slice(0, at + 1)).find(o => !same(o, s)); again($('swap'), 'turn'); if (!next) return say('This is the only one'); mark(); st.sections[st.tab] = lined(whole({ sections: { a: clone(next) } }).sections.a); seat(st.tab); keepFeel([[st.tab, s.lock]]); page = 0; section(); carry(); done(); };
   $('prev').onclick = () => move(-1); $('next').onclick = () => move(1);
   // Tap or drag along the song to take the drums from there.
   let scrub = false; const barAt = e => st.bars.findIndex(b => (e.clientX - $('wave').getBoundingClientRect().left) / $('wave').clientWidth * st.dur < b.t1), aim = e => { const i = barAt(e); if (i >= 0 && (sec().from !== i || sec().origin !== 'song')) takeFrom(i); };
@@ -468,36 +466,56 @@
     for (const k of into) { const s = st.sections[k]; for (const r of l) { lay(s, r, from); if (s.doubt) delete s.doubt[r]; } s.edited = true; touch(k); }
     $('copyS').close(); done(); voices(); const mine = undo[undo.length - 1]; say(`${copying.one ? NAMES[copying.r] : 'All drums'} copied to ${n > 1 ? n + ' parts' : TABS[only]}`, 'Undo', () => undo[undo.length - 1] === mine ? swap(undo, redo) : say('Use undo to go back step by step'));
   };
-  /* The feel of each part. A part as BeatLy heard it is listened to again at the same place in the song, so its hits land
-     where the band plays them. One that was edited, or isn't from the song, keeps its pattern, moved to the nearest steps. */
-  const wantFeel = {}, PAIRS = ['Main A', 'Fill In AA', 'Main B', 'Fill In BB', 'Main C', 'Fill In CC', 'Main D', 'Fill In DD', 'Intro A', 'Ending A', 'Fill In BA'], feelNow = k => ({ Straight: 4, Triplet: 3 })[feelOf(st.sections[k])] || 0;
+  /* The feel of each part. It stays until it is changed again, whatever happens to the other parts. A part as BeatLy heard it
+     takes the same place from the song heard in that feel, so its hits land where the band plays them; one that was edited, or
+     made, keeps its pattern on the nearest steps. The version from before is kept, so changing back brings back exactly that. */
+  const NOTE = { Straight: 4, Triplet: 3 }, feelNow = k => NOTE[feelOf(st.sections[k])] || 0, print = s => JSON.stringify([s.grid, s.odd || {}]), bare = s => { const q = clone(s); delete q.before; return q; };
+  const heardPart = k => { const s = (st.exact || st.sections)[k]; return st.id && !st.style && s.origin === 'song' && !s.edited && !st.sections[k].edited; }, before = (k, n) => { const s = (st.exact || st.sections)[k], old = s.before; return old && old.n === n && old.of === print(s) ? old.s : null; };
+  // The song heard in one feel throughout, on the same bars. It is worked out once, soon after the song, and kept with it.
+  let alts = {}; const altKey = () => [EAR, st.id, st.tracked, st.time, st.shift].join('|'), altsNow = () => { const key = altKey(); if (alts.key !== key) alts = { key, got: {}, wait: {} }; return alts; };
+  function inFeel(n) {
+    const a = altsNow(), mine = st, id = st.id, opts = { bpm: st.tracked, sub: n, own: false, time: st.time, shift: st.shift };
+    return a.wait[n] = a.wait[n] || (async () => {
+      const old = await db.get('files', id + '#feels'); if (old && old.key === a.key && old[n]) return a.got[n] = old[n]; while (loading && st === mine) await new Promise(r => setTimeout(r, 200));
+      const song = await listen(() => { if (st !== mine || altsNow() !== a) throw Error('another song'); const cold = heard !== id; heard = id; return cold ? mono(buffer) : null; }, opts, true); if (!song || song.sub !== n || song.meter !== mine.meter) throw Error('no such feel');
+      a.got[n] = { steps: song.steps, bars: pack(song), sections: song.sections }; const now = await db.get('files', id + '#feels'); db.put('files', { ...(now && now.key === a.key ? now : {}), id: id + '#feels', key: a.key, [n]: a.got[n] }); return a.got[n];
+    })().catch(e => { console.warn(e); delete a.wait[n]; return null; });
+  }
+  const ahead = () => { if (st.id && !st.style && st.unit === 1 && buffer && heard === st.id) for (const n of [3, 4]) if (n !== st.sub || st.mixed) inFeel(n); };
+  function fitted(k, n) {
+    const song = altsNow().got[n], s = (st.exact || st.sections)[k], t = st.bars[s.from]?.t0; if (!song || t == null) return null;
+    const near = i => Math.abs((song.bars[i]?.t0 ?? 1e9) - t), at = song.bars.reduce((b, _, i) => near(i) < near(b) ? i : b, 0), own = song.sections[k], full = own && own.origin === 'song' && own.bars === s.bars && own.from === at; if (near(at) > .25) return null;
+    let made = clone({ ...bare(s), ...(full ? own : E.piece(song, at, s.bars)), bars: s.bars, from: s.from, origin: 'song' }); delete made.doubt; if (!full || !own.odd) delete made.odd;
+    made = whole({ sections: { made } }).sections.made; if (n !== st.sub) made = E.recast(made, n, st.sub); return E.ROWS.some(r => has(made, r)) ? even(made, n) : null;
+  }
+  function lock(k, n) {
+    const l = st.exact || st.sections, s = l[k], old = before(k, n), was = NOTE[feelOf(s)] || 0, now = old ? clone(old) : heardPart(k) && fitted(k, n) || even(bare(s), n);
+    now.feel = now.lock = n; now.before = { n: was, of: print(now), s: bare(s) }; l[k] = now; if (st.exact) st.sections[k] = perform()[k]; touch(k);
+  }
+  const asked = {}; async function setFeels(want) {
+    if (busy || !want.length) return; const mine = st; for (const [k, n] of want) asked[k] = n; feelLit();
+    const need = [...new Set(want.filter(([k, n]) => heardPart(k) && !before(k, n) && !altsNow().got[n]).map(w => w[1]))];
+    if (need.length) { say(`Listening for ${need.length > 1 ? 'both feels' : need[0] === 3 ? 'triplets' : 'straight'}…`); progress('', .3); await Promise.all(need.map(inFeel)); progress('', 0); }
+    const go = want.filter(([k, n]) => asked[k] === n); for (const [k] of go) delete asked[k]; if (st !== mine || busy) return feelLit(); const real = go.filter(([k, n]) => st.sections[k] && n !== feelNow(k)); if (!real.length) return feelLit();
+    markAll(); for (const [k, n] of real) lock(k, n); section(false); carry(); buttons(); label(); voices(); keep();
+    const at = undo[undo.length - 1], l = real.map(([k]) => TABS[k]), n = real[0][1]; say(`${l.length > 2 ? l.length + ' parts' : l.join(' and ')} ${real.every(w => w[1] === n) ? n === 3 ? 'in triplets' : 'straight' : 'set'}`, 'Undo', () => undo[undo.length - 1] === at ? swap(undo, redo) : say('Use undo to go back step by step'));
+  }
+  const feelLit = () => press($('feel'), b => +b.dataset.sub === (asked[st.tab] ?? feelNow(st.tab)));
+  // Another place in the song, or another speed, keeps the feel a part was given.
+  const keepFeel = l => { for (const [k, n] of l) if (n && st.sections[k]) lock(k, n); };
+  const locks = () => Object.keys(st.sections).map(k => [k, st.sections[k].lock]).filter(l => l[1]);
+  const wantFeel = {}, PAIRS = ['Main A', 'Fill In AA', 'Main B', 'Fill In BB', 'Main C', 'Fill In CC', 'Main D', 'Fill In DD', 'Intro A', 'Ending A', 'Fill In BA'];
   const feelShow = () => { all('#feelParts .tray').forEach(t => press(t, b => +b.dataset.n === (wantFeel[t.dataset.k] ?? feelNow(t.dataset.k)))); $('feelGo').disabled = !Object.keys(wantFeel).length; };
   $('byPart').onclick = () => {
     if (busy) return; for (const k in wantFeel) delete wantFeel[k];
-    $('feelParts').innerHTML = PAIRS.filter(k => st.sections[k]).map(k => `<div><span>${TABS[k]}</span><div class="tray" data-k="${k}" role="group" aria-label="${TABS[k]}"><button data-n="4">Straight</button><button data-n="3">Triplet</button></div></div>`).join(''); $('timeS').close(); $('feelS').showModal(); feelShow();
+    $('feelParts').innerHTML = PAIRS.filter(k => st.sections[k]).map(k => `<div><span>${TABS[k]}</span><div class="tray" data-k="${k}" role="group" aria-label="${TABS[k]}"><button data-n="4">Straight</button><button data-n="3">Triplet</button></div></div>`).join(''); $('feelHeard').hidden = !!st.style || !buffer; $('timeS').close(); $('feelS').showModal(); feelShow();
   };
   $('feelParts').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const k = b.parentElement.dataset.k, n = +b.dataset.n; if (n === feelNow(k)) delete wantFeel[k]; else wantFeel[k] = n; feelShow(); };
-  $('feelGo').onclick = async () => {
-    const want = Object.entries(wantFeel), asHeard = k => { const s = (st.exact || st.sections)[k]; return buffer && !st.style && s.origin === 'song' && !s.edited && !st.sections[k].edited; }, songs = {}, mine = st; $('feelS').close(); if (!want.length || busy) return;
-    const sizes = new Set(want.filter(([k]) => asHeard(k)).map(([, n]) => n));
-    if (sizes.size) {
-      busy = true; $('byPart').disabled = true; shown = 0; progress('', .05); const cold = heard !== st.id; heard = st.id;
-      try { let x = cold ? mono(buffer) : null; for (const n of sizes) { songs[n] = await listen(x, { bpm: st.tracked, sub: n, own: false, time: st.time, shift: st.shift }); x = null; } } catch (e) { console.error(e); }
-      busy = false; progress('', 0); $('byPart').disabled = false; if (st !== mine) return;
-    }
-    markAll();
-    for (const [k, n] of want) {
-      const s = (st.exact || st.sections)[k], song = asHeard(k) && songs[n], t = st.bars[s.from]?.t0; let made = null;
-      if (song && song.sub === n && song.meter === st.meter && t != null) {
-        const near = i => Math.abs((song.bars[i]?.t0 ?? 1e9) - t), at = song.bars.reduce((b, _, i) => near(i) < near(b) ? i : b, 0), own = song.sections[k], full = own && own.origin === 'song' && own.bars === s.bars && own.from === at;
-        if (near(at) < .25) { made = { ...s, ...(full ? own : E.piece({ bars: song.bars, steps: song.steps }, at, s.bars)), bars: s.bars, from: s.from, origin: 'song' }; delete made.doubt; if (!full || !own.odd) delete made.odd; made = whole({ sections: { made } }).sections.made; if (n !== st.sub) made = E.recast(made, n, st.sub); if (!E.ROWS.some(r => has(made, r))) made = null; }
-      }
-      st.sections[k] = even(made || clone(st.sections[k]), n); if (made) { const tab = st.tab; seat(k); st.tab = tab; } touch(k);
-    }
-    section(); carry(); done(); voices(); const at = undo[undo.length - 1], l = want.map(([k]) => TABS[k]); say(`${l.length > 3 ? l.length + ' parts' : l.join(', ')} set`, 'Undo', () => undo[undo.length - 1] === at ? swap(undo, redo) : say('Use undo to go back step by step'));
-  };
+  $('feelGo').onclick = () => { $('feelS').close(); setFeels(Object.entries(wantFeel)); };
+  $('feelHeard').onclick = () => { $('feelS').close(); retime({ sub: undefined, own: true }); };
+  $('feel').onclick = e => { const b = e.target.closest('[data-sub]'); if (b && +b.dataset.sub !== (asked[st.tab] ?? feelNow(st.tab))) setFeels([[st.tab, +b.dataset.sub]]); };
   // Switches one beat of one drum, or all of its beats here, between straight and triplet.
-  addEventListener('beatly-feel', e => { const { r, b, n } = e.detail, s = sec(); mark(); if (b === 'part') even(s, n); else for (const at of typeof b === 'number' ? [b] : Array.from({ length: s.bars * st.meter }, (_, i) => i)) E.turn(s, r, at, n, st.sub); section(false); done(); });
+  addEventListener('beatly-feel', e => { const { r, b, n } = e.detail, s = sec(); if (b === 'part') return setFeels([[st.tab, n]]); mark(); for (const at of typeof b === 'number' ? [b] : Array.from({ length: s.bars * st.meter }, (_, i) => i)) E.turn(s, r, at, n, st.sub); section(false); done(); });
   $('view').addEventListener('contextmenu', e => { const c = e.target.closest('.cell'); if (!c || g || !feels()) return; e.feel = { hit: valueOf(c) && c, r: c.dataset.r, b: Math.floor(placeOf(c) + .001), n: c.dataset.b == null ? st.sub : oddOf(c).length }; });
   addEventListener('beatly-drum', e => { const { what, r } = e.detail; if (!st) return; if (what === 'change') changeList(r); if (what === 'copy') copyList(r); if (what === 'sound') { changing = r; $('otherSound').click(); } });
   $('copy').onclick = () => { clip = clone({ grid: sec().grid, bars: sec().bars, odd: sec().odd }); buttons(); $('moreS').close(); say(TABS[st.tab] + ' copied'); };
@@ -508,7 +526,6 @@
   for (const t of ['dragover', 'dragleave', 'drop']) addEventListener(t, e => { e.preventDefault(); document.body.classList.toggle('drag', t === 'dragover'); if (t === 'drop') openAll([...e.dataTransfer.files]); });
   $('toTime').onclick = () => buffer ? sheet($('timeS')) : loading ? say('Still loading the song') : say('Open the song first', 'Open', pickFile); $('toMore').onclick = () => sheet($('moreS')); $('toSave').onclick = () => { label(); sheet($('saveS')); };
   $('half').onclick = () => retime({ bpm: Math.max(40, st.tracked / 2), shift: 0 }); $('dbl').onclick = () => retime({ bpm: Math.min(260, st.tracked * 2), shift: 0 });
-  $('feel').onclick = e => { const b = e.target.closest('[data-sub]'); if (b && !busy && +b.dataset.sub !== songFeel()) { press($('feel'), q => q === b); retime(+b.dataset.sub ? { sub: +b.dataset.sub, own: false } : { sub: undefined, own: true }); } };
   // In 6/8 and 9/8 the beat is three eighths long, so a song counted in quarters is counted again at two thirds of the speed.
   const count = d => { const l = Object.keys(E.TIMES), time = l[(l.indexOf(st.time) + d + l.length) % l.length], long = t => /^[69]\/8/.test(t); again($('sign'), d > 0 ? 'down' : 'up'); const was = long(st.time), now = long(time), o = { time, shift: 0 }; if (now && !was) { st.before = [st.tracked, st.unit === 1 ? st.sub : 4]; if (st.sub !== 3) o.bpm = st.tracked * 2 / 3; o.sub = 6; } else if (was && !now) { if (st.before) [o.bpm, o.sub] = st.before; else o.sub = 3; } else if (!now) o.sub = st.unit === 1 ? st.sub : 4; retime(o); };
   $('timeDn').onclick = () => count(-1); $('timeUp').onclick = () => count(1);
