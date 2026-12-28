@@ -78,7 +78,7 @@
   function render(pop = true) {
     $('title').textContent = st.file ? st.file.replace(/\.[^.]+$/, '') : 'Demo'; tempo(); $('name').value = st.name; label();
     $('again').hidden = !!buffer || !!st.style; $('band').hidden = !!st.style; $('right').classList.toggle('styled', !!st.style); $('again').lastElementChild.textContent = st.file ? (loading ? 'Loading song' : 'Reopen song') : 'Open song or style'; $('again').disabled = loading; $('wave').style.visibility = buffer ? '' : 'hidden';
-    press($('feel'), b => +b.dataset.sub === (st.mixed ? 0 : st.sub)); all('#feel button').forEach(b => { b.disabled = st.unit !== 1; }); $('sign').textContent = st.time; $('vol').textContent = volume(st); $('found').textContent = st.found || st.bpm; const m = st.shift > st.meter ? st.shift - st.meter * 2 : st.shift; $('moved').textContent = m ? (m > 0 ? '+' : '−') + Math.abs(m) / 2 : '0';
+    press($('feel'), b => +b.dataset.sub === songFeel()); $('byPart').disabled = st.unit !== 1; all('#feel button').forEach(b => { b.disabled = st.unit !== 1; }); $('sign').textContent = st.time; $('vol').textContent = volume(st); $('found').textContent = st.found || st.bpm; const m = st.shift > st.meter ? st.shift - st.meter * 2 : st.shift; $('moved').textContent = m ? (m > 0 ? '+' : '−') + Math.abs(m) / 2 : '0';
     voices(); section(pop); speeds();
   }
   // Under the song: how fast the band plays, part by part. A tap plays the style at that speed.
@@ -92,8 +92,14 @@
   const placed = () => { const p = songPart(), l = st.tempos || []; [...$('pace').children].forEach((b, i) => b.classList.toggle('on', l.length > 1 && !!p && p.t0 >= (i ? l[i].t0 : 0) - .1 && (i + 1 === l.length || p.t0 < l[i + 1].t0 - .1))); };
   const tempo = () => { $('meta').textContent = st.style ? 'Style' : st.file ? time(st.dur) : st.bars.length ? '' : 'No song yet'; $('bpm').textContent = st.bpm; };
   // A part's own feel, which can differ from the song's, or both when its drums mix them. Hits on the beat fit either.
-  const feelOf = s => { const own = st.sub === 4 ? 'Straight' : 'Triplet', main = E.ROWS.some(r => s.grid[r].some((v, i) => v && i % st.sub)), l = Object.values(s.odd || {}).flatMap(o => Object.values(o)).filter(o => o.some((v, k) => v && k)).map(o => o.length === 4 ? 'Straight' : 'Triplet'), all = new Set(main || !l.length ? [own, ...l] : l); return all.size > 1 ? 'Straight and triplet' : [...all][0]; };
-  const status = () => { const s = sec(); $('stat').replaceChildren(...[TABS[st.tab], s.bars + (s.bars > 1 ? ' bars' : ' bar'), st.time, feelOf(s), st.style ? 'Style' : st.file ? time(st.dur) : 'Demo'].map(t => { const e = document.createElement('span'); e.textContent = t; return e; })); };
+  const feelOf = (s, q = st) => { const own = q.sub === 4 ? 'Straight' : 'Triplet', main = E.ROWS.some(r => s.grid[r].some((v, i) => v && i % q.sub)), l = Object.values(s.odd || {}).flatMap(o => Object.values(o)).filter(o => o.some((v, k) => v && k)).map(o => o.length === 4 ? 'Straight' : 'Triplet'), all = new Set(main ? [own, ...l] : l.length ? l : [s.feel ? s.feel === 4 ? 'Straight' : 'Triplet' : own]); return all.size > 1 ? 'Straight and triplet' : [...all][0]; };
+  // The whole song's: both when some parts are straight and others triplet, whether BeatLy heard that or it was chosen.
+  const songFeel = () => { const l = [...new Set(Object.values(st.sections).map(s => feelOf(s)).filter(f => !/ and /.test(f)))]; return l.length === 1 ? st.sub > 4 ? st.sub : l[0] === 'Straight' ? 4 : 3 : 0; };
+  // Gives every beat of a part the same feel, on empty rows too, so new hits land on it.
+  const even = (s, n, q = st) => { for (const r of E.ROWS) for (let b = 0; b < s.bars * q.meter; b++) if (n !== 3 || s.odd?.[r]?.[b]?.length !== 6) E.turn(s, r, b, n, q.sub); s.feel = n; return s; };
+  const lined = (s, q = st) => { const n = { Straight: 4, Triplet: 3 }[feelOf(s, q)]; return n && n !== q.sub && q.unit === 1 ? even(s, n, q) : s; };
+  const lineAll = q => { for (const k in q.sections) lined(q.sections[k], q); return q; };
+  const status = () => { const s = sec(); press($('feel'), b => +b.dataset.sub === songFeel()); $('stat').replaceChildren(...[TABS[st.tab], s.bars + (s.bars > 1 ? ' bars' : ' bar'), st.time, feelOf(s), st.style ? 'Style' : st.file ? time(st.dur) : 'Demo'].map(t => { const e = document.createElement('span'); e.textContent = t; return e; })); };
   function section(pop = true) {
     const s = sec(), n = s.bars * steps(), sub = st.sub; page = Math.min(page, s.bars - 1);
     two = $('view').clientWidth >= 480; $('board').classList.toggle('two', two);
@@ -102,7 +108,7 @@
     // Twelve columns to a beat, so a drum can have four, three or six cells in it while its neighbours have others.
     let html = ''; const cell = (r, row, n, k, what, x) => `<button class="cell" data-r="${r}" ${what} tabindex="-1" style="--x:${x};grid-row:${row + 2};grid-column:${k * 12 / n + 1}/span ${12 / n}"></button>`;
     for (let b = 0; b < s.bars; b++) { html += '<div class="barp">'; for (let q = 0; q < st.meter; q++) { const at = b * st.meter + q; html += '<div class="beat">'; R.forEach((r, row) => { const odd = s.odd?.[r]?.[at]; if (odd) odd.forEach((_, k) => { html += cell(r, row, odd.length, k, `data-b="${at}" data-k="${k}"`, Math.round((at + k / odd.length) * sub)); }); else for (let k = 0; k < sub; k++) html += cell(r, row, sub, k, `data-i="${at * sub + k}"`, at * sub + k); }); html += '</div>'; } html += '</div>'; }
-    const t = $('track'); t.innerHTML = html + '<div id="head"></div>'; t.classList.toggle('single', s.bars === 1); cells = {}; odds = []; for (const r of R) cells[r] = []; all('.cell', t).forEach(c => { if (c.dataset.b == null) cells[c.dataset.r][c.dataset.i] = c; else { c.classList.add('odd'); odds.push(c); } paint(c); }); t.querySelector('.cell').tabIndex = 0;
+    const t = $('track'); t.innerHTML = html + '<div id="head"></div>'; t.classList.toggle('single', s.bars === 1); cells = {}; odds = []; for (const r of R) cells[r] = []; all('.cell', t).forEach(c => { if (c.dataset.b == null) cells[c.dataset.r][c.dataset.i] = c; else { c.classList.add('odd'); odds.push(c); } paint(c); }); t.classList.toggle('even', !!odds.length && !t.querySelector('.cell:not(.odd)')); t.querySelector('.cell').tabIndex = 0;
     if (pop) again(t, 'pop'); else t.classList.remove('pop');
     $('pages').className = 'tray' + (s.bars === 1 ? ' one' : s.bars > 2 ? ' many' : ''); $('pages').style.setProperty('--n', s.bars); $('pages').innerHTML = Array.from({ length: s.bars }, (_, i) => `<button data-page="${i}">Bar ${i + 1}</button>`).join(''); turn(page); measure();
     const src = s.origin === 'song' && st.bars.length; $('origin').textContent = src ? 'Bar ' + (s.from + 1) : st.style ? 'Style' : st.file ? 'Added' : 'Demo'; $('origin').classList.toggle('alone', !st.bars.length); $('prev').hidden = $('next').hidden = !st.bars.length; $('swap').hidden = !swaps().length; $('prev').disabled = src && s.from <= 0; $('next').disabled = s.from >= st.bars.length - s.bars;
@@ -146,7 +152,7 @@
   }
   const late = s => st.sub === 3 ? 0 : s.swing ?? st.swing ?? 0;
   const EAR = 19; // goes up when the converter hears better, so older songs can be offered another listen
-  const put = song => { Object.assign(st, facts(song)); delete st.kept; if (st.free) { st.exact = st.sections; st.sections = perform(); } }, facts = song => ({ ear: EAR, found: Math.round(song.bpm), bpm: Math.round(song.bpm), tempos: song.tempos.map(q => ({ t0: q.t0, t1: q.t1, bpm: Math.round(q.bpm), held: q.held })), sub: song.sub, mixed: song.mixed, meter: song.meter, unit: song.unit, time: song.time, swing: song.swing, swaps: song.swaps, shift: song.shift, tracked: song.tracked, clarity: song.clarity, bars: pack(song), detail: song.detail, sections: song.sections });
+  const put = song => { Object.assign(st, facts(song)); delete st.kept; if (!st.free) lineAll(st); if (st.free) { st.exact = st.sections; st.sections = perform(); } }, facts = song => ({ ear: EAR, found: Math.round(song.bpm), bpm: Math.round(song.bpm), tempos: song.tempos.map(q => ({ t0: q.t0, t1: q.t1, bpm: Math.round(q.bpm), held: q.held })), sub: song.sub, mixed: song.mixed, meter: song.meter, unit: song.unit, time: song.time, swing: song.swing, swaps: song.swaps, shift: song.shift, tracked: song.tracked, clarity: song.clarity, bars: pack(song), detail: song.detail, sections: song.sections });
   const pickFile = () => { ready(); all('dialog[open]').forEach(d => d.close()); $('file').click(); };
   const decode = async f => new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, E.SR).decodeAudioData(await f.arrayBuffer());
   const mono = buf => { const x = new Float32Array(buf.length); for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += d[i] / buf.numberOfChannels; } return x; };
@@ -169,7 +175,7 @@
   }
   // The keyboard shows 24 letters. A longer "Artist - Song" keeps the song, cut between words.
   const shortName = t => { t = Y.plain(t, 200).trim(); if (t.length > 24 && / - /.test(t)) t = t.split(' - ').pop().trim() || t; if (t.length > 24) { const c = t.slice(0, 25).replace(/\s+\S*$/, ''); t = c.length <= 24 ? c : t.slice(0, 24); } return t || 'My style'; };
-  const title = file => file.name.replace(/\.[^.]+$/, ''), opts = async () => ({ fixes: (await db.all('fixes')).filter(f => f.model === BeatModel.id).sort((a, b) => b.at - a.at).slice(0, 600) }), record = (song, id, file, dur) => Object.assign(example(), facts(song), { kit: song.sounds.kit, sounds: { ...song.sounds.notes }, match: { kit: song.sounds.kit, notes: song.sounds.notes, heard: song.sounds.heard } }, { id, file: file.name, dur, name: shortName(title(file)), tab: 'Main B' });
+  const title = file => file.name.replace(/\.[^.]+$/, ''), opts = async () => ({ fixes: (await db.all('fixes')).filter(f => f.model === BeatModel.id).sort((a, b) => b.at - a.at).slice(0, 600) }), record = (song, id, file, dur) => lineAll(Object.assign(example(), facts(song), { kit: song.sounds.kit, sounds: { ...song.sounds.notes }, match: { kit: song.sounds.kit, notes: song.sounds.notes, heard: song.sounds.heard } }, { id, file: file.name, dur, name: shortName(title(file)), tab: 'Main B' }));
   // A style keeps everything but its drums: bass, chords and settings stay in the file and are saved back as they were.
   async function fromStyle(file, id) { const s = BeatOpen.read(await file.arrayBuffer()), sections = {}; for (const k of KEYS) if (s.sections[k]) sections[k] = s.sections[k]; const tab = ['Main B', 'Main A', ...KEYS].find(k => sections[k]); if (!tab) throw Error('no parts'); return { ...example(), ear: EAR, id, style: true, file: file.name, dur: 0, name: Y.plain(title(file), 24) || 'My style', bpm: s.bpm, found: s.bpm, tracked: s.bpm, kit: s.kit, kit2: s.kit2, sub: s.sub, meter: s.meter, unit: s.unit, time: s.time, volume: s.volume, part: s.part, sounds: s.sounds, bars: [], sections, tab, changed: [] }; }
   async function open(file, over) {
@@ -409,11 +415,11 @@
   $('tabs').onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; const b = document.querySelector(`[data-tab="${KEYS[(KEYS.indexOf(st.tab) + d + KEYS.length) % KEYS.length]}"]`); b.click(); b.focus(); };
   $('pages').onclick = e => { const b = e.target.closest('[data-page]'); if (b) { touched = performance.now(); turn(+b.dataset.page); } };
   $('mode').onclick = e => { const b = e.target.closest('[data-mode]'); if (!b) return; mode = b.dataset.mode; press($('mode'), q => q === b); carry(); };
-  const takeFrom = i => { const s = sec(), from = clamp(i, 0, Math.max(0, st.bars.length - s.bars)); st.sections[st.tab] = { ...E.piece({ bars: st.bars, steps: steps() }, from, s.bars), bars: s.bars, from, used: s.bars, origin: 'song' }; seat(st.tab); section(); carry(); keep(); };
+  const takeFrom = i => { const s = sec(), from = clamp(i, 0, Math.max(0, st.bars.length - s.bars)); st.sections[st.tab] = { ...E.piece({ bars: st.bars, steps: steps() }, from, s.bars), bars: s.bars, from, used: s.bars, origin: 'song' }; lined(sec()); seat(st.tab); section(); carry(); keep(); };
   const move = d => { mark(); const s = sec(); takeFrom(s.origin === 'song' ? s.from + d : s.from); }; 
   // Another intro, fill, beat or ending from the same song.
-  const swaps = () => st.swaps?.[{ M: 'main', B: 'brk', I: 'intro', E: 'ending', F: 'fill' }[st.tab === 'Fill In BA' ? 'B' : st.tab[0]]] || [], same = (a, b) => a.bars === b.bars && JSON.stringify(a.odd || {}) === JSON.stringify(b.odd || {}) && E.ROWS.every(r => a.grid[r].every((v, i) => !v === !(b.grid[r] || [])[i]));
-  $('swap').onclick = () => { const l = swaps(), s = sec(); if (!l.length) return; let at = l.findIndex(o => same(o, s)); if (at < 0) at = l.findIndex(o => o.from === s.from && o.bars === s.bars); const next = l.slice(at + 1).concat(l.slice(0, at + 1)).find(o => !same(o, s)); again($('swap'), 'turn'); if (!next) return say('This is the only one'); mark(); st.sections[st.tab] = whole({ sections: { a: clone(next) } }).sections.a; seat(st.tab); page = 0; section(); carry(); done(); };
+  const swaps = () => st.swaps?.[{ M: 'main', B: 'brk', I: 'intro', E: 'ending', F: 'fill' }[st.tab === 'Fill In BA' ? 'B' : st.tab[0]]] || [], played2 = s => E.ROWS.map(r => Object.entries(s.odd?.[r] || {}).filter(([, l]) => l.some((v, k) => v && k)).join('|')).join(), first = (s, r, i) => s.grid[r]?.[i] || (i % st.sub ? 0 : s.odd?.[r]?.[i / st.sub]?.[0]), same = (a, b) => a.bars === b.bars && played2(a) === played2(b) && E.ROWS.every(r => a.grid[r].every((v, i) => !first(a, r, i) === !first(b, r, i)));
+  $('swap').onclick = () => { const l = swaps(), s = sec(); if (!l.length) return; let at = l.findIndex(o => same(o, s)); if (at < 0) at = l.findIndex(o => o.from === s.from && o.bars === s.bars); const next = l.slice(at + 1).concat(l.slice(0, at + 1)).find(o => !same(o, s)); again($('swap'), 'turn'); if (!next) return say('This is the only one'); mark(); st.sections[st.tab] = lined(whole({ sections: { a: clone(next) } }).sections.a); seat(st.tab); page = 0; section(); carry(); done(); };
   $('prev').onclick = () => move(-1); $('next').onclick = () => move(1);
   // Tap or drag along the song to take the drums from there.
   let scrub = false; const barAt = e => st.bars.findIndex(b => (e.clientX - $('wave').getBoundingClientRect().left) / $('wave').clientWidth * st.dur < b.t1), aim = e => { const i = barAt(e); if (i >= 0 && (sec().from !== i || sec().origin !== 'song')) takeFrom(i); };
@@ -462,19 +468,47 @@
     for (const k of into) { const s = st.sections[k]; for (const r of l) { lay(s, r, from); if (s.doubt) delete s.doubt[r]; } s.edited = true; touch(k); }
     $('copyS').close(); done(); voices(); const mine = undo[undo.length - 1]; say(`${copying.one ? NAMES[copying.r] : 'All drums'} copied to ${n > 1 ? n + ' parts' : TABS[only]}`, 'Undo', () => undo[undo.length - 1] === mine ? swap(undo, redo) : say('Use undo to go back step by step'));
   };
+  /* The feel of each part. A part as BeatLy heard it is listened to again at the same place in the song, so its hits land
+     where the band plays them. One that was edited, or isn't from the song, keeps its pattern, moved to the nearest steps. */
+  const wantFeel = {}, PAIRS = ['Main A', 'Fill In AA', 'Main B', 'Fill In BB', 'Main C', 'Fill In CC', 'Main D', 'Fill In DD', 'Intro A', 'Ending A', 'Fill In BA'], feelNow = k => ({ Straight: 4, Triplet: 3 })[feelOf(st.sections[k])] || 0;
+  const feelShow = () => { all('#feelParts .tray').forEach(t => press(t, b => +b.dataset.n === (wantFeel[t.dataset.k] ?? feelNow(t.dataset.k)))); $('feelGo').disabled = !Object.keys(wantFeel).length; };
+  $('byPart').onclick = () => {
+    if (busy) return; for (const k in wantFeel) delete wantFeel[k];
+    $('feelParts').innerHTML = PAIRS.filter(k => st.sections[k]).map(k => `<div><span>${TABS[k]}</span><div class="tray" data-k="${k}" role="group" aria-label="${TABS[k]}"><button data-n="4">Straight</button><button data-n="3">Triplet</button></div></div>`).join(''); $('timeS').close(); $('feelS').showModal(); feelShow();
+  };
+  $('feelParts').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const k = b.parentElement.dataset.k, n = +b.dataset.n; if (n === feelNow(k)) delete wantFeel[k]; else wantFeel[k] = n; feelShow(); };
+  $('feelGo').onclick = async () => {
+    const want = Object.entries(wantFeel), asHeard = k => { const s = (st.exact || st.sections)[k]; return buffer && !st.style && s.origin === 'song' && !s.edited && !st.sections[k].edited; }, songs = {}, mine = st; $('feelS').close(); if (!want.length || busy) return;
+    const sizes = new Set(want.filter(([k]) => asHeard(k)).map(([, n]) => n));
+    if (sizes.size) {
+      busy = true; $('byPart').disabled = true; shown = 0; progress('', .05); const cold = heard !== st.id; heard = st.id;
+      try { let x = cold ? mono(buffer) : null; for (const n of sizes) { songs[n] = await listen(x, { bpm: st.tracked, sub: n, own: false, time: st.time, shift: st.shift }); x = null; } } catch (e) { console.error(e); }
+      busy = false; progress('', 0); $('byPart').disabled = false; if (st !== mine) return;
+    }
+    markAll();
+    for (const [k, n] of want) {
+      const s = (st.exact || st.sections)[k], song = asHeard(k) && songs[n], t = st.bars[s.from]?.t0; let made = null;
+      if (song && song.sub === n && song.meter === st.meter && t != null) {
+        const near = i => Math.abs((song.bars[i]?.t0 ?? 1e9) - t), at = song.bars.reduce((b, _, i) => near(i) < near(b) ? i : b, 0), own = song.sections[k], full = own && own.origin === 'song' && own.bars === s.bars && own.from === at;
+        if (near(at) < .25) { made = { ...s, ...(full ? own : E.piece({ bars: song.bars, steps: song.steps }, at, s.bars)), bars: s.bars, from: s.from, origin: 'song' }; delete made.doubt; if (!full || !own.odd) delete made.odd; made = whole({ sections: { made } }).sections.made; if (n !== st.sub) made = E.recast(made, n, st.sub); if (!E.ROWS.some(r => has(made, r))) made = null; }
+      }
+      st.sections[k] = even(made || clone(st.sections[k]), n); if (made) { const tab = st.tab; seat(k); st.tab = tab; } touch(k);
+    }
+    section(); carry(); done(); voices(); const at = undo[undo.length - 1], l = want.map(([k]) => TABS[k]); say(`${l.length > 3 ? l.length + ' parts' : l.join(', ')} set`, 'Undo', () => undo[undo.length - 1] === at ? swap(undo, redo) : say('Use undo to go back step by step'));
+  };
   // Switches one beat of one drum, or all of its beats here, between straight and triplet.
-  addEventListener('beatly-feel', e => { const { r, b, n } = e.detail, s = sec(); mark(); for (const q of b === 'part' ? E.ROWS.filter(q => has(s, q)) : [r]) for (const at of typeof b === 'number' ? [b] : Array.from({ length: s.bars * st.meter }, (_, i) => i)) E.turn(s, q, at, n, st.sub); section(false); done(); });
+  addEventListener('beatly-feel', e => { const { r, b, n } = e.detail, s = sec(); mark(); if (b === 'part') even(s, n); else for (const at of typeof b === 'number' ? [b] : Array.from({ length: s.bars * st.meter }, (_, i) => i)) E.turn(s, r, at, n, st.sub); section(false); done(); });
   $('view').addEventListener('contextmenu', e => { const c = e.target.closest('.cell'); if (!c || g || !feels()) return; e.feel = { hit: valueOf(c) && c, r: c.dataset.r, b: Math.floor(placeOf(c) + .001), n: c.dataset.b == null ? st.sub : oddOf(c).length }; });
   addEventListener('beatly-drum', e => { const { what, r } = e.detail; if (!st) return; if (what === 'change') changeList(r); if (what === 'copy') copyList(r); if (what === 'sound') { changing = r; $('otherSound').click(); } });
   $('copy').onclick = () => { clip = clone({ grid: sec().grid, bars: sec().bars, odd: sec().odd }); buttons(); $('moreS').close(); say(TABS[st.tab] + ' copied'); };
   $('paste').onclick = () => { mark(); for (const r of E.ROWS) lay(sec(), r, clip); $('moreS').close(); section(); done(); };
-  $('clear').onclick = () => { mark(); sec().grid = E.blank(sec().bars * steps()); if (sec().odd) { delete sec().odd; section(false); } else all('.cell').forEach(paint); done(); $('moreS').close(); say(TABS[st.tab] + ' cleared', 'Undo', () => swap(undo, redo)); };
+  $('clear').onclick = () => { mark(); sec().grid = E.blank(sec().bars * steps()); delete sec().feel; if (sec().odd) { delete sec().odd; section(false); } else all('.cell').forEach(paint); done(); $('moreS').close(); say(TABS[st.tab] + ' cleared', 'Undo', () => swap(undo, redo)); };
   $('choose').onclick = $('again').onclick = $('add').onclick = pickFile; $('open').onclick = library; $('file').onchange = e => { openAll([...e.target.files]); e.target.value = ''; };
   $('demo').onclick = () => { ready(); st = example(); view('edit'); render(); start(); };
   for (const t of ['dragover', 'dragleave', 'drop']) addEventListener(t, e => { e.preventDefault(); document.body.classList.toggle('drag', t === 'dragover'); if (t === 'drop') openAll([...e.dataTransfer.files]); });
   $('toTime').onclick = () => buffer ? sheet($('timeS')) : loading ? say('Still loading the song') : say('Open the song first', 'Open', pickFile); $('toMore').onclick = () => sheet($('moreS')); $('toSave').onclick = () => { label(); sheet($('saveS')); };
   $('half').onclick = () => retime({ bpm: Math.max(40, st.tracked / 2), shift: 0 }); $('dbl').onclick = () => retime({ bpm: Math.min(260, st.tracked * 2), shift: 0 });
-  $('feel').onclick = e => { const b = e.target.closest('[data-sub]'); if (b && !busy && +b.dataset.sub !== (st.mixed ? 0 : st.sub)) { press($('feel'), q => q === b); retime(+b.dataset.sub ? { sub: +b.dataset.sub, own: false } : { sub: undefined, own: true }); } };
+  $('feel').onclick = e => { const b = e.target.closest('[data-sub]'); if (b && !busy && +b.dataset.sub !== songFeel()) { press($('feel'), q => q === b); retime(+b.dataset.sub ? { sub: +b.dataset.sub, own: false } : { sub: undefined, own: true }); } };
   // In 6/8 and 9/8 the beat is three eighths long, so a song counted in quarters is counted again at two thirds of the speed.
   const count = d => { const l = Object.keys(E.TIMES), time = l[(l.indexOf(st.time) + d + l.length) % l.length], long = t => /^[69]\/8/.test(t); again($('sign'), d > 0 ? 'down' : 'up'); const was = long(st.time), now = long(time), o = { time, shift: 0 }; if (now && !was) { st.before = [st.tracked, st.unit === 1 ? st.sub : 4]; if (st.sub !== 3) o.bpm = st.tracked * 2 / 3; o.sub = 6; } else if (was && !now) { if (st.before) [o.bpm, o.sub] = st.before; else o.sub = 3; } else if (!now) o.sub = st.unit === 1 ? st.sub : 4; retime(o); };
   $('timeDn').onclick = () => count(-1); $('timeUp').onclick = () => count(1);
