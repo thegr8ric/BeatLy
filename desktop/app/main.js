@@ -5,6 +5,11 @@ let win, saved = new Set(), prefs = {};
 const remember = () => { try { fs.writeFileSync(memo(), JSON.stringify(prefs)); } catch { } };
 const send = (name, arg) => () => win && win.webContents.send('command', name, arg);
 
+// The page draws the title bar, with the menus in it. Windows puts its own three buttons on top, in the bar's colours and height.
+const BAR = 36, bar = () => { const dark = nativeTheme.shouldUseDarkColors; return { color: dark ? '#2b2b2f' : '#e6e6e9', symbolColor: dark ? '#ececef' : '#1b1b1f', height: Math.round(BAR * (prefs.zoom || 1)) - 1 }; }, paint = () => { if (win && !mac) win.setTitleBarOverlay(bar()); };
+const ZOOM = [.8, .9, 1, 1.1, 1.25, 1.5]; // steps that keep every control whole
+function zoom(how) { if (!win) return; if (how === 'full') return win.setFullScreen(!win.isFullScreen()); const i = Math.max(0, ZOOM.indexOf(prefs.zoom || 1)); prefs.zoom = how === 'reset' ? 1 : ZOOM[Math.min(ZOOM.length - 1, Math.max(0, i + (how === 'in' ? 1 : -1)))]; win.webContents.setZoomFactor(prefs.zoom); paint(); remember(); }
+
 function menu() {
   // The page handles these keys itself, so the menu only shows them. A Mac always handles them here.
   const item = (label, accelerator, name, arg) => ({ label, accelerator, registerAccelerator: false, click: send(name, arg) });
@@ -16,12 +21,14 @@ function menu() {
     { label: '&Edit', submenu: [item('Undo', 'CmdOrCtrl+Z', 'undo'), item('Redo', mac ? 'Shift+Cmd+Z' : 'Ctrl+Y', 'redo'), { type: 'separator' }, item('Copy', 'CmdOrCtrl+C', 'copy'), item('Paste', 'CmdOrCtrl+V', 'paste'), key('Clear pattern', 'Delete', 'clear')] },
     { label: '&Play', submenu: [key('Play or stop', 'Space', 'play'), { type: 'separator' }, { label: 'Drums', click: send('mode', 'drums') }, { label: 'Song', click: send('mode', 'song') }, { label: 'Both', click: send('mode', 'both') }, { type: 'separator' }, key('Faster', 'Plus', 'faster'), key('Slower', '-', 'slower')] },
     { label: '&Section', submenu: [...parts.map(([l, k, a]) => key(l, a, 'tab', k)), { type: 'separator' }, key('Earlier bar', '[', 'prev'), key('Later bar', ']', 'next')] },
-    { label: '&View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+    { label: '&View', submenu: [{ label: 'Songs panel', click: send('panel', 'l') }, { label: 'Settings panel', click: send('panel', 'r') }, { label: 'Light or dark', click: send('theme') }, { type: 'separator' }, { label: 'Zoom in', accelerator: 'CmdOrCtrl+Plus', click: () => zoom('in') }, { label: 'Zoom in', accelerator: 'CmdOrCtrl+=', visible: false, acceleratorWorksWhenHidden: true, click: () => zoom('in') }, { label: 'Zoom out', accelerator: 'CmdOrCtrl+-', click: () => zoom('out') }, { label: 'Actual size', accelerator: 'CmdOrCtrl+0', click: () => zoom('reset') }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+    { label: '&Help', submenu: [{ label: 'Shortcuts', click: send('keys') }] },
   ]));
 }
 function open() {
   const b = prefs.bounds || {};
-  win = new BrowserWindow({ width: b.width || 1400, height: b.height || 860, minWidth: 1020, minHeight: 660, show: false, title: 'BeatLy', backgroundColor: nativeTheme.shouldUseDarkColors ? '#000000' : '#fafafc', icon: mac ? undefined : path.join(__dirname, 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } });
+  win = new BrowserWindow({ width: b.width || 1400, height: b.height || 860, minWidth: 860, minHeight: 600, show: false, title: 'BeatLy', titleBarStyle: mac ? 'hiddenInset' : 'hidden', titleBarOverlay: mac ? true : bar(), backgroundColor: nativeTheme.shouldUseDarkColors ? '#232327' : '#f1f1f3', icon: mac ? undefined : path.join(__dirname, 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } });
+  if (!mac) win.setMenuBarVisibility(false); win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(prefs.zoom || 1));
   if (prefs.max) win.maximize();
   win.once('ready-to-show', () => win.show());
   win.on('close', () => { prefs.max = win.isMaximized(); prefs.bounds = win.getNormalBounds(); remember(); }); win.on('closed', () => { win = null; });
@@ -42,6 +49,7 @@ ipcMain.handle('saveAll', async (_, files) => {
 });
 ipcMain.on('show', (_, file) => { if (saved.has(file)) shell.showItemInFolder(file); });
 ipcMain.on('theme', (_, t) => { if (['light', 'dark'].includes(t)) { nativeTheme.themeSource = prefs.theme = t; remember(); } });
+ipcMain.on('view', (_, how) => { if (['in', 'out', 'reset', 'full'].includes(how)) zoom(how); }); nativeTheme.on('updated', paint);
 ipcMain.on('update', () => updater.now());
 ipcMain.on('edit', (e, what) => { if (['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll'].includes(what)) e.sender[what](); });
 

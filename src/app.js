@@ -1,5 +1,5 @@
 {
-  const $ = id => document.getElementById(id), all = (q, r = document) => r.querySelectorAll(q), E = BeatEngine, Y = BeatStyle, hosted = !!window.claude?.use, calm = matchMedia('(prefers-reduced-motion:reduce)'), desk = matchMedia('(min-width:1000px)'), shell = window.beatly || null;
+  const $ = id => document.getElementById(id), all = (q, r = document) => r.querySelectorAll(q), E = BeatEngine, Y = BeatStyle, hosted = !!window.claude?.use, calm = matchMedia('(prefers-reduced-motion:reduce)'), desk = matchMedia('(min-width:760px)'), shell = window.beatly || null;
   const draw = root => all('[data-icon]', root).forEach(e => { e.innerHTML = Icons[e.dataset.icon]; e.setAttribute('aria-hidden', 'true'); });
   const NAMES = { chime: 'Chimes', shaker: 'Shaker', tamb: 'Tambourine', cowbell: 'Cowbell', timbh: 'High timbale', timbl: 'Low timbale', bongoh: 'High bongo', bongol: 'Low bongo', congah: 'High conga', congal: 'Low conga', congam: 'Conga slap', clap: 'Clap', rim: 'Rim', crash: 'Crash', ride: 'Ride', open: 'Open hat', hat: 'Closed hat', tomh: 'High tom', toml: 'Low tom', snare: 'Snare', kick: 'Kick' };
   // Laid out like the keyboard's own buttons: each fill sits under its main.
@@ -53,16 +53,15 @@
   function slide(tray) { const on = tray.querySelector('[aria-selected=true],[aria-pressed=true]'); let t = tray.querySelector('.thumb'); if (!on || !on.offsetWidth) return; const fresh = !t; if (fresh) { t = document.createElement('div'); t.className = 'thumb'; t.style.transition = 'none'; tray.append(t); } t.style.width = on.offsetWidth + 'px'; t.style.height = on.offsetHeight + 'px'; t.style.transform = `translate(${on.offsetLeft}px,${on.offsetTop}px)`; if (fresh) { void t.offsetWidth; t.style.transition = ''; } }
   const press = (tray, test) => { all('button', tray).forEach(b => b.setAttribute('aria-pressed', test(b))); slide(tray); };
   // In a computer window the panels stay open at the sides; in a small one they are sheets.
-  const SIDES = [['timeS', 'p1'], ['moreS', 'p2'], ['saveS', 'p3'], ['songS', 'left']];
-  function dock() { for (const [d, p] of SIDES) { const a = $(desk.matches ? d : p), b = $(desk.matches ? p : d); if (desk.matches && $(d).open) $(d).close(); [...a.children].filter(e => !e.matches('.grab')).forEach(e => b.append(e)); } }
+  const SIDES = [['moreS', 'p2'], ['timeS', 'p1'], ['saveS', 'p3'], ['songS', 'left']], homes = new Map();
+  function dock() {
+    for (const [d, p] of SIDES) { if (desk.matches) { if ($(d).open) $(d).close(); if (!homes.has(d)) homes.set(d, [...$(d).children].filter(e => !e.matches('.grab') && !(d === 'moreS' && e.matches('h2')))); homes.get(d).forEach(e => $(e.dataset.dock || p).append(e)); } else homes.get(d)?.forEach(e => $(d).append(e)); }
+  }
   dock(); desk.addEventListener('change', () => { dock(); if (st) render(false); });
-  function sheet(d) { if (desk.matches) return again($(SIDES.find(s => s[0] === d.id)[1]), 'wink'); d.style.removeProperty('--drag'); d.showModal(); all('.tray', d).forEach(slide); }
+  function sheet(d) { if (desk.matches) { dispatchEvent(new Event('beatly-settings')); return again($(SIDES.find(s => s[0] === d.id)[1]), 'wink'); } d.showModal(); all('.tray', d).forEach(slide); }
   all('dialog').forEach(d => {
     d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) d.close(); } });
-    let y0 = null; const h = d.querySelector('.grab'); // pull a sheet down to close it
-    h.onpointerdown = e => { y0 = e.clientY; h.setPointerCapture(e.pointerId); d.style.transition = 'none'; };
-    h.onpointermove = e => { if (y0 != null) d.style.setProperty('--drag', Math.max(0, e.clientY - y0) + 'px'); };
-    h.onpointerup = h.onpointercancel = e => { if (y0 == null) return; const far = e.clientY - y0 > 70; y0 = null; d.style.transition = ''; void d.offsetWidth; if (far) d.close(); else d.style.setProperty('--drag', '0px'); };
+    d.querySelector('[data-shut]').onclick = () => d.close();
   });
 
   // ---------- first screen ----------
@@ -84,8 +83,9 @@
   }
   // Under the song: how fast the band plays, part by part. A tap plays the style at that speed.
   function speeds() {
+    const every = [5, 10, 15, 30, 60, 120, 300].find(s => s / st.dur * $('band').clientWidth > 56) || 600; $('times').replaceChildren(...!st.style && buffer ? Array.from({ length: Math.ceil(st.dur / every) }, (_, i) => { const e = document.createElement('span'); e.textContent = time(i * every); e.style.left = i * every / st.dur * 100 + '%'; return e; }) : []);
     const l = !st.style && buffer && st.tempos || [], w = $('band').clientWidth; $('band').classList.toggle('paced', !!l.length); $('pace').replaceChildren(...l.map((q, i) => {
-      const b = document.createElement('button'), end = i + 1 < l.length ? l[i + 1].t0 : st.dur, x0 = i ? q.t0 : 0, wide = (end - x0) / st.dur * w - 3, slow = l.length > 1 && q.bpm < st.found * .98, word = l.length < 2 || !q.held ? '' : slow ? 'Slow ' : 'Fast '; b.style.left = x0 / st.dur * 100 + '%'; b.style.width = `calc(${(end - x0) / st.dur * 100}% - 3px)`;
+      const b = document.createElement('button'), end = i + 1 < l.length ? l[i + 1].t0 : st.dur, x0 = i ? q.t0 : 0, wide = (end - x0) / st.dur * w - 9, slow = l.length > 1 && q.bpm < st.found * .98, word = l.length < 2 || !q.held ? '' : slow ? 'Slow ' : 'Fast '; b.style.left = x0 / st.dur * 100 + '%'; b.style.width = `calc(${(end - x0) / st.dur * 100}%)`;
       b.className = (q.held ? '' : 'loose ') + (slow || !q.held || l.length < 2 ? '' : 'fast'); b.textContent = !q.held ? '' : wide > 74 ? word + q.bpm : wide > 38 ? q.bpm : ''; b.title = q.held ? `${word}${q.bpm}, from ${time(x0)}` : `Loose timing, from ${time(x0)}`; b.setAttribute('aria-label', b.title); b.disabled = !q.held; b.onclick = () => faster(q.bpm - st.bpm); return b;
     })); placed();
   }
@@ -93,21 +93,23 @@
   const tempo = () => { $('meta').textContent = st.style ? 'Style' : st.file ? time(st.dur) : st.bars.length ? '' : 'No song yet'; $('bpm').textContent = st.bpm; };
   function section(pop = true) {
     const s = sec(), n = s.bars * steps(), sub = st.sub; page = Math.min(page, s.bars - 1);
+    two = $('view').clientWidth >= 560; $('board').classList.toggle('two', two);
     all('[data-tab]').forEach(b => { b.disabled = !st.sections[b.dataset.tab]; const on = b.dataset.tab === st.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }); slide($('tabs'));
-    const R = rows(); if ($('lanes').dataset.rows !== R.join()) { $('lanes').dataset.rows = R.join(); $('board').style.setProperty('--rows', R.length); $('lanes').innerHTML = R.map(r => `<div class="lane"><button data-lane="${r}" aria-label="${NAMES[r]}"><i data-icon="${r}"></i><span>${NAMES[r]}</span></button><button class="part" data-part="${r}"></button></div>`).join(''); draw($('lanes')); }
+    const R = rows(); if ($('lanes').dataset.rows !== R.join()) { $('lanes').dataset.rows = R.join(); $('board').style.setProperty('--rows', R.length); $('lanes').innerHTML = R.map(r => `<div class="lane" data-row="${r}"><button data-lane="${r}" aria-label="${NAMES[r]}"><i data-icon="${r}"></i><span>${NAMES[r]}</span></button><button class="part" data-part="${r}"></button></div>`).join(''); draw($('lanes')); }
     let html = ''; for (let b = 0; b < s.bars; b++) { html += '<div class="barp">'; for (let q = 0; q < st.meter; q++) { html += '<div class="beat">'; for (let k = 0; k < sub; k++) { const i = b * steps() + q * sub + k; for (const r of R) html += `<button class="cell" data-r="${r}" data-i="${i}" tabindex="-1" style="--x:${i}"></button>`; } html += '</div>'; } html += '</div>'; }
-    const t = $('track'); t.innerHTML = html + '<div id="head"></div>'; t.classList.toggle('single', s.bars === 1); cells = {}; for (const r of R) cells[r] = []; all('.cell', t).forEach(c => { cells[c.dataset.r][c.dataset.i] = c; paint(c); }); cells.kick[0].tabIndex = 0;
+    $('board').style.setProperty('--sub', sub); const t = $('track'); t.innerHTML = html + '<div id="head"></div>'; t.classList.toggle('single', s.bars === 1); cells = {}; for (const r of R) cells[r] = []; all('.cell', t).forEach(c => { cells[c.dataset.r][c.dataset.i] = c; paint(c); }); cells.kick[0].tabIndex = 0;
     if (pop) again(t, 'pop'); else t.classList.remove('pop');
     $('pages').className = 'tray' + (s.bars === 1 ? ' one' : s.bars > 2 ? ' many' : ''); $('pages').style.setProperty('--n', s.bars); $('pages').innerHTML = Array.from({ length: s.bars }, (_, i) => `<button data-page="${i}">Bar ${i + 1}</button>`).join(''); turn(page); measure();
     const src = s.origin === 'song' && st.bars.length; $('origin').textContent = src ? 'Bar ' + (s.from + 1) : st.style ? 'Style' : st.file ? 'Added' : 'Demo'; $('origin').classList.toggle('alone', !st.bars.length); $('prev').hidden = $('next').hidden = !st.bars.length; $('swap').hidden = !swaps().length; $('prev').disabled = src && s.from <= 0; $('next').disabled = s.from >= st.bars.length - s.bars;
     lanes(); parts(); buttons(); all('#mode button').forEach(b => { b.disabled = b.dataset.mode !== 'drums' && !songPart(); }); press($('mode'), b => b.dataset.mode === effMode()); $('feelOf').hidden = !!st.style; press($('feelOf'), b => !!b.dataset.free === !!st.free); glide(); placed();
+    $('pos').textContent = lead(page) + 1 + '.1'; $('stat').replaceChildren(...[TABS[st.tab], s.bars + (s.bars > 1 ? ' bars' : ' bar'), st.time, st.style ? 'Style' : st.file ? time(st.dur) : 'Demo'].map(t => { const e = document.createElement('span'); e.textContent = t; return e; }));
   }
   const unsure = () => { const l = []; for (const k of KEYS) { const d = st.sections[k]?.origin === 'song' && st.sections[k].doubt; if (d) for (const r of E.ROWS) if (d[r] && !off(r)) for (const i of d[r]) l.push([k, r, i]); } return l; };
   const buttons = () => { const n = unsure().length; $('doubts').hidden = !n; $('doubts').lastElementChild.textContent = n; $('doubts').title = 'Unsure hits'; $('doubts').setAttribute('aria-label', n + ' unsure hits. Show the next one'); $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('paste').disabled = !clip; };
   function measure() { const t = $('track'), L = cells.kick; if (!L) return; const o = t.getBoundingClientRect().left; xs = L.map(c => c.getBoundingClientRect().left - o); cw = L[0].getBoundingClientRect().width; $('head').style.width = cw + 'px'; }
   // A wide window shows two bars side by side, a narrow one shows one.
   const lead = p => two ? p - p % 2 : p;
-  function turn(p) { page = p; $('track').style.transform = two ? `translateX(calc(${-lead(p)} * (50% + 6px)))` : `translateX(calc(${-p} * (100% + 12px)))`; press($('pages'), b => +b.dataset.page === p); }
+  function turn(p) { page = p; $('track').style.transform = two ? `translateX(${-lead(p) * 50}%)` : `translateX(${-p * 100}%)`; press($('pages'), b => +b.dataset.page === p); }
   function paint(c) {
     const v = sec().grid[c.dataset.r][c.dataset.i], i = +c.dataset.i; c.style.setProperty('--c', v ? clamp(100 - (v - 20) * .95, 0, 78) + '%' : '100%'); c.classList.toggle('h', !!v); c.classList.toggle('doubt', !!sec().doubt?.[c.dataset.r]?.includes(i));
     c.setAttribute('aria-label', `${NAMES[c.dataset.r]}, bar ${1 + Math.floor(i / steps())} beat ${1 + Math.floor(i % steps() / st.sub)} step ${1 + i % st.sub}, ${!v ? 'off' : v < 75 ? 'soft' : v < 108 ? 'normal' : 'loud'}`);
@@ -117,9 +119,10 @@
   function drawWave(pos) {
     const c = $('wave'); if (!buffer || !peaks) return; const w = c.clientWidth, h = c.clientHeight, d = devicePixelRatio || 1; if (!w) return; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
     if (!colors) { const g = n => { c.style.color = `var(--${n})`; return getComputedStyle(c).color; }; colors = [g('faint'), g('accent'), g('ink')]; }
-    const x = c.getContext('2d'), n = Math.floor((w + 2) / 5); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
-    for (const hot of [0, 1]) { x.fillStyle = colors[hot]; x.beginPath(); for (let i = 0; i < n; i++) { const t = (i + .5) / n * st.dur, on = mk && t >= mk.a - st.dur / n * .6 && t <= mk.b + st.dur / n * .6; if (!!on !== !!hot) continue; const a = Math.floor(i / n * peaks.length), b = Math.max(a + 1, Math.floor((i + 1) / n * peaks.length)); let m = 0; for (let k = a; k < b; k++) m = Math.max(m, peaks[k]); const g = clamp(grow * 1.6 - i / n * .6, 0, 1), bh = Math.max(3, m * h * (1 - Math.pow(1 - g, 3)) * (hot ? 1 : .86)); x.roundRect(i * (w + 2) / n, (h - bh) / 2, 3, bh, 1.5); } x.fill(); }
-    if (pos != null) { x.fillStyle = colors[2]; x.beginPath(); x.roundRect(pos / st.dur * w - 1.25, 0, 2.5, h, 1.25); x.fill(); }
+    const x = c.getContext('2d'), n = Math.floor((w + 1) / 3); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+    if (mk) { x.fillStyle = colors[1]; x.globalAlpha = .13; x.fillRect(mk.a / st.dur * w, 0, Math.max(2, (mk.b - mk.a) / st.dur * w), h); x.globalAlpha = 1; }
+    for (const hot of [0, 1]) { x.fillStyle = colors[hot]; x.beginPath(); for (let i = 0; i < n; i++) { const t = (i + .5) / n * st.dur, on = mk && t >= mk.a - st.dur / n * .6 && t <= mk.b + st.dur / n * .6; if (!!on !== !!hot) continue; const a = Math.floor(i / n * peaks.length), b = Math.max(a + 1, Math.floor((i + 1) / n * peaks.length)); let m = 0; for (let k = a; k < b; k++) m = Math.max(m, peaks[k]); const g = clamp(grow * 1.6 - i / n * .6, 0, 1), bh = Math.max(1, m * (h - 8) * (1 - Math.pow(1 - g, 3))); x.rect(i * 3, (h - bh) / 2, 2, bh); } x.fill(); }
+    if (pos != null) { x.fillStyle = colors[2]; x.beginPath(); x.rect(pos / st.dur * w - .75, 0, 1.5, h); x.fill(); }
   }
   function glide() { cancelAnimationFrame(waveRAF); if (!buffer) return; const p = songPart(), from = mk, t0 = performance.now(); const f = now => { const k = calm.matches ? 1 : clamp((now - t0) / 320, 0, 1), e = 1 - Math.pow(1 - k, 3); mk = p ? { a: from ? from.a + (p.t0 - from.a) * e : p.t0, b: from ? from.b + (p.t1 - from.b) * e : p.t1 } : null; if (grow < 1) grow = calm.matches ? 1 : Math.min(1, grow + .028); if (!playing) drawWave(); if (k < 1 || grow < 1) waveRAF = requestAnimationFrame(f); }; waveRAF = requestAnimationFrame(f); }
 
@@ -157,7 +160,9 @@
     let made, mind; if (isStyle(file)) made = await fromStyle(file, id); else { while (busy) await new Promise(r => setTimeout(r, 200)); const buf = await decode(file); if (buf.duration < 8 || buf.duration > 2400) return false; const song = await listen(mono(buf), await opts(), true); if (!song || !song.bars.length) return false; heard = id; mind = song.mind; made = record(song, id, file, buf.duration); }
     await db.put('files', { id, file, mind }); await db.put('songs', { id, at: Date.now(), st: made }); if (show) await load(made, file); return true;
   }
-  const title = file => file.name.replace(/\.[^.]+$/, ''), opts = async () => ({ fixes: (await db.all('fixes')).filter(f => f.model === BeatModel.id).sort((a, b) => b.at - a.at).slice(0, 600) }), record = (song, id, file, dur) => Object.assign(example(), facts(song), { kit: song.sounds.kit, sounds: { ...song.sounds.notes }, match: { kit: song.sounds.kit, notes: song.sounds.notes, heard: song.sounds.heard } }, { id, file: file.name, dur, name: Y.plain(title(file), 24) || 'My style', tab: 'Main B' });
+  // The keyboard shows 24 letters. A longer "Artist - Song" keeps the song, cut between words.
+  const shortName = t => { t = Y.plain(t, 200).trim(); if (t.length > 24 && / - /.test(t)) t = t.split(' - ').pop().trim() || t; if (t.length > 24) { const c = t.slice(0, 25).replace(/\s+\S*$/, ''); t = c.length <= 24 ? c : t.slice(0, 24); } return t || 'My style'; };
+  const title = file => file.name.replace(/\.[^.]+$/, ''), opts = async () => ({ fixes: (await db.all('fixes')).filter(f => f.model === BeatModel.id).sort((a, b) => b.at - a.at).slice(0, 600) }), record = (song, id, file, dur) => Object.assign(example(), facts(song), { kit: song.sounds.kit, sounds: { ...song.sounds.notes }, match: { kit: song.sounds.kit, notes: song.sounds.notes, heard: song.sounds.heard } }, { id, file: file.name, dur, name: shortName(title(file)), tab: 'Main B' });
   // A style keeps everything but its drums: bass, chords and settings stay in the file and are saved back as they were.
   async function fromStyle(file, id) { const s = BeatOpen.read(await file.arrayBuffer()), sections = {}; for (const k of KEYS) if (s.sections[k]) sections[k] = s.sections[k]; const tab = ['Main B', 'Main A', ...KEYS].find(k => sections[k]); if (!tab) throw Error('no parts'); return { ...example(), ear: EAR, id, style: true, file: file.name, dur: 0, name: Y.plain(title(file), 24) || 'My style', bpm: s.bpm, found: s.bpm, tracked: s.bpm, kit: s.kit, kit2: s.kit2, sub: s.sub, meter: s.meter, unit: s.unit, time: s.time, volume: s.volume, part: s.part, sounds: s.sounds, bars: [], sections, tab, changed: [] }; }
   async function open(file, over) {
@@ -187,7 +192,7 @@
       d.firstElementChild.onclick = () => st && st.id === r.id ? $('songS').close() : load(r.st);
       d.lastElementChild.onclick = async () => { const f = await db.get('files', r.id); if (st && st.id === r.id) { stop(); clearTimeout(keepT); st = null; buffer = peaks = null; try { localStorage.removeItem('beatly'); } catch { } view('start'); } await db.del('songs', r.id); await db.del('files', r.id); $('songS').close(); const left = list.find(q => q !== r); if (!st && left) load(left.st); else songs(); say(title + ' removed', 'Undo', async () => { if (f) await db.put('files', f); await db.put('songs', r); await load(r.st); }); }; return d; }));
     for (const q of queue) { if (list.some(r => r.id === q.file.name + '|' + q.file.size && r.st.ear >= EAR)) continue; const d = document.createElement('div'); d.className = 'song wait'; d.innerHTML = '<div class="menu"><i data-icon="Wave"></i><span><b></b><small>Waiting</small></span></div>'; d.querySelector('b').textContent = title(q.file); draw(d); $('songs').append(d); }
-    $('saveAll').hidden = list.length < 2; return list.length;
+    $('saveAll').hidden = list.length < 2; all('.song .menu').forEach(b => { b.title = b.querySelector('b:not(.mini b)')?.textContent || ''; }); return list.length;
   }
   // ---------- kept beats ----------
   async function grooves() {
@@ -303,16 +308,16 @@
     if (!out) { out = ac.createGain(); out.connect(ac.destination); } me.out = out; me.lag = ac.outputLatency || ac.baseLatency || 0;
     if (m !== 'drums') { const b = ac.createBufferSource(); b.buffer = buffer; b.loop = true; b.loopStart = p.t0; b.loopEnd = p.t1; const g = ac.createGain(); g.gain.value = m === 'both' ? .5 : .9; b.connect(g).connect(out); b.start(first, p.t0 + i0 / n * dur); me.src.push(b); }
     const tick = () => { if (playing !== me) return; const g = sec().grid; while (me.t0 + me.next * dur / n < ac.currentTime + .15) { const i = me.next % n, t = me.t0 + (me.next + (i % 2 ? late(sec()) : 0)) * dur / n; if (m !== 'song') for (const r of E.ROWS) if (g[r][i] && !off(r)) hit(r, g[r][i], Math.max(Y.lands(sec(), r, i) ? me.t0 + (me.next + 1) * dur / n - .005 : t, ac.currentTime), out); me.next++; } };
-    me.timer = setInterval(tick, 30); tick(); me.shown = -1; $('head').classList.add('on'); $('play').classList.add('on'); $('play').setAttribute('aria-label', 'Stop');
+    me.timer = setInterval(tick, 30); tick(); me.shown = -1; $('head').classList.add('on'); $('pos').classList.add('on'); $('play').classList.add('on'); $('play').setAttribute('aria-label', 'Stop');
     const frame = () => {
       if (playing !== me) return; const el = Math.max(0, ac.currentTime - me.lag - me.t0) % dur, f = el / dur * n, i = Math.min(n - 1, Math.floor(f)); me.i = i;
       const nx = i + 1 < n && Math.floor((i + 1) / steps()) === Math.floor(i / steps()) ? xs[i + 1] : xs[i] + cw; $('head').style.transform = `translateX(${xs[i] + (nx - xs[i]) * (f - i)}px)`; $('ring').style.strokeDashoffset = 100 - f / n * 100;
-      if (i !== me.shown) { me.shown = i; const g = sec().grid; for (const r in cells) if (g[r][i] && !off(r)) { again(cells[r][i], 'hit'); again(document.querySelector(`[data-lane=${r}]`), 'hit'); } const pg = Math.floor(i / steps()); if (lead(pg) !== lead(page) && performance.now() - touched > 2500) turn(pg); }
+      if (i !== me.shown) { me.shown = i; $('pos').textContent = 1 + Math.floor(i / steps()) + '.' + (1 + Math.floor(i % steps() / st.sub)); const g = sec().grid; for (const r in cells) if (g[r][i] && !off(r)) { again(cells[r][i], 'hit'); again(document.querySelector(`[data-lane=${r}]`), 'hit'); } const pg = Math.floor(i / steps()); if (lead(pg) !== lead(page) && performance.now() - touched > 2500) turn(pg); }
       if (p && m !== 'drums') drawWave(p.t0 + el); requestAnimationFrame(frame);
     };
     frame();
   }
-  function stop() { if (!playing) return; const me = playing; playing = null; clearInterval(me.timer); me.out.gain.setTargetAtTime(0, ac.currentTime, .01); me.src.forEach(b => b.stop(ac.currentTime + .1)); setTimeout(() => me.out.disconnect(), 300); $('head').classList.remove('on'); $('play').classList.remove('on'); $('play').setAttribute('aria-label', 'Play'); $('ring').style.strokeDashoffset = 100; drawWave(); }
+  function stop() { if (!playing) return; const me = playing; playing = null; clearInterval(me.timer); me.out.gain.setTargetAtTime(0, ac.currentTime, .01); me.src.forEach(b => b.stop(ac.currentTime + .1)); setTimeout(() => me.out.disconnect(), 300); $('head').classList.remove('on'); $('pos').classList.remove('on'); $('pos').textContent = lead(page) + 1 + '.1'; $('play').classList.remove('on'); $('play').setAttribute('aria-label', 'Play'); $('ring').style.strokeDashoffset = 100; drawWave(); }
   // Goes on in another section without a break. Hits up to the next one due are already on their way; the new section takes
   // over from there, on the same clock, so the beat never moves.
   const carry = () => { if (!playing) return; const me = playing, when = me.t0 + me.next * me.dur / me.n; clearInterval(me.timer); me.src.forEach(b => b.stop(when)); start(me.next % steps(), when, me.out); };
@@ -465,7 +470,7 @@
   const command = (name, arg) => { if (name === 'open' || document.body.dataset.view === 'edit' && !document.querySelector('dialog[open]')) DO[name]?.(arg); };
   const mac = /mac/i.test(navigator.platform), SECT = { Digit1: 'A', Digit2: 'B', Digit3: 'C', Digit4: 'D' };
   all('[data-key]').forEach(k => { k.textContent = (mac ? '⌘' : 'Ctrl ') + k.dataset.key; });
-  for (const [id, t] of [['play', 'Play or stop (Space)'], ['undo', `Undo (${mac ? '⌘' : 'Ctrl+'}Z)`], ['redo', `Redo (${mac ? '⇧⌘Z' : 'Ctrl+Y'})`], ['prev', 'Earlier bar ( [ )'], ['next', 'Later bar ( ] )'], ['slower', 'Slower ( − )'], ['faster', 'Faster ( + )'], ['copy', `Copy (${mac ? '⌘' : 'Ctrl+'}C)`], ['paste', `Paste (${mac ? '⌘' : 'Ctrl+'}V)`], ['clear', 'Clear (Del)'], ['swap', 'Another one from this song (X)'], ['star', 'Keep this beat'], ['keys', 'Hear it on the keyboard, over USB'], ['ramp', 'Build this beat up over Main A to D']]) $(id).title = t;
+  for (const [id, t] of [['play', 'Play or stop (Space)'], ['undo', `Undo (${mac ? '⌘' : 'Ctrl+'}Z)`], ['redo', `Redo (${mac ? '⇧⌘Z' : 'Ctrl+Y'})`], ['prev', 'Earlier bar ( [ )'], ['next', 'Later bar ( ] )'], ['slower', 'Slower ( − )'], ['faster', 'Faster ( + )'], ['copy', `Copy (${mac ? '⌘' : 'Ctrl+'}C)`], ['paste', `Paste (${mac ? '⌘' : 'Ctrl+'}V)`], ['clear', 'Clear (Del)'], ['swap', 'Another one from this song (X)'], ['star', 'Keep this beat'], ['keys', 'Hear it on the keyboard, over USB'], ['ramp', 'Build this beat up over Main A to D']]) $(id).title = t; all('button[aria-label]:not([title],[data-lane])').forEach(b => { b.title = b.getAttribute('aria-label'); });
   addEventListener('keydown', e => {
     if (e.target.matches('input') || document.querySelector('dialog[open]')) { if (e.target.id === 'name' && e.key === 'Enter') e.target.blur(); if (!((e.ctrlKey || e.metaKey) && /^[os]$/i.test(e.key))) return; }
     const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey; let n, arg;

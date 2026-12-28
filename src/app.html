@@ -1,193 +1,251 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BeatLy</title>
-<meta name="claude:search" content="An app that turns an MP3 or FLAC song into a drum style file (STY) for Yamaha arranger keyboards. You open a song, it finds the beat, and you play, draw and correct the drums for Intro, Main A to D, fills, break and ending on a touch step grid, like a drum machine or beat sequencer. Full-screen, laid out for a computer window, soft grey rounded look with a coral accent, light and dark themes.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&display=swap">
+<meta name="claude:search" content="A desktop program that turns an MP3 or FLAC song into a drum style file (STY) for Yamaha arranger keyboards. You open a song, it finds the beat, and you play, draw and correct the drums for Intro, Main A to D, fills, break and ending in a step grid, like a drum sequencer in a music studio program. One window with menus, a toolbar, side panels and a status bar, in light and dark.">
 <style>
-/* Colours, sizes and icons come from the Notely design system */
-:root{color-scheme:light dark;--paper:light-dark(#fafafc,#000);--card:light-dark(#f0f0f5,#131316);--raised:light-dark(#e5e5ec,#212126);--lift:light-dark(#fff,#34343c);--ink:light-dark(#1c1c26,#f4f4f7);--soft:light-dark(#666676,#a4a4b0);--faint:light-dark(#9695a5,#71717e);--line:light-dark(#e2e2e9,#2c2c32);--accent:#ed5240;--tint:#ed524029;
---spring:cubic-bezier(.3,1.5,.5,1);--out:cubic-bezier(.2,.8,.2,1);--pad:16px;--gap:10px}
+/* Desktop look: one window with a title bar, toolbar, side panels, editor and status bar. Small square controls, hairlines, the computer's own typeface. */
+:root{color-scheme:light dark;
+--chrome:light-dark(#e6e6e9,#2b2b2f);--panel:light-dark(#f1f1f3,#232327);--canvas:light-dark(#fbfbfc,#19191c);--well:light-dark(#dcdce0,#141417);--field:light-dark(#fff,#1a1a1d);--key:light-dark(#fff,#3a3a40);--keyhot:light-dark(#f4f4f6,#46464d);--hover:light-dark(#0000000f,#ffffff12);
+--ink:light-dark(#1b1b1f,#ececef);--soft:light-dark(#5b5b64,#a9a9b2);--faint:light-dark(#9a9aa3,#6d6d77);--line:light-dark(#cdcdd3,#101012);--edge:light-dark(#c2c2c9,#4a4a52);--step:light-dark(#e3e3e7,#26262a);--beat:light-dark(#c6c6cd,#3b3b42);--bar:light-dark(#8f8f99,#62626c);--shade:light-dark(#f1f1f4,#1f1f23);
+--accent:light-dark(#d63f2c,#f0604c);--solid:#d13c2a;--tint:light-dark(#d63f2c24,#f0604c30);--menu:light-dark(#fff,#2f2f34);
+--kick:light-dark(#dd4a36,#f0604c);--snare:light-dark(#c78410,#e2a63a);--hats:light-dark(#3a7bc0,#5f9fe0);--toms:light-dark(#8259c2,#a886e2);--perc:light-dark(#2a8f73,#4ab695);
+--out:cubic-bezier(.2,.8,.2,1);--h:28px;--r:4px;--top:36px;--foot:24px;--l:228px;--rw:268px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;overflow:hidden;background:var(--paper);color:var(--ink);font:500 15px/20px Poppins,system-ui,sans-serif;letter-spacing:-.1px;user-select:none;-webkit-user-select:none}
-button,input{font:inherit;letter-spacing:inherit;color:inherit}
-button{border:0;background:none;cursor:pointer;padding:0;transition:transform .22s var(--spring),background-color .2s,color .2s,opacity .2s}
-button:active:not(:disabled,.cell){transform:scale(.9);transition-duration:.06s}
-button:disabled{opacity:.35;cursor:default}
-:is(button,input):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-i{display:block;flex:none;width:24px;height:24px}i svg{width:100%;height:100%;display:block}
-h1,h2{margin:0;font-weight:600}
-.round{display:grid;place-items:center;width:44px;height:44px;border-radius:99px;color:var(--soft)}.round.fill{background:var(--raised)}
-.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:99px;background:var(--raised);white-space:nowrap}
-.pill i{width:20px;height:20px}.pill.main{background:var(--accent);color:#fff}
-.view{position:fixed;inset:0;margin:auto;width:100%;max-width:1040px;opacity:0;visibility:hidden;transition:opacity .16s,visibility 0s .16s}
-[data-view=start] #hello,[data-view=listen] #hello,[data-view=edit] #edit{opacity:1;visibility:visible;transition:opacity .3s .08s,visibility 0s}
+body{margin:0;overflow:hidden;background:var(--canvas);color:var(--ink);font:400 13px/18px "Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,system-ui,Roboto,"Noto Sans",sans-serif;user-select:none;-webkit-user-select:none;cursor:default}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:default;white-space:nowrap;transition:background-color .12s,color .12s,border-color .12s,opacity .15s}
+button:disabled{opacity:.38}
+:is(button,input,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+i{display:block;flex:none;width:18px;height:18px}i svg{width:100%;height:100%;display:block}
+h1,h2{margin:0;font-weight:600}b{font-weight:600}
+*{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
 
-/* first screen and listening screen */
-#hello{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(24px,6vh,44px);padding:var(--pad)}
-#theme0{position:absolute;top:16px;right:16px}#theme0 i.turn,#theme i.turn,#swap.turn i{animation:turn .4s var(--spring)}
-#hello h1{font-size:34px;line-height:40px;letter-spacing:-.8px}
-#hero{display:grid;gap:8px;width:min(100%,460px)}
-#hero div{display:grid;grid-template-columns:44px repeat(16,1fr);gap:4px;align-items:center;height:clamp(40px,8vh,56px)}
-#hero i{width:30px;height:30px;color:var(--soft)}
-#hero b{height:100%;border-radius:6px;background:var(--raised);transition:background-color .5s,transform .5s var(--out)}
-#hero b.x{background:color-mix(in srgb,var(--ink) 26%,var(--raised))}#hero b.on{background:var(--accent);transform:scaleY(1.12);transition-duration:.04s}
-#hero b.got{background:var(--ink)}
-#hero i.hit{animation:kick .24s var(--out)}
-.act{position:relative;width:min(100%,300px);height:108px}
-.act>div{position:absolute;inset:0;display:grid;gap:10px;align-content:start;transition:opacity .25s,transform .35s var(--out),visibility .25s}
-.act .pill{width:100%;height:49px;font-size:16px}.act .pill:last-child{background:none;color:var(--soft)}
-#prog{justify-items:center;text-align:center}#pct{font-size:44px;line-height:52px;font-weight:600;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}#prog small{font-size:14px;color:var(--soft)}
-[data-view=start] #prog,[data-view=listen] #begin{opacity:0;visibility:hidden;transform:translateY(12px)}
+/* ---- controls ---- */
+.round{display:grid;place-items:center;flex:none;width:var(--h);height:var(--h);border-radius:var(--r);color:var(--soft)}
+.round:hover:not(:disabled){background:var(--hover);color:var(--ink)}.round:active:not(:disabled){background:var(--well)}
+.round[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+.pill{display:inline-flex;align-items:center;justify-content:center;flex:none;gap:7px;height:var(--h);padding:0 12px;border:1px solid var(--edge);border-radius:var(--r);background:var(--key)}
+.pill:hover:not(:disabled){background:var(--keyhot)}.pill:active:not(:disabled){background:var(--well)}
+.pill i{width:16px;height:16px}
+.pill.main{background:var(--solid);border-color:var(--solid);color:#fff;font-weight:600}.pill.main:hover:not(:disabled){background:#bd3424;border-color:#bd3424}.pill.main:active:not(:disabled){background:#a52c1e}
+.pill.small{padding:0 10px 0 8px;border-color:transparent;background:var(--tint);color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}.pill.small:hover{background:light-dark(#d63f2c36,#f0604c48)}
+/* a row of choices, the chosen one raised; the raised part slides */
+.tray{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);flex:none;padding:2px;border-radius:5px;background:var(--well)}
+.tray button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;height:24px;padding:0 11px;border-radius:3px;color:var(--soft)}
+.tray button:hover:not(:disabled){color:var(--ink)}.tray button:is([aria-selected=true],[aria-pressed=true]){color:var(--ink)}
+.tray i{width:16px;height:16px}
+.thumb{position:absolute;left:0;top:0;border-radius:3px;background:var(--key);box-shadow:0 0 0 .5px var(--edge),0 1px 2px #0002;transition:transform .2s var(--out),width .2s var(--out),height .2s var(--out)}
+/* a value with a button on each side */
+.step{display:grid;grid-template-columns:26px minmax(0,1fr) 26px;align-items:center;height:var(--h);border:1px solid var(--edge);border-radius:var(--r);background:var(--field);text-align:center;overflow:hidden}
+.step .round{width:26px;height:26px;border-radius:0}.step .round i{width:14px;height:14px}.step b,.step .now{overflow:hidden;text-overflow:ellipsis;font-weight:400;font-variant-numeric:tabular-nums;height:26px;line-height:26px;padding:0 2px}.step .now:hover{background:var(--hover)}
+.step>:first-child{border-right:1px solid var(--step)}.step>:last-child{border-left:1px solid var(--step)}
+b.up{animation:tick .14s var(--out)}b.down{animation:tick .14s var(--out) reverse}
+input{height:var(--h);width:100%;border:1px solid var(--edge);border-radius:var(--r);padding:0 8px;background:var(--field);user-select:text;-webkit-user-select:text;caret-color:var(--accent);cursor:text}
+input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) 148px;align-items:center;min-height:34px;color:var(--soft)}.opt>:last-child{color:var(--ink)}.opt .tray{display:grid}.opt .tray button{padding:0 6px}
+.menu{display:flex;align-items:center;gap:9px;width:100%;height:32px;padding:0 8px;border-radius:var(--r);text-align:left}.menu i{color:var(--soft)}.menu:hover:not(:disabled){background:var(--hover)}.menu.on,.menu.on i{color:var(--accent)}
+kbd{margin-left:auto;font:inherit;font-size:12px;color:var(--faint)}
 
-/* editor */
-#edit{display:grid;grid-template-rows:auto auto auto auto minmax(236px,1fr) auto;gap:var(--gap);padding:10px var(--pad) 8px;overflow-y:auto}
-#edit>*{--i:0}[data-view=edit] #edit.in>*{animation:rise .45s calc(var(--i)*45ms) var(--out) backwards}
-#band{--i:1!important}#from{--i:2!important}#edit>#tabs{--i:3}#edit>#board{--i:4}#edit>footer{--i:5}
-header{display:flex;align-items:center;gap:12px}
-#open{width:44px;height:44px;border-radius:14px;background:var(--raised);color:var(--accent);display:grid;place-items:center}
-header>div:not(.step){flex:1}header>div>b,header small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header>div>b{font-weight:600;font-size:16px}#tempo{width:142px;flex:none}#tempo b{overflow:visible;font-size:16px}#tempo b.up{animation:tick .16s var(--out)}#tempo b.down{animation:tick .16s var(--out) reverse}header small{font-size:13px;line-height:18px;color:var(--soft)}
-#band{position:relative;height:clamp(40px,8vh,64px)}
-#wave{display:block;width:100%;height:100%;cursor:pointer;touch-action:none}
-#band.paced{margin-bottom:28px}#pace{position:absolute;left:0;right:0;top:calc(100% + 6px);height:22px}#pace button{position:absolute;top:0;height:22px;min-width:3px;border-radius:7px;background:var(--card);color:var(--soft);font-size:11.5px;font-weight:500;line-height:22px;white-space:nowrap;overflow:hidden;transition:background .2s,color .2s}#pace button.fast{background:var(--tint);color:var(--ink)}#pace button.on{box-shadow:inset 0 0 0 1.5px var(--accent)}#pace button.loose{opacity:.55}
-#again{position:absolute;inset:0;width:100%;height:100%;border-radius:14px}
-#from{display:flex;align-items:center;justify-content:space-between;height:44px}
-#pick{display:flex;align-items:center;margin-left:-10px}#pick span{min-width:78px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}#pick span.alone{margin-left:10px;text-align:left}
-/* a tray of choices with a thumb that slides to the chosen one */
-.tray{position:relative;display:grid;gap:4px;padding:4px;border-radius:16px;background:var(--card)}
-.tray button{position:relative;z-index:1;height:36px;padding:0 12px;border-radius:12px;font-size:13px;color:var(--soft);white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
-.tray button[aria-selected=true],.tray button[aria-pressed=true]{color:var(--ink)}
-.thumb{position:absolute;left:0;top:0;border-radius:12px;background:var(--lift);box-shadow:0 1px 4px rgb(0 0 0/.14);transition:transform .32s var(--out),width .32s var(--out),height .32s var(--out)}
-#mode{grid-template-columns:repeat(3,auto)}#feelOf{grid-template-columns:repeat(2,auto);margin-left:auto}#from{gap:8px}#mode button,#feelOf button{padding:0 14px}#mode i,#feelOf i{width:20px;height:20px}
-#tabs{grid-template-columns:repeat(6,minmax(0,1fr))}#tabs button:last-of-type{grid-column:6;grid-row:1/3;height:auto}
-#tabs .thumb{background:var(--ink);box-shadow:none}#tabs button[aria-selected=true]{color:var(--paper)}
-#board{display:grid;grid-template-columns:68px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px;max-height:640px}
-#lanes{display:grid;grid-template-rows:repeat(var(--rows,8),minmax(0,1fr));gap:4px}
-.lane{display:grid;grid-template-columns:minmax(0,1fr) 20px;align-items:center;gap:6px}
-.part{width:20px;height:20px;border-radius:7px;font-size:11px;line-height:20px;font-weight:600;color:var(--soft);background:var(--raised);font-variant-numeric:tabular-nums}.part.one{background:var(--tint);color:var(--accent)}.part.hit{animation:kick .24s var(--out)}
-#lanes button[data-lane]{height:100%;white-space:nowrap;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--soft);border-radius:10px;transform-origin:22px 50%}#lanes i{width:26px;height:26px;max-height:100%;margin-left:6px}#lanes span{display:none}
-#lanes button.off{opacity:.35}.cell.mute{opacity:.35}
-#lanes .hit i{animation:kick .2s var(--out)}
-#view{position:relative;overflow:hidden;touch-action:none;margin:-3px;padding:3px}
-#track{position:relative;display:flex;gap:12px;height:100%;transition:transform .34s var(--out)}
-.barp{flex:0 0 100%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:100%}
-.beat{display:grid;grid-template-rows:repeat(var(--rows,8),minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px 3px}
-.cell{position:relative;border-radius:6px;background:var(--raised);cursor:pointer;transition:background-color .2s}
-.beat:nth-child(even) .cell{background:color-mix(in srgb,var(--raised) 62%,var(--card))}
-.cell::before{content:"";position:absolute;inset:0;border-radius:6px;background:var(--ink);clip-path:inset(var(--c,100%) 0 0 0 round 6px);transition:clip-path .22s var(--out)}
-#track.pop .cell.h::before{animation:pop .3s calc(var(--x)*9ms) var(--out) backwards}
-.cell.hit::before{animation:flash .32s ease-out}
-.cell.hold{z-index:4;transform:scale(1.18);transition:transform .2s var(--spring)}.cell.hold::before{background:var(--accent)}
-#head{position:absolute;z-index:3;top:-3px;bottom:-3px;left:0;border-radius:8px;background:var(--tint);opacity:0;pointer-events:none;will-change:transform;transition:opacity .2s}#head.on{opacity:1}
-#pages{grid-column:2;grid-template-columns:repeat(var(--n,2),1fr);padding:3px;border-radius:12px}#pages button{height:28px;border-radius:9px;font-size:12px}#pages .thumb{border-radius:9px}#pages.one{grid-template-columns:1fr}
-footer{display:grid;grid-template-columns:repeat(5,1fr);align-items:center;justify-items:center;max-width:460px;width:100%;margin:auto}
-footer .round{width:52px;height:52px;color:var(--ink)}
-#play{position:relative;width:68px;height:68px;border-radius:99px;display:grid;place-items:center}
-#play>span{position:absolute;inset:7px;border-radius:99px;background:var(--accent);transition:inset .25s var(--spring)}#play.on>span{inset:9px}
-#play i{grid-area:1/1;position:relative;width:27px;height:27px;color:#fff;transition:transform .28s var(--spring),opacity .15s}
-#play i:last-of-type,#play.on i:first-of-type{opacity:0;transform:scale(.3) rotate(-50deg)}#play.on i:last-of-type{opacity:1;transform:none}
-#play>svg{position:absolute;inset:0;transform:rotate(-90deg)}#play circle{fill:none;stroke-width:3;stroke:var(--raised)}#play:not(.on) circle+circle{opacity:0}#play circle+circle{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
-#bub{position:fixed;z-index:9;left:0;top:0;padding:6px 12px;border-radius:99px;background:var(--ink);color:var(--paper);font-size:13px;pointer-events:none;opacity:0;transition:opacity .15s}#bub.on{opacity:1}
+/* ---- title bar and status bar ---- */
+#bar{position:fixed;z-index:6;inset:0 0 auto;height:var(--top);display:flex;align-items:center;padding-left:calc(env(titlebar-area-x,0px) + 10px);padding-right:calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw) + 10px);background:var(--chrome);border-bottom:1px solid var(--line);-webkit-app-region:drag}
+#logo{width:18px;height:18px;border-radius:4px;flex:none;margin-right:6px;background:#ed5240;color:#fff;padding:2px}
+#menus{display:flex;-webkit-app-region:no-drag}#menus button{height:26px;padding:0 9px;border-radius:var(--r)}#menus button:is(:hover,[aria-expanded=true]){background:var(--hover)}
+.mac #menus,.mac #logo{display:none}
+#doc{position:absolute;left:50%;transform:translateX(-50%);max-width:calc(100% - 660px);display:flex;gap:8px;white-space:nowrap}#doc b{overflow:hidden;text-overflow:ellipsis}#doc small{font-size:12px;color:var(--soft)}
+body:not([data-view=edit]) #doc{display:none}
+#update{height:24px;margin-left:auto;margin-right:8px;-webkit-app-region:no-drag;border-color:transparent;background:var(--tint);color:var(--accent);font-weight:600}
+#status{position:fixed;z-index:5;inset:auto 0 0;height:var(--foot);display:flex;align-items:center;gap:0;padding:0 4px 0 10px;background:var(--chrome);border-top:1px solid var(--line);font-size:12px;color:var(--soft)}
+#tip{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#stat{display:flex;font-variant-numeric:tabular-nums}#stat span{padding:0 10px;border-left:1px solid var(--beat);line-height:14px;white-space:nowrap}body:not([data-view=edit]) #stat{visibility:hidden}
+.load{position:fixed;z-index:7;left:0;right:0;top:calc(var(--top) - 2px);height:2px;transform-origin:0;transform:scaleX(0);background:var(--accent);transition:transform .2s,opacity .3s;opacity:0}
 
-.pill.small{height:32px;padding:0 14px 0 11px;font-size:13px;gap:6px;margin-left:8px;color:var(--accent);background:var(--tint)}.pill.small i{width:18px;height:18px}
-.cell.doubt::after{content:"";position:absolute;left:50%;top:5px;width:7px;height:7px;margin-left:-3.5px;border-radius:9px;background:var(--accent);box-shadow:0 0 0 2px var(--paper)}.cell.look{outline:2px solid var(--accent);outline-offset:2px;z-index:4;animation:look .5s var(--out)}
-#update{color:var(--accent)!important;background:var(--tint)!important}.styled #volume{display:none}#volume{margin-top:8px}#swap{margin-left:2px}
-.menu.on{color:var(--accent)}.menu.on i{color:var(--accent)}
-#beatsH{display:flex;align-items:center;justify-content:space-between;margin-top:14px}#beatsH .round{width:34px;height:34px}#beatsH i{width:20px;height:20px}
-.groove .mini{display:grid;grid-template-columns:repeat(16,1fr);grid-template-rows:repeat(3,1fr);gap:1.5px;width:64px;height:24px;flex:none}.groove .mini b{border-radius:1.5px;background:var(--raised)}.groove .mini b.x{background:var(--ink)}.song.on .mini b{background:var(--lift)}.song.on .mini b.x{background:var(--ink)}
+/* ---- menus ---- */
+.drop{position:fixed;z-index:30;min-width:210px;padding:4px;border:1px solid var(--edge);border-radius:7px;background:var(--menu);box-shadow:0 8px 28px #0000003d,0 1px 3px #0002;animation:drop .11s var(--out)}
+.drop button{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:6px;width:100%;height:27px;padding:0 10px 0 6px;border-radius:var(--r);text-align:left}.drop button:focus{outline:0;background:var(--solid);color:#fff}.drop button:focus kbd{color:#ffffffc4}.drop kbd{padding-left:28px}.drop i{width:14px;height:14px}
+.drop:focus{outline:0}.drop hr{border:0;border-top:1px solid var(--step);margin:4px 6px}
+
+/* ---- first screen, and listening ---- */
+.view{position:fixed;inset:var(--top) 0 var(--foot);opacity:0;visibility:hidden;transition:opacity .14s,visibility 0s .14s}
+[data-view=start] #hello,[data-view=listen] #hello,[data-view=edit] #edit{opacity:1;visibility:visible;transition:opacity .22s .06s,visibility 0s}
+#hello{display:grid;place-content:center;justify-items:center;padding:16px;background:var(--panel)}
+#theme0{position:absolute;top:10px;right:10px}
+#drop{display:grid;justify-items:center;gap:26px;width:min(620px,calc(100vw - 32px));padding:34px clamp(14px,5vw,44px) 30px;border:1px solid var(--edge);border-radius:8px;background:var(--canvas)}
+#hello h1{font-size:22px;line-height:28px}
+#hero{display:grid;gap:1px;width:100%;padding:1px;border-radius:var(--r);background:var(--beat);overflow:hidden}
+#hero div{display:grid;grid-template-columns:44px repeat(16,1fr);gap:1px;height:44px}
+#hero i{width:100%;height:100%;padding:11px 12px;color:var(--soft);background:var(--panel)}#hero i svg{overflow:visible}
+#hero b{position:relative;background:var(--canvas)}#hero b:nth-of-type(8n+5),#hero b:nth-of-type(8n+6),#hero b:nth-of-type(8n+7),#hero b:nth-of-type(8n+8){background:var(--shade)}
+#hero b.x::after{content:"";position:absolute;inset:10px 2px 2px;border-radius:2px;background:var(--n);opacity:.42;transition:opacity .5s}
+#hero b.x.on::after{opacity:1;transition-duration:.03s}#hero b.got::after{opacity:1}
+[data-view=listen] #hero b.x:not(.got)::after{opacity:.14}
+#hero i.hit svg{animation:kick .22s var(--out)}
+#hero div:nth-child(1){--n:var(--hats)}#hero div:nth-child(2){--n:var(--snare)}#hero div:nth-child(3){--n:var(--kick)}
+.act{position:relative;width:100%;height:36px}
+.act>div{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;transition:opacity .2s,visibility .2s}
+.act .pill{height:34px;padding:0 18px}
+#prog{font-size:14px}#pct{font-weight:600;font-variant-numeric:tabular-nums;min-width:40px;text-align:right}#prog small{font-size:14px;color:var(--soft)}
+[data-view=start] #prog,[data-view=listen] #begin{opacity:0;visibility:hidden}
+.drag #drop,.drag #edit{outline:2px dashed var(--accent);outline-offset:-6px}
+
+/* ---- editor window ---- */
+#edit{display:grid;grid-template:"tool tool tool" 48px "left band right" auto "left tabs right" auto "left from right" auto "left board right" minmax(0,1fr)/var(--l) minmax(0,1fr) var(--rw);transition:grid-template-columns .2s var(--out),opacity .22s .06s,visibility 0s}
+#edit.pull{transition:none}#edit.noL{--l:0px}#edit.noR{--rw:0px}#edit.noL #left,#edit.noR #right{visibility:hidden;border:0;transition:visibility 0s .2s}
+#tools{grid-area:tool;display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:12px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.group{display:flex;align-items:center;gap:2px}.group.end{justify-content:flex-end}.group hr{width:1px;height:20px;margin:0 6px;border:0;background:var(--beat)}
+#center{display:flex;align-items:center;gap:10px}
+#tools .round{width:32px;height:32px}#tools .round i{width:19px;height:19px}
+#play{position:relative;display:grid;place-items:center;width:44px;height:32px;border-radius:var(--r);background:var(--solid);color:#fff;overflow:hidden}#play:hover{background:#bd3424}#play:active{background:#a52c1e}
+#play>span,#play>svg{display:none}#play i{grid-area:1/1;width:19px;height:19px;transition:transform .18s var(--out),opacity .12s}
+#play i:last-of-type,#play.on i:first-of-type{opacity:0;transform:scale(.5)}#play.on i:last-of-type{opacity:1;transform:none}
+#lcd{display:flex;align-items:stretch;height:32px;border:1px solid var(--edge);border-radius:var(--r);background:var(--field);overflow:hidden}
+#pos{display:grid;place-items:center;width:62px;border-right:1px solid var(--step);font-weight:600;font-size:15px;font-variant-numeric:tabular-nums;color:var(--soft)}#pos.on{color:var(--accent)}
+#tempo{grid-template-columns:30px 48px 30px;height:30px;border:0;border-radius:0}#tools #tempo .round{width:30px;height:30px}#tools #tempo .round i{width:15px;height:15px}#tempo b{font-weight:600;font-size:15px;line-height:30px;height:30px}
+#mode{padding:2px}#mode button{height:28px}
+/* song strip */
+#band{grid-area:band;position:relative;display:grid;grid-template-rows:18px 58px;margin:0;background:var(--canvas);border-bottom:1px solid var(--line)}
+#times{position:relative;overflow:hidden;background:var(--panel);border-bottom:1px solid var(--step);font-size:11px;line-height:17px;color:var(--soft);font-variant-numeric:tabular-nums}#times span{position:absolute;top:0;bottom:0;padding-left:4px;border-left:1px solid var(--beat)}
+#wave{display:block;width:100%;height:58px;cursor:pointer;touch-action:none}
+#band.paced{grid-template-rows:18px 58px 19px}#pace{display:none;position:relative;border-top:1px solid var(--step)}#band.paced #pace{display:block}
+#pace button{position:absolute;top:0;height:18px;min-width:3px;padding:0 4px;overflow:hidden;background:var(--shade);color:var(--soft);font-size:11px;line-height:18px;text-align:center;border-right:1px solid var(--beat)}#pace button.fast{background:var(--tint);color:var(--ink)}#pace button.on{box-shadow:inset 0 -2px var(--accent)}#pace button.loose{opacity:.55}#pace button:hover:not(:disabled){color:var(--ink)}
+#again{position:absolute;inset:18px 0 0;margin:auto;width:max-content}
+/* sections, laid out like the keyboard's own buttons */
+#tabs{grid-area:tabs;display:grid;grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;padding:8px 10px;border-radius:0;background:var(--panel);border-bottom:1px solid var(--line)}
+#tabs button{height:27px;padding:0 4px;border:1px solid var(--edge);border-radius:var(--r);background:var(--key);color:var(--ink)}#tabs button:hover:not([aria-selected=true]){background:var(--keyhot)}
+#tabs button:last-of-type{grid-column:6;grid-row:1/3;height:auto}
+#tabs button[aria-selected=true]{background:none;border-color:transparent;color:#fff;font-weight:600}#tabs .thumb{background:var(--solid);box-shadow:none;border-radius:var(--r)}
+/* in one row where there is room, so every button is the same size */
+@media(min-width:760px){#edit:has(.two) #tabs{grid-template-columns:minmax(0,1fr) 4px repeat(4,minmax(0,1fr)) 4px minmax(0,1fr) 4px repeat(4,minmax(0,1fr)) 4px minmax(0,1fr)}#edit:has(.two) #tabs button{grid-row:1}#edit:has(.two) #tabs button:nth-of-type(1){grid-column:1;height:27px}#edit:has(.two) #tabs button:nth-of-type(2){grid-column:3;height:27px}#edit:has(.two) #tabs button:nth-of-type(3){grid-column:4;height:27px}#edit:has(.two) #tabs button:nth-of-type(4){grid-column:5;height:27px}#edit:has(.two) #tabs button:nth-of-type(5){grid-column:6;height:27px}#edit:has(.two) #tabs button:nth-of-type(6){grid-column:8;height:27px}#edit:has(.two) #tabs button:nth-of-type(7){grid-column:10;height:27px}#edit:has(.two) #tabs button:nth-of-type(8){grid-column:11;height:27px}#edit:has(.two) #tabs button:nth-of-type(9){grid-column:12;height:27px}#edit:has(.two) #tabs button:nth-of-type(10){grid-column:13;height:27px}#edit:has(.two) #tabs button:nth-of-type(11){grid-column:15;height:27px}}
+/* editing bar */
+#from{grid-area:from;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:38px;padding:4px 10px 4px 6px;background:var(--canvas);border-bottom:1px solid var(--line)}
+#pick{display:flex;align-items:center;gap:2px;flex:none}#pick>span{min-width:58px;text-align:center;font-variant-numeric:tabular-nums}#pick span.alone{text-align:left;padding-left:8px}#doubts{margin-left:6px;height:24px}#doubts span::after{content:" to check"}
+#pages{order:3}#pages button{height:22px}#p2{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}
+#p2 .menu{width:auto;height:var(--h);padding:0 6px;color:var(--soft)}#p2 .menu:hover:not(:disabled){color:var(--ink)}#p2 .menu.ico span,#p2 kbd,#p0 span,#p0 kbd{display:none}#p2 #ramp{padding-right:9px}
+#p0{display:flex;gap:2px}#p0 .menu{width:32px;height:32px;padding:0;justify-content:center}#p0 i{width:19px;height:19px}#p0 .menu.on{background:var(--tint)}
+/* drum grid */
+#board{grid-area:board;display:grid;grid-template-columns:164px minmax(0,1fr);overflow:hidden auto;background:var(--canvas);container-type:size}
+#lanes,.beat{--ruler:22px;--row:clamp(23px,calc((100cqh - 22px)/var(--rows,8)),46px);display:grid;grid-template-rows:var(--ruler) repeat(var(--rows,8),var(--row));align-content:start}
+#board{grid-template-rows:minmax(min-content,1fr)}
+#lanes{grid-column:1;grid-row:1;background:var(--panel);border-right:1px solid var(--line)}#lanes::before{content:"";border-bottom:1px solid var(--beat)}
+#addDrum{grid-column:1;grid-row:1;align-self:start;z-index:2;height:21px;margin:0 1px 0 0;border:0;border-radius:0;justify-content:flex-start;gap:8px;padding:0 9px;background:var(--panel);color:var(--soft);font-weight:400}#addDrum:hover{background:var(--keyhot);color:var(--ink)}#addDrum i{width:14px;height:14px;margin:0 2px}
+.lane{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 22px;align-items:center;gap:4px;padding-right:7px;border-bottom:1px solid var(--step)}.lane::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--n)}
+.lane button[data-lane]{height:100%;display:flex;align-items:center;gap:8px;padding-left:10px;text-align:left;overflow:hidden}.lane button[data-lane]:hover{background:var(--hover)}.lane i{width:19px;height:19px;color:var(--soft)}.lane span{overflow:hidden;text-overflow:ellipsis}
+.lane button.off{color:var(--faint);text-decoration:line-through}.lane button.off i{opacity:.4}.lane .hit i{animation:kick .18s var(--out)}
+.part{width:20px;height:18px;border:1px solid var(--edge);border-radius:3px;font-size:11px;line-height:15px;text-align:center;color:var(--soft);font-variant-numeric:tabular-nums}.part:hover{background:var(--hover);color:var(--ink)}.part.one{border-color:var(--accent);color:var(--accent)}.part.hit{animation:kick .2s var(--out)}
+#view{grid-column:2;grid-row:1;position:relative;overflow:hidden;touch-action:none}
+#track{position:relative;display:flex;height:100%;counter-reset:bar;transition:transform .28s var(--out)}
+.barp{flex:0 0 100%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);counter-reset:beat;counter-increment:bar;border-right:1px solid var(--bar)}
+.two .barp{flex-basis:50%}.two #track.single .barp{flex-basis:100%}#edit:has(.two) #pages:not(.many),#pages.one{display:none}
+.beat{grid-auto-flow:column;grid-template-columns:repeat(var(--sub,4),minmax(0,1fr));counter-increment:beat;border-left:1px solid var(--beat)}.beat:first-child{border-left:0}
+.beat::before{content:counter(bar) "." counter(beat);grid-row:1;grid-column:1/-1;padding-left:5px;font-size:11px;line-height:21px;color:var(--faint);background:var(--panel);border-bottom:1px solid var(--beat);font-variant-numeric:tabular-nums}.beat:first-child::before{content:counter(bar);color:var(--ink);font-weight:600}
+.cell{position:relative;border-radius:0;border-right:1px solid var(--step);border-bottom:1px solid var(--step);transition:none}.beat:nth-child(even) .cell{background:var(--shade)}
+.cell:hover{background:var(--hover)!important}
+.cell::before{content:"";position:absolute;inset:2px 1px 1px;border-radius:2px;background:var(--n);clip-path:inset(var(--c,100%) 0 0 0 round 2px);transition:clip-path .16s var(--out)}
+:is(.cell,.lane){--n:var(--perc)}:is([data-r=kick],[data-row=kick]){--n:var(--kick)}:is([data-r=snare],[data-r=rim],[data-r=clap],[data-row=snare],[data-row=rim],[data-row=clap]){--n:var(--snare)}:is([data-r=hat],[data-r=open],[data-r=ride],[data-r=crash],[data-row=hat],[data-row=open],[data-row=ride],[data-row=crash]){--n:var(--hats)}:is([data-r=tomh],[data-r=toml],[data-row=tomh],[data-row=toml]){--n:var(--toms)}
+#track.pop .cell.h::before{animation:pop .2s calc(var(--x)*5ms) var(--out) backwards}.cell.hit::before{animation:flash .3s ease-out}
+.cell.mute::before{opacity:.25}.cell:focus-visible{outline-offset:-2px;z-index:3}
+.cell.hold{z-index:4;box-shadow:0 0 0 2px var(--ink)}
+.cell.doubt::after{content:"";position:absolute;left:50%;top:4px;width:6px;height:6px;margin-left:-3px;border-radius:9px;background:var(--ink);box-shadow:0 0 0 1.5px var(--canvas)}.cell.look{outline:2px solid var(--ink);outline-offset:-1px;z-index:4;animation:look .4s var(--out)}
+#head{position:absolute;z-index:3;top:0;bottom:0;left:0;background:var(--tint);border-left:2px solid var(--accent);opacity:0;pointer-events:none;will-change:transform;transition:opacity .15s}#head.on{opacity:1}
+#bub{position:fixed;z-index:9;left:0;top:0;padding:3px 9px;border-radius:var(--r);background:var(--ink);color:var(--canvas);font-size:12px;pointer-events:none;opacity:0;transition:opacity .12s}#bub.on{opacity:1}
+
+/* ---- side panels ---- */
+aside{position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--panel)}
+#left{grid-area:left;border-right:1px solid var(--line)}#right{grid-area:right;border-left:1px solid var(--line)}
+aside>*{flex:none;align-self:flex-start;width:calc(var(--wide) - 1px)}#right{align-items:flex-start}aside h2{display:flex;align-items:center;justify-content:space-between;font-size:12px;line-height:18px;height:30px;padding:0 6px 0 12px;color:var(--soft)}aside h2 .round{width:24px;height:24px}aside h2 i{width:16px;height:16px}
+.grip{position:absolute;z-index:4;top:48px;bottom:0;width:7px;cursor:col-resize;transition:background .15s .05s}.grip:is(:hover,:active,:focus-visible){background:var(--accent);opacity:.55;outline:0}#gripL{left:calc(var(--l) - 4px)}#gripR{right:calc(var(--rw) - 4px)}.noL #gripL,.noR #gripR{display:none}
+#songs{flex:3 1 0;overflow-y:auto;padding:0 6px}#beatsH{border-top:1px solid var(--line)}#grooves{flex:2 1 0;overflow-y:auto;padding:0 6px}#beatsH.none+#grooves{flex:0 0 0px}
+#left .foot,.foot{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}.foot .pill{flex:1}
+.song{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-radius:var(--r)}.song:hover{background:var(--hover)}.song.on{background:var(--tint)}
+.song .menu{height:40px;padding:0 6px;background:none!important}.song .menu i{width:16px;height:16px}.song.on .menu i{color:var(--accent)}.song span{flex:1}.song b,.song small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:16px}.song b{font-weight:400}.song.on b{font-weight:600}.song small{font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+.song .round{width:24px;height:24px;margin-right:4px;display:none}.song .round i{width:15px;height:15px}.song:hover .round,.song:focus-within .round{display:grid}
 .song.wait{opacity:.55}.song.wait .menu i{animation:breathe 1.2s infinite alternate}
-/* sheets and messages */
-dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:440px;max-height:92%;overflow-y:auto;border:0;padding:8px 20px 24px;border-radius:26px 26px 0 0;background:var(--paper);color:inherit;transform:translateY(100%);transition:transform .32s var(--out),overlay .32s allow-discrete,display .32s allow-discrete}
-:root[data-theme=dark] dialog{background:var(--card)}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) dialog{background:var(--card)}}
-dialog::backdrop{background:rgb(0 0 0/.42);opacity:0;transition:opacity .3s,overlay .3s allow-discrete,display .3s allow-discrete}
-dialog[open]{transform:translateY(var(--drag,0px))}dialog[open]::backdrop{opacity:1}
-@starting-style{dialog[open]{transform:translateY(100%)}dialog[open]::backdrop{opacity:0}}
-.grab{height:22px;margin:-8px -20px 4px;display:grid;place-items:center;touch-action:none;cursor:grab}.grab::before{content:"";width:40px;height:4px;border-radius:9px;background:var(--faint);opacity:.55}
-h2{font-size:18px;line-height:28px;margin-bottom:8px;touch-action:none}
-.opt{display:grid;grid-template-columns:minmax(0,1fr) 208px;align-items:center;min-height:60px}
-.opt .tray{grid-template-columns:1fr 1fr}.opt .tray button{font-size:14px}dialog .tray,dialog .pill:not(.main),dialog input{background:var(--raised)}
-.step{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;border-radius:99px;background:var(--raised);height:44px}.step .round{color:var(--ink);font-size:16px}.step b{font-weight:600;font-variant-numeric:tabular-nums}
-input{height:50px;border:0;border-radius:99px;padding:0 20px;font-size:16px;width:100%;caret-color:var(--accent);user-select:text;-webkit-user-select:text}
-#soundS .opt{grid-template-columns:28px minmax(0,1fr) auto 208px;gap:10px}#twoKits .step{grid-column:3/5}#twoKits{border-bottom:1px solid var(--line,var(--raised));margin-bottom:6px;padding-bottom:6px}.shelf.still{animation:none}#toast button{flex:none}.shelf>.step{width:208px;margin:0 calc(100% - 208px) 4px 0}.shelf button.more:not([aria-pressed=true]){background:var(--card);color:var(--soft)}dialog .shelf button.more:not([aria-pressed=true]){background:none;box-shadow:inset 0 0 0 1px var(--line)}.shelf{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 12px;animation:drop .22s var(--out)}@keyframes drop{from{opacity:0;transform:translateY(-6px)}}.shelf button{height:36px;padding:0 13px;border-radius:18px;font-size:13px;background:var(--raised);color:var(--ink);white-space:nowrap}.shelf button[aria-pressed=true]{background:var(--ink);color:var(--paper)}#drumSet{display:grid;grid-template-columns:1fr 1fr;gap:8px}#drumSet .pill{height:52px;justify-content:flex-start;gap:10px;padding:0 14px;font-size:14px;background:var(--raised);color:var(--soft)}#drumSet .pill[aria-pressed=true]{background:var(--ink);color:var(--paper)}#addDrum{grid-row:2;grid-column:1;justify-self:start;height:34px}#soundS .opt>i{width:24px;height:24px;color:var(--soft)}#sounds{max-height:52vh;overflow-y:auto;scrollbar-width:none}#soundS .now{height:44px;font-size:14px;font-weight:600;white-space:nowrap}#matched{width:100%;margin-top:10px}
-#add{width:100%;height:52px;font-size:16px;margin-top:12px}.song{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;transition:opacity .2s}.song .menu{height:60px;text-align:left}.song span{min-width:0}.song b,.song small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.song b{font-weight:500}.song small{font-size:13px;color:var(--soft)}.song.on .menu i{color:var(--accent)}
-#save{width:100%;height:52px;font-size:16px;margin-top:10px}#save.ok i{animation:kick .4s var(--spring)}
-#hint{margin:12px 0 0;text-align:center;font-size:13px;color:var(--soft)}
-.menu{display:flex;align-items:center;gap:14px;width:100%;height:52px;border-radius:14px}.menu i{color:var(--soft)}
-.load{position:absolute;left:0;right:0;top:0;height:3px;transform-origin:0;transform:scaleX(0);background:var(--accent);transition:transform .2s,opacity .3s;opacity:0}
-#toast{width:max-content;position:fixed;z-index:20;left:50%;bottom:92px;display:flex;align-items:center;gap:4px;max-width:calc(100% - 32px);min-height:48px;padding:6px 18px;border-radius:24px;background:var(--ink);color:var(--paper);font-size:14px;opacity:0;visibility:hidden;transform:translate(-50%,20px) scale(.96);transition:opacity .2s,transform .3s var(--out),visibility .2s}
-#toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}#toast button{height:36px;padding:0 0 0 14px;font-weight:600;color:light-dark(#ff8a78,#c8321f)}
-.drag #hero,.drag #band{outline:2px dashed var(--accent);outline-offset:8px;border-radius:12px}
+.song.groove .menu{height:32px}.mini{display:grid;grid-template-columns:repeat(16,1fr);grid-template-rows:repeat(3,1fr);gap:1px;width:56px;height:18px;flex:none!important}.mini b{background:var(--beat)}.mini b.x{background:var(--ink)}
+#p1,#p3{padding:0 12px 8px}#p1{overflow-y:auto;flex:0 1 auto}#p3{border-top:1px solid var(--line);flex:1 0 auto;display:flex;flex-direction:column}:is(#p1,#p3) h2{padding:0;height:32px;color:var(--ink);font-weight:600}
+#drummer{border-bottom:1px solid var(--line);margin:0 -12px;padding:7px 12px}#drummer .tray{width:100%}#drummer:has([hidden]),.styled #volume{display:none}
+#toSounds{width:100%;margin:3px 0 0}
+#outbox{margin:auto -12px 0;padding:0 12px;border-top:1px solid var(--line)}#outbox h2{margin:0}#name{margin-bottom:8px}#save{width:100%;height:32px}#save.ok i{animation:kick .3s var(--out)}#hint{margin:6px 0 0;font-size:12px;line-height:16px;color:var(--soft);text-align:center}
+.wink{animation:wink .9s var(--out)}
 
-aside{display:none}kbd{margin-left:auto;font:500 12px/18px Poppins,system-ui,sans-serif;color:var(--faint);display:none}
-.two .barp{flex-basis:calc(50% - 6px)}.two #track.single .barp{flex-basis:100%}.two #pages:not(.many){display:none}
-@media(min-width:760px){:root{--pad:24px;--gap:14px}#board{grid-template-columns:158px minmax(0,1fr);column-gap:14px}#lanes span{display:inline}#tabs button,#mode button,#feelOf button{font-size:14px}dialog{inset:0;margin:auto;height:fit-content;border-radius:26px;padding-bottom:24px;transform:translateY(24px) scale(.97);opacity:0;transition:transform .28s var(--out),opacity .2s,overlay .28s allow-discrete,display .28s allow-discrete}dialog[open]{opacity:1}@starting-style{dialog[open]{transform:translateY(24px) scale(.97);opacity:0}}.grab{visibility:hidden}}
-/* computer window: songs on the left, settings on the right */
-@media(min-width:1000px){
-#edit{max-width:none;padding:0;gap:12px 0;grid-template:"left head right" 72px "left band right" auto "left from right" auto "left tabs right" auto "left board right" minmax(236px,1fr) "left . right" 8px/208px minmax(0,1fr) 280px;overflow:hidden}
-#edit>:not(aside){margin-inline:24px}
-header{grid-area:head;grid-row:1}#edit>footer{grid-area:head;grid-row:1;width:auto;display:flex;gap:6px;justify-self:center;margin:0}#band{grid-area:band;height:clamp(48px,9vh,84px)}#from{grid-area:from}#tabs{grid-area:tabs}#board{grid-area:board;max-height:none}
-header,footer{align-self:center}#open,#toSave,#toTime,#toMore{display:none}#undo{order:-1}#play{order:0}#redo{order:1}footer #play{width:60px;height:60px}footer .round{width:44px;height:44px}
-aside{display:flex;flex-direction:column;background:var(--card);padding:16px 12px;overflow-y:auto;scrollbar-width:thin}#left{grid-area:left;border-right:1px solid var(--line)}#right{grid-area:right;border-left:1px solid var(--line);gap:4px;padding:16px}
-#edit.in>#left{animation-name:fromL}#edit.in>#right{animation-name:fromR}
-aside h2{font-size:15px;margin:0 0 8px;padding-left:4px}#left h2{padding:2px 10px 0}#songs{flex:1 1 60%;overflow-y:auto;scrollbar-width:none}#grooves{flex:1 1 40%;overflow-y:auto;scrollbar-width:none;margin-bottom:12px}#beatsH{padding-right:4px!important}#saveAll{height:44px;font-size:14px;margin-bottom:8px;background:var(--raised)}#add{height:44px;font-size:14px;background:var(--raised)!important;color:var(--ink)!important;margin:0}
-.song{border-radius:12px;grid-template-columns:minmax(0,1fr) 34px;margin-bottom:2px}.song .menu{height:52px;padding-left:10px;gap:10px;font-size:14px}.song .round{width:32px;height:32px;opacity:0}.song .round i{width:18px;height:18px}.song:hover .round,.song .round:focus-visible{opacity:1}.song:hover{background:color-mix(in srgb,var(--raised) 60%,transparent)}.song.on{background:var(--raised)}
-#p1,#p2,#p3{position:relative;padding-bottom:14px;border-radius:14px}#p3{margin-top:auto;padding-bottom:0}#p1 .load{top:-6px;border-radius:9px}
-#right .opt{grid-template-columns:minmax(0,1fr) 164px;min-height:48px;font-size:14px;padding-left:4px}#right .step,#right .opt .tray{height:40px}#right .opt .tray{padding:3px;border-radius:14px}#right .opt .tray button{height:34px;font-size:13px}#right .opt .thumb{border-radius:11px}#right .step{grid-template-columns:38px 1fr 38px}#right .step .round{width:38px;height:38px}#right .step i{width:20px;height:20px}
-#right .menu{height:40px;padding:0 10px 0 6px;font-size:14px;gap:10px}#right .menu i{width:21px;height:21px}kbd{display:block}
-#p2{display:flex;flex-wrap:wrap;gap:2px 0}#right .menu.ico{flex:0 0 20%;justify-content:center;padding:0;height:42px;margin-top:4px}#right .menu.ico :is(span,kbd){display:none}#right .menu.ico i{width:22px;height:22px}
-#right input{background:var(--lift);height:44px;font-size:15px}#right #kits{margin-top:8px}#save{height:48px;font-size:15px}#hint{margin:8px 0 0;font-size:12px}
-#toast{bottom:24px}
-@media(max-height:730px){#hint{display:none}#p1,#p2{padding-bottom:6px}#right .opt{min-height:44px}#right .menu{height:36px}}
-.wink{animation:wink 1s var(--out)}
-}
-@media(hover:hover){.round:hover:not(:disabled),.menu:hover:not(:disabled){background:color-mix(in srgb,var(--raised) 75%,transparent)}.step .round:hover:not(:disabled){background:var(--lift)}.tray button:hover:not(:disabled){color:var(--ink)}.tray button[aria-selected=true]:hover{color:var(--paper)}.pill.main:hover:not(:disabled){filter:brightness(1.07)}.cell:hover{box-shadow:inset 0 0 0 1.5px var(--faint)}#lanes button:hover{color:var(--ink)}.part.one:hover{color:var(--accent)!important}}
-@keyframes fromL{from{opacity:0;transform:translateX(-24px)}}@keyframes fromR{from{opacity:0;transform:translateX(24px)}}@keyframes wink{30%{box-shadow:0 0 0 6px var(--tint);background:var(--tint)}}
-@media(max-width:759px){#addDrum span{display:none}#addDrum{width:44px;padding:0}#toSave{width:44px;padding:0}#toSave span{display:none}header{gap:10px}#tempo{width:132px}#tabs button{font-size:12.5px;letter-spacing:-.3px;padding:0 4px}#mode span,#feelOf span{display:none}#mode button,#feelOf button{width:40px;padding:0}}
-@keyframes look{from{outline-offset:12px;outline-color:transparent}}@keyframes breathe{to{transform:scale(.72);opacity:.5}}
-@keyframes turn{from{transform:rotate(-80deg) scale(.4);opacity:0}}
-@keyframes rise{from{opacity:0;transform:translateY(18px)}}
-@keyframes pop{from{opacity:0;transform:scale(.2)}}
-@keyframes tick{from{opacity:.2;transform:translateY(-9px)}}
-@keyframes kick{40%{transform:scale(1.28)}}
-@keyframes flash{0%{background:var(--accent);transform:scale(1.14)}60%{background:var(--accent)}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::backdrop{animation:none!important;transition:none!important}}
+/* ---- dialogs and messages ---- */
+dialog{width:min(520px,calc(100vw - 24px));max-height:min(640px,calc(100vh - 40px));padding:0 16px 16px;border:1px solid var(--edge);border-radius:8px;background:var(--panel);color:inherit;overflow:hidden auto;box-shadow:0 18px 60px #00000059;opacity:0;transform:scale(.985);transition:opacity .13s,transform .16s var(--out),overlay .16s allow-discrete,display .16s allow-discrete}
+dialog::backdrop{background:#00000052;opacity:0;transition:opacity .15s,overlay .16s allow-discrete,display .16s allow-discrete}
+dialog[open]{opacity:1;transform:none}dialog[open]::backdrop{opacity:1}@starting-style{dialog[open]{opacity:0;transform:scale(.985)}dialog[open]::backdrop{opacity:0}}
+dialog .grab{position:sticky;z-index:5;top:0;display:flex;justify-content:flex-end;align-items:center;height:40px;margin:0 -16px -40px;padding:0 6px}
+dialog h2{position:sticky;z-index:4;top:0;height:40px;line-height:39px;margin:0 -16px 10px;padding:0 16px;background:var(--chrome);border-bottom:1px solid var(--line);font-size:13px}
+#twoKits{padding-bottom:10px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+#soundS .opt{grid-template-columns:22px minmax(0,1fr) auto 236px;gap:8px;color:var(--ink)}#twoKits .step{grid-column:3/5;width:236px;justify-self:end}#soundS .opt>i{color:var(--soft)}#sounds .part{height:20px}
+.shelf{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 8px;padding:8px;border:1px solid var(--line);border-radius:var(--r);background:var(--canvas);animation:drop .14s var(--out)}.shelf.still{animation:none}.shelf>.step{width:100%;margin-bottom:4px}.shelf>button{height:25px;padding:0 9px;border:1px solid var(--edge);border-radius:3px;background:var(--key);font-size:12px}.shelf>button:hover{background:var(--keyhot)}.shelf>button.more{background:none;border-color:var(--beat);color:var(--soft)}.shelf>button[aria-pressed=true]{background:var(--solid);border-color:var(--solid);color:#fff}
+#matched{width:100%;margin-top:10px}
+#drumSet{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px}#drumSet .pill{height:34px;justify-content:flex-start;padding:0 10px}#drumSet .pill i{width:18px;height:18px;color:var(--soft)}#drumSet .pill[aria-pressed=true]{border-color:var(--accent);background:var(--tint)}#drumSet .pill[aria-pressed=true] i{color:var(--accent)}
+#keyList{display:grid;grid-template-columns:auto 1fr;gap:7px 20px;margin:0;font-size:13px}#keyList dt{color:var(--ink);font-weight:600}#keyList dd{margin:0;color:var(--soft)}
+#toast{position:fixed;z-index:20;left:50%;bottom:calc(var(--foot) + 14px);display:flex;align-items:center;gap:14px;width:max-content;max-width:min(420px,calc(100vw - 28px));min-height:38px;padding:5px 14px;border-radius:6px;background:light-dark(#2a2a2f,#ececef);color:light-dark(#fff,#1b1b1f);box-shadow:0 6px 22px #0000004d;opacity:0;visibility:hidden;transform:translate(-50%,8px);transition:opacity .15s,transform .2s var(--out),visibility .15s}
+#toast.on{opacity:1;visibility:visible;transform:translate(-50%,0)}#toast button{flex:none;height:26px;padding:0 8px;margin-right:-8px;border-radius:var(--r);font-weight:600;color:light-dark(#ff9282,#b32d1c)}#toast button:hover{background:light-dark(#ffffff1c,#00000014)}
+
+/* ---- a smaller window, and short ones ---- */
+@media(max-width:1000px) and (min-width:760px){#mode span,#ramp span{display:none}#p2 #ramp{padding-right:6px}#doc{display:none}}
+@media(max-height:680px){#hint{display:none}.opt{min-height:32px}#band{grid-template-rows:18px 46px}#band.paced{grid-template-rows:18px 46px 19px}#wave{height:46px}}
+@media(max-height:620px){#tabs button{height:24px}#tabs{padding:6px 10px}:is(#p1,#p3) h2{height:27px}.opt{min-height:30px}#songs{flex-grow:2}}
+/* ---- phones and very narrow windows: the panels become dialogs ---- */
+@media(min-width:760px){#toTime,#toMore,#toSave{display:none!important}}
+@media(max-width:759px){
+:root{--h:36px;--top:40px;--foot:0px}#status,#menus,aside,.grip,#sideL,#sideR,#p0,#p2,#pos,.group hr{display:none!important}
+#doc{position:static;transform:none;max-width:none;flex:1}
+#edit{grid-template:"a a a" 52px "band band band" auto "tabs tabs tabs" auto "from from from" auto "board board board" minmax(0,1fr) "mode play more" 60px/1fr auto 1fr;transition:opacity .2s}
+#tools,#center{display:contents}#fileG,#lcd,#toSave{grid-row:1;grid-column:1/-1;align-self:center}#fileG{justify-self:start;padding-left:8px}#lcd{justify-self:center}#toSave{justify-self:end;margin-right:10px}
+#tools .round{width:40px;height:40px}#lcd,#tempo,#tempo b{height:36px;line-height:36px}#tools #tempo .round{width:36px;height:36px}#tempo{grid-template-columns:36px 44px 36px}
+#mode{grid-area:mode;place-self:center start;margin-left:10px}#mode span{display:none}#mode button{width:36px;height:34px;padding:0}#play{grid-area:play;align-self:center;width:72px;height:44px}#moreG{grid-area:more;padding-right:8px}
+#tabs button{height:34px;font-size:12.5px;letter-spacing:-.2px}#board{grid-template-columns:52px minmax(0,1fr)}.lane{grid-template-columns:1fr;padding:0}.lane span,.lane .part,#addDrum span{display:none}#doubts span::after{content:""}
+.opt{min-height:48px}.tray button{height:32px}.step .round,.step{grid-template-columns:36px 1fr 36px}.step .round{width:36px;height:34px}.step b,.step .now{height:34px;line-height:34px}.menu{height:44px}.song .round{display:grid;width:36px;height:36px}dialog{--rw:100%}#soundS .opt{grid-template-columns:22px minmax(0,1fr) auto 176px}#twoKits .step{width:176px}#saveS .step,#timeS .step{display:grid}#outbox{border:0;margin:0;padding:0}#outbox h2{position:static;height:36px;margin:0;padding:0;background:none;border:0}#drummer{border:0}
+#toast{bottom:72px}input{font-size:16px}}
+@keyframes drop{from{opacity:0;transform:translateY(-4px)}}@keyframes wink{30%{background:var(--tint)}}@keyframes look{from{outline-offset:8px;outline-color:transparent}}@keyframes breathe{to{opacity:.35}}
+@keyframes pop{from{opacity:0;transform:translateY(5px)}}@keyframes tick{from{opacity:.2;transform:translateY(-6px)}}@keyframes kick{40%{transform:scale(1.18)}}@keyframes flash{0%{background:var(--ink)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after,*::backdrop{animation:none!important;transition:none!important}}
 </style></head><body data-view="start">
 <input type="file" id="file" accept="audio/mpeg,audio/flac,audio/x-flac,.mp3,.flac,.sty,.prs,.sst,.pcs,.bcs,.fps" multiple hidden>
-<div class="view" id="hello"><button class="round" id="theme0"><i></i></button><h1>BeatLy</h1><div id="hero" aria-hidden="true"></div>
-  <div class="act"><div id="begin"><button class="pill main" id="choose"><i data-icon="Wave"></i>Open MP3 or FLAC</button><button class="pill" id="demo">Try a demo</button></div>
-    <div id="prog" role="status"><span id="pct">0%</span><small id="what"></small></div></div></div>
+<div id="bar"><i id="logo" data-icon="Logo"></i><div id="menus" role="menubar" aria-label="Menu"></div><div id="doc"><b id="title"></b><small id="meta"></small></div><button class="pill" id="update" hidden><i data-icon="Refresh"></i>Update</button></div>
+<div class="load" id="load"></div>
+<div class="view" id="hello"><button class="round" id="theme0" aria-label="Theme"><i></i></button><div id="drop"><h1>BeatLy</h1><div id="hero" aria-hidden="true"></div>
+  <div class="act"><div id="begin"><button class="pill main" id="choose"><i data-icon="Folder"></i>Open MP3 or FLAC</button><button class="pill" id="demo"><i data-icon="Play"></i>Demo</button></div>
+    <div id="prog" role="status"><span id="pct">0%</span><small id="what"></small></div></div></div></div>
 
 <div class="view" id="edit">
-  <aside id="left"></aside><aside id="right"><section id="p1"></section><section id="p2"></section><section id="p3"></section></aside>
-  <header><button id="open" aria-label="Songs"><i data-icon="Folder"></i></button><div><b id="title"></b><small id="meta"></small></div><div class="step" id="tempo" role="group" aria-label="Tempo"><button class="round" id="slower" aria-label="Slower"><i data-icon="Minus"></i></button><b id="bpm"></b><button class="round" id="faster" aria-label="Faster"><i data-icon="Plus"></i></button></div><button class="pill main" id="toSave" aria-label="Save"><i data-icon="Save"></i><span>Save</span></button></header>
-  <div id="band"><canvas id="wave" aria-label="Song. Tap a place to take this section's drums from there."></canvas><div id="pace" role="group" aria-label="Song tempo"></div><button class="pill" id="again"><i data-icon="Wave"></i><span></span></button></div>
-  <div id="from"><div id="pick"><button class="round" id="prev" aria-label="Earlier bar"><i data-icon="Back"></i></button><span id="origin"></span><button class="round" id="next" aria-label="Later bar"><i data-icon="Next"></i></button><button class="round" id="swap" aria-label="Another one from this song"><i data-icon="Swap"></i></button><button class="pill small" id="doubts" hidden><i data-icon="Eye"></i><span></span></button></div>
-    <div class="tray" id="feelOf" role="group" aria-label="Drummer"><button data-free="" aria-label="Exact: the song’s own beat"><i data-icon="Exact"></i><span>Exact</span></button><button data-free="1" aria-label="Creative: played by a skilled drummer"><i data-icon="Sticks"></i><span>Creative</span></button></div>
-    <div class="tray" id="mode" role="group" aria-label="Listen to"><button data-mode="drums" aria-label="Drums"><i data-icon="snare"></i><span>Drums</span></button><button data-mode="song" aria-label="Song"><i data-icon="Wave"></i><span>Song</span></button><button data-mode="both" aria-label="Both"><i data-icon="Cards"></i><span>Both</span></button></div></div>
+  <header id="tools">
+    <div class="group" id="fileG"><button class="round" id="sideL" aria-label="Songs panel"><i data-icon="PanelL"></i></button><hr><button class="round" id="open" aria-label="Open"><i data-icon="Folder"></i></button><button class="round" id="undo" aria-label="Undo"><i data-icon="Undo"></i></button><button class="round" id="redo" aria-label="Redo"><i data-icon="Redo"></i></button></div>
+    <div id="center"><button id="play" aria-label="Play"><svg viewBox="0 0 68 68"><circle id="ring" cx="34" cy="34" r="32"/></svg><i data-icon="Play"></i><i data-icon="Pause"></i></button>
+      <div id="lcd"><span id="pos" title="Bar and beat">1.1</span><div class="step" id="tempo" role="group" aria-label="Tempo"><button class="round" id="slower" aria-label="Slower"><i data-icon="Minus"></i></button><b id="bpm" title="Tempo"></b><button class="round" id="faster" aria-label="Faster"><i data-icon="Plus"></i></button></div></div>
+      <div class="tray" id="mode" role="group" aria-label="Listen to"><button data-mode="drums" title="Hear the drums"><i data-icon="snare"></i><span>Drums</span></button><button data-mode="song" title="Hear the song"><i data-icon="Wave"></i><span>Song</span></button><button data-mode="both" title="Hear both together"><i data-icon="Cards"></i><span>Both</span></button></div></div>
+    <div class="group end" id="moreG"><button class="round" id="toTime" aria-label="Timing"><i data-icon="Settings"></i></button><button class="round" id="toMore" aria-label="More"><i data-icon="More"></i></button><div id="p0"></div><button class="round" id="sideR" aria-label="Settings panel"><i data-icon="PanelR"></i></button></div>
+    <button class="pill main" id="toSave" aria-label="Save"><i data-icon="Save"></i><span>Save</span></button>
+  </header>
+  <aside id="left" aria-label="Songs"></aside><aside id="right" aria-label="Settings"><section id="p1"></section><section id="p3"></section></aside>
+  <div class="grip" id="gripL" role="separator" aria-orientation="vertical" aria-label="Songs panel width" tabindex="0"></div><div class="grip" id="gripR" role="separator" aria-orientation="vertical" aria-label="Settings panel width" tabindex="0"></div>
+  <div id="band"><div id="times" aria-hidden="true"></div><canvas id="wave" aria-label="Song. Click a place to take this section's drums from there."></canvas><div id="pace" role="group" aria-label="Song tempo"></div><button class="pill" id="again"><i data-icon="Wave"></i><span></span></button></div>
   <div class="tray" id="tabs" role="tablist" aria-label="Sections"></div>
-  <div id="board"><div id="lanes"></div><div id="view"><div id="track"></div></div><button class="pill small" id="addDrum" aria-label="Add a drum"><i data-icon="Plus"></i><span>Drum</span></button><div class="tray" id="pages" role="group" aria-label="Bar shown"></div></div>
-  <footer><button class="round" id="undo" aria-label="Undo"><i data-icon="Undo"></i></button><button class="round" id="redo" aria-label="Redo"><i data-icon="Redo"></i></button>
-    <button id="play" aria-label="Play"><svg viewBox="0 0 68 68"><circle cx="34" cy="34" r="32"/><circle id="ring" cx="34" cy="34" r="32" pathLength="100"/></svg><span></span><i data-icon="Play"></i><i data-icon="Pause"></i></button>
-    <button class="round" id="toTime" aria-label="Timing"><i data-icon="Settings"></i></button><button class="round" id="toMore" aria-label="More"><i data-icon="More"></i></button></footer>
+  <div id="from"><div id="pick"><button class="round" id="prev" aria-label="Earlier bar"><i data-icon="Back"></i></button><span id="origin"></span><button class="round" id="next" aria-label="Later bar"><i data-icon="Next"></i></button><button class="round" id="swap" aria-label="Another one from this song"><i data-icon="Swap"></i></button><button class="pill small" id="doubts" hidden><i data-icon="Eye"></i><span></span></button></div><div class="tray" id="pages" role="group" aria-label="Bar shown"></div><div id="p2"></div></div>
+  <div id="board"><div id="lanes"></div><button class="pill" id="addDrum" aria-label="Add a drum"><i data-icon="Plus"></i><span>Drum</span></button><div id="view"><div id="track"></div></div></div>
 </div>
+<div id="status"><span id="tip"></span><span id="stat"></span></div>
 
-<dialog id="timeS" aria-label="Timing"><div class="grab"></div><div class="load" id="load"></div><h2>Timing</h2>
-  <div class="opt">Speed<div class="step"><button class="round" id="half" aria-label="Half speed">½</button><b id="found"></b><button class="round" id="dbl" aria-label="Double speed">×2</button></div></div>
+<dialog id="moreS" aria-label="More"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2>More</h2>
+  <div id="drummer" data-dock="p1"><div class="tray" id="feelOf" role="group" aria-label="Drummer"><button data-free="" title="Exact: the song’s own beat"><i data-icon="Exact"></i><span>Exact</span></button><button data-free="1" title="Creative: played by a skilled drummer"><i data-icon="Sticks"></i><span>Creative</span></button></div></div>
+  <button class="menu" id="keys" data-dock="p0"><i data-icon="Keys"></i><span>Keyboard</span></button><button class="menu" id="theme" data-dock="p0"><i></i><span></span></button>
+  <button class="menu" id="ramp"><i data-icon="Build"></i><span>Build A to D</span></button><button class="menu ico" id="copy"><i data-icon="Copy"></i><span>Copy</span><kbd data-key="C"></kbd></button><button class="menu ico" id="paste"><i data-icon="Paste"></i><span>Paste</span><kbd data-key="V"></kbd></button><button class="menu ico" id="clear"><i data-icon="Eraser"></i><span>Clear</span><kbd>Del</kbd></button><button class="menu ico" id="drumsAll" title="Drums in the grid"><i data-icon="congah"></i><span>Drums</span></button></dialog>
+<dialog id="timeS" aria-label="Timing"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2>Timing</h2>
+  <div class="opt">Speed<div class="step"><button class="round" id="half" aria-label="Half speed" title="Half speed">½</button><b id="found"></b><button class="round" id="dbl" aria-label="Double speed" title="Double speed">×2</button></div></div>
   <div class="opt">Feel<div class="tray" id="feel"><button data-sub="4">Straight</button><button data-sub="3">Triplet</button></div></div>
   <div class="opt">Beats<div class="step" id="beats"><button class="round" id="timeDn" aria-label="Fewer beats in a bar"><i data-icon="Back"></i></button><b id="sign"></b><button class="round" id="timeUp" aria-label="More beats in a bar"><i data-icon="Next"></i></button></div></div>
   <div class="opt">Bar line<div class="step"><button class="round" id="earlier" aria-label="Half a beat earlier"><i data-icon="Back"></i></button><b id="moved"></b><button class="round" id="later" aria-label="Half a beat later"><i data-icon="Next"></i></button></div></div></dialog>
-<dialog id="saveS" aria-label="Save style"><div class="grab"></div><h2>Save style</h2>
-  <input type="text" id="name" maxlength="24" autocomplete="off" aria-label="Style name">
-  <div class="opt" id="kits">Kit<div class="step"><button class="round" id="kitDn" aria-label="Kit before"><i data-icon="Back"></i></button><b id="kit"></b><button class="round" id="kitUp" aria-label="Next kit"><i data-icon="Next"></i></button></div></div><button class="menu" id="toSounds"><i data-icon="tomh"></i><span>Sounds</span></button>
+<dialog id="saveS" aria-label="Sound and style"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2>Sound</h2>
+  <div class="opt" id="kits">Kit<div class="step"><button class="round" id="kitDn" aria-label="Kit before"><i data-icon="Back"></i></button><b id="kit"></b><button class="round" id="kitUp" aria-label="Next kit"><i data-icon="Next"></i></button></div></div>
   <div class="opt" id="volume">Volume<div class="step"><button class="round" id="softer" aria-label="Quieter"><i data-icon="Minus"></i></button><b id="vol"></b><button class="round" id="louder" aria-label="Louder"><i data-icon="Plus"></i></button></div></div>
-  <button class="pill main" id="save"><i></i><span></span></button><p id="hint"></p></dialog>
-<dialog id="soundS" aria-label="Sounds"><div class="grab"></div><h2>Sounds</h2><div id="twoKits"><div class="opt"><i data-icon="Cards"></i><span>Rhythm 1</span><div class="step"><button class="round" data-kit="1" data-d="-1" aria-label="Rhythm 1: kit before"><i data-icon="Back"></i></button><button class="now" id="kitA"></button><button class="round" data-kit="1" data-d="1" aria-label="Rhythm 1: next kit"><i data-icon="Next"></i></button></div></div><div class="opt"><i data-icon="kick"></i><span>Rhythm 2</span><div class="step"><button class="round" data-kit="2" data-d="-1" aria-label="Rhythm 2: kit before"><i data-icon="Back"></i></button><button class="now" id="kitB"></button><button class="round" data-kit="2" data-d="1" aria-label="Rhythm 2: next kit"><i data-icon="Next"></i></button></div></div></div><div id="sounds"></div><button class="pill" id="matched" hidden><i data-icon="Refresh"></i>Match song</button></dialog>
-<dialog id="drumS" aria-label="Drums"><div class="grab"></div><h2>Drums</h2><div id="drumSet"></div></dialog>
-<dialog id="moreS" aria-label="More"><div class="grab"></div>
-  <button class="menu" id="keys"><i data-icon="Keys"></i><span>Keyboard</span></button><button class="menu" id="ramp"><i data-icon="Build"></i><span>Build A to D</span></button><button class="menu ico" id="copy"><i data-icon="Copy"></i><span>Copy</span><kbd data-key="C"></kbd></button><button class="menu ico" id="paste"><i data-icon="Paste"></i><span>Paste</span><kbd data-key="V"></kbd></button><button class="menu ico" id="drumsAll"><i data-icon="congah"></i><span>Drums</span></button><button class="menu ico" id="theme"><i></i><span></span></button><button class="menu ico" id="clear"><i data-icon="Eraser"></i><span>Clear</span><kbd>Del</kbd></button></dialog>
-<dialog id="songS" aria-label="Songs"><div class="grab"></div><h2>Songs</h2><div id="songs"></div><h2 id="beatsH">Beats<button class="round" id="star" aria-label="Keep this beat"><i data-icon="Star"></i></button></h2><div id="grooves"></div><button class="pill" id="update" hidden><i data-icon="Refresh"></i>Update</button><button class="pill" id="saveAll" hidden><i data-icon="Pages"></i>Save all</button><button class="pill main" id="add"><i data-icon="Plus"></i>Open</button></dialog>
+  <button class="pill" id="toSounds" title="Choose the sound of every drum"><i data-icon="tomh"></i><span>Drum sounds</span></button>
+  <div id="outbox"><h2>Style</h2><input type="text" id="name" maxlength="24" autocomplete="off" spellcheck="false" aria-label="Style name"><button class="pill main" id="save"><i></i><span></span></button><p id="hint"></p></div></dialog>
+<dialog id="soundS" aria-label="Drum sounds"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2>Drum sounds</h2><div id="twoKits"><div class="opt"><i data-icon="Cards"></i><span>Rhythm 1</span><div class="step"><button class="round" data-kit="1" data-d="-1" aria-label="Rhythm 1: kit before"><i data-icon="Back"></i></button><button class="now" id="kitA"></button><button class="round" data-kit="1" data-d="1" aria-label="Rhythm 1: next kit"><i data-icon="Next"></i></button></div></div><div class="opt"><i data-icon="kick"></i><span>Rhythm 2</span><div class="step"><button class="round" data-kit="2" data-d="-1" aria-label="Rhythm 2: kit before"><i data-icon="Back"></i></button><button class="now" id="kitB"></button><button class="round" data-kit="2" data-d="1" aria-label="Rhythm 2: next kit"><i data-icon="Next"></i></button></div></div></div><div id="sounds"></div><button class="pill" id="matched" hidden><i data-icon="Refresh"></i>Match song</button></dialog>
+<dialog id="drumS" aria-label="Drums"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2>Drums</h2><div id="drumSet"></div></dialog>
+<dialog id="keyS" aria-label="Shortcuts"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2>Shortcuts</h2><dl id="keyList"></dl></dialog>
+<dialog id="songS" aria-label="Songs"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2>Songs</h2><div id="songs"></div><h2 id="beatsH">Kept beats<button class="round" id="star" aria-label="Keep this beat"><i data-icon="Star"></i></button></h2><div id="grooves"></div><div class="foot"><button class="pill" id="add"><i data-icon="Plus"></i>Open</button><button class="pill" id="saveAll" hidden><i data-icon="Pages"></i>Save all</button></div></dialog>
 <div id="bub"></div><div id="toast" role="status"><span></span><button hidden></button></div>
 <script>/*ICONS*/</script>
 <script id="engine">/*MODEL*//*ENGINE*/</script>
@@ -197,4 +255,5 @@ aside h2{font-size:15px;margin:0 0 8px;padding-left:4px}#left h2{padding:2px 10p
 <script>/*DRUMS*/</script>
 <script>/*OPEN*/</script>
 <script>/*APP*/</script>
+<script>/*WINDOW*/</script>
 </body></html>

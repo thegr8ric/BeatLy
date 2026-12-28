@@ -57,7 +57,7 @@ jobs:
           path: |
             dist/BeatLy-Setup-Windows.exe
             dist/BeatLy-Mac-*.zip
-            dist/screen.png
+            dist/screen*.png
   # A new version number on main becomes a release, which is where installed copies look for updates.
   release:
     needs: build

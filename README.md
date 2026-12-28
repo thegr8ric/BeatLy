@@ -16,6 +16,10 @@ Turns an MP3 or FLAC into a drum style (`.sty`) for Yamaha arranger keyboards. R
 | [ and ] | Take the drums from an earlier or later bar |
 | + and − | Tempo |
 | Ctrl/⌘ O, S, Z, C, V | Open, save, undo, copy, paste |
+| Alt or F10 | Menus (Windows) |
+| F1 | All shortcuts |
+
+The panels on both sides can be hidden or dragged wider. Right-click a song, a section or a drum for more.
 
 Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the other drums on Rhythm 1 (channel 9). Click the 1 or 2 beside a drum to move it. Styles have not been tried on a real keyboard yet.
 
@@ -55,7 +59,7 @@ npm run package      # make the program for this computer
 - `src/model.js` holds what it has learned about drum sounds.
 - `src/drums.js` holds the recorded snares and toms you hear in BeatLy, from MuseScore General (MIT licence).
 - `src/sty.js` writes the style file, `src/open.js` reads one.
-- `src/app.html`, `src/app.js`, `src/icons.js` are the screen.
+- `src/app.html`, `src/app.js`, `src/icons.js` are the screen, and `src/window.js` its menus, panels and status bar.
 - `desktop/` is the Windows and Mac program. A new version number in both `package.json` files, pushed to main, becomes a release that installed copies pick up.
 
-Poppins is used under the SIL Open Font License. The icons come from the Notely design system. BeatLy learned drum sounds from the [Expanded Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/e-gmd) by Google Magenta (CC BY 4.0), and from the open drum kits and percussion that come with Hydrogen, LMMS, Sonic Pi, MuseScore, FreePats, Csound and the OPL-3 sound set. It practised African rhythms on songs made for that, not on commercial recordings. It learned congas under a full band from the congas of [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios (CC0). It learned to pick snares out of a band with music by Kevin MacLeod ([incompetech.com](https://incompetech.com), CC BY 4.0) played over the drums.
+The icons come from the Notely design system. BeatLy learned drum sounds from the [Expanded Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/e-gmd) by Google Magenta (CC BY 4.0), and from the open drum kits and percussion that come with Hydrogen, LMMS, Sonic Pi, MuseScore, FreePats, Csound and the OPL-3 sound set. It practised African rhythms on songs made for that, not on commercial recordings. It learned congas under a full band from the congas of [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios (CC0). It learned to pick snares out of a band with music by Kevin MacLeod ([incompetech.com](https://incompetech.com), CC BY 4.0) played over the drums.
