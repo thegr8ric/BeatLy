@@ -126,8 +126,10 @@
   // A third, much bigger one, taught snares above all, with real music of every kind in front of them. It is heard on the drums
   // that are easily taken for one another there.
   let snares = null; function loadSnares() { return snares = snares || root.BeatModel.snares && unpack(root.BeatModel.snares); }
+  // What it was later taught about toms: a small layer of its own, on top of what the third listener has already worked out.
+  let skins = null; function loadSkins() { return skins = skins || unpack(root.BeatModel.skins); }
   function unpack(m) {
-    const net = {}, raw = typeof atob === 'function' ? Uint8Array.from(atob(m.data), c => c.charCodeAt(0)) : Uint8Array.from(Buffer.from(m.data, 'base64')); let o = 0; Object.assign(net, { drums: m.drums, cut: m.cut, a: m.a, b: m.b, h: m.h });
+    if (!m) return null; const net = {}, raw = typeof atob === 'function' ? Uint8Array.from(atob(m.data), c => c.charCodeAt(0)) : Uint8Array.from(Buffer.from(m.data, 'base64')); let o = 0; Object.assign(net, { drums: m.drums, cut: m.cut, a: m.a, b: m.b, h: m.h });
     for (const [name, rows, cols] of m.parts) { const w = new Float32Array(rows * cols), v = new DataView(raw.buffer, raw.byteOffset + o); o += rows * 4; for (let r = 0; r < rows; r++) { const k = v.getFloat32(r * 4, true); for (let c = 0; c < cols; c++) w[r * cols + c] = (raw[o + r * cols + c] << 24 >> 24) * k; } o += rows * cols; net[name] = w; }
     for (const [name, n] of m.bias) { const v = new DataView(raw.buffer, raw.byteOffset + o), w = new Float32Array(n); for (let i = 0; i < n; i++) w[i] = v.getFloat32(i * 4, true); o += n * 4; net[name] = w; }
     return net;
@@ -158,8 +160,8 @@
     }
     return out;
   }
-  function chances(V, T, progress, N = loadNet()) {
-    const C = N.drums.length, before = 6, pad = 24, out = new Float32Array(T * C), mind = new Float32Array(T * N.h); let m = 0; for (let i = 0; i < T * NB; i++) m += V[i]; m = m / (T * NB) + 1e-6;
+  function chances(V, T, progress, N = loadNet(), side = null) {
+    const C = N.drums.length, D = side ? side.drums.length : 0, extra = new Float32Array(T * D), g = side && new Float32Array(side.h), before = 6, pad = 24, out = new Float32Array(T * C), mind = new Float32Array(T * N.h); let m = 0; for (let i = 0; i < T * NB; i++) m += V[i]; m = m / (T * NB) + 1e-6;
     const X = new Float32Array(T * NB), mu = new Float64Array(NB); for (let t = 0; t < T; t++) for (let b = 0; b < NB; b++) mu[b] += (X[t * NB + b] = Math.log1p(V[t * NB + b] / m * 20)) / T; const J = jumps(X, T);
     // worked through in stretches to keep memory small
     for (let s = 0; s < T; s += 1000) {
@@ -167,13 +169,14 @@
       for (let t = 0; t < L; t++) { const q = s + t - before; for (let b = 0; b < NB; b++) { const o = (t * NB + b) * 3, inside = q >= 0 && q < T, v = inside ? X[q * NB + b] : 0; x[o] = v * .4; x[o + 1] = (v - mu[b]) * .4; x[o + 2] = inside ? J[q * NB + b] * .4 : 0; } }
       const c1 = layer(x, L, 48, 3, N.c1, N.c1b, N.a, 1), c2 = maxAhead(layer(c1, L, 24, N.a, N.c2, N.c2b, N.b, 1), L, 12 * N.b, 1), c3 = maxAhead(layer(c2, L, 12, N.b, N.c3, N.c3b, N.b, 2), L, 6 * N.b, 2), h = new Float32Array(N.h);
       for (let t = 0; t < n; t++) {
-        h.set(N.f1b); for (let k = 0; k < 3; k++) for (let f = 0; f < 6; f++) { const p = ((t + k * 4) * 6 + f) * N.b; for (let c = 0; c < N.b; c++) { const v = c3[p + c]; if (v === 0) continue; const o = ((k * 6 + f) * N.b + c) * N.h; for (let i = 0; i < N.h; i++) h[i] += v * N.f1[o + i]; } }
+        h.set(N.f1b); if (side) g.set(side.f1b); for (let k = 0; k < 3; k++) for (let f = 0; f < 6; f++) { const p = ((t + k * 4) * 6 + f) * N.b; for (let c = 0; c < N.b; c++) { const v = c3[p + c]; if (v === 0) continue; const o = ((k * 6 + f) * N.b + c) * N.h; for (let i = 0; i < N.h; i++) h[i] += v * N.f1[o + i]; if (side) { const o = ((k * 6 + f) * N.b + c) * side.h; for (let i = 0; i < side.h; i++) g[i] += v * side.f1[o + i]; } } }
+        for (let c = 0; c < D; c++) { let y = side.f2b[c]; for (let i = 0; i < side.h; i++) if (g[i] > 0) y += g[i] * side.f2[i * D + c]; extra[(s + t) * D + c] = 1 / (1 + Math.exp(-y)); }
         for (let i = 0; i < N.h; i++) mind[(s + t) * N.h + i] = h[i] > 0 ? h[i] : 0;
         for (let c = 0; c < C; c++) { let y = N.f2b[c]; for (let i = 0; i < N.h; i++) if (h[i] > 0) y += h[i] * N.f2[i * C + c]; out[(s + t) * C + c] = 1 / (1 + Math.exp(-y)); }
       }
       if (progress) progress((s + n) / T);
     }
-    return { P: out, mind };
+    return { P: out, mind, extra };
   }
   const CONGAS = ['congah', 'congal'], odds = p => Math.log(Math.max(p, 1e-6) / Math.max(1 - p, 1e-6));
   // How much more, or less, sure the second listener is than the first one, at every moment: `hands` for the congas, `other` for all drums.
@@ -182,9 +185,10 @@
     N.drums.forEach((d, c) => { const e = E.drums.indexOf(d), k = CONGAS.indexOf(d); if (e < 0) return; for (let t = 0; t < S.T; t++) { const v = odds(P[t * D + e]) - odds(S.P[t * C + c]); if (k < 0) other[t * C + c] = v; else hands[t * CONGAS.length + k] = v; } }); return { hands, other };
   }
   function snaresOf(S, progress) {
-    const E = loadSnares(); if (!E) return null; const C = E.drums.length, { P } = chances(S.V, S.T, progress, E), bias = E.drums.map((d, c) => odds(E.cut[c]) - odds(net.cut[net.drums.indexOf(d)])), lean = new Float32Array(S.T * C);
+    const E = loadSnares(); if (!E) return null; const C = E.drums.length, K = loadSkins(), { P, extra } = chances(S.V, S.T, progress, E, K), bias = E.drums.map((d, c) => odds(E.cut[c]) - odds(net.cut[net.drums.indexOf(d)])), lean = new Float32Array(S.T * C);
     // each says how sure it is measured from its own cut, so that the two can be weighed against each other
-    for (let t = 0; t < S.T; t++) for (let c = 0; c < C; c++) lean[t * C + c] = odds(P[t * C + c]) - bias[c]; return { lean };
+    for (let t = 0; t < S.T; t++) for (let c = 0; c < C; c++) lean[t * C + c] = odds(P[t * C + c]) - bias[c]; if (!K) return { lean };
+    const skin = lean.slice(); K.drums.forEach((d, k) => { const c = E.drums.indexOf(d), off = odds(K.cut[k]) - odds(net.cut[net.drums.indexOf(d)]); for (let t = 0; t < S.T; t++) skin[t * C + c] = odds(extra[t * K.drums.length + k]) - off; }); return { lean, skin };
   }
   // The word of the third listener, weighed drum by drum. It has none about the rim: a soft one far back in a band is something the first listener hears better.
   // Whatever the song itself taught the first one since stays in.
@@ -400,7 +404,7 @@
       const all = lilt(S, bars, steps), l = built.parts.label, own = {}, lean = new Float32Array(beats.length).fill(all); for (const k of new Set(l)) if (k >= 0) own[k] = lilt(S, bars.filter((_, i) => l[i] === k), steps, all);
       bars.forEach((b, i) => { for (let j = 0; j < meter; j++) lean[b.beat + j] = own[l[i]] ?? all; }); for (let i = 0; i < lean.length; i++) if (lean[i] < CH.lean) lean[i] = 0; if (lean.some(v => v)) { beats.lean = lean; bars = gather(h = hits(S, beats, sub), S); built = build(bars, steps, sub, meter); }
     }
-    if (S.mind && bars.length > 7) { const P2 = both(S, relearn(S, gridOf(beats, sub), { bars, steps, parts: built.parts })), P = led(S, P2), hand = P => S.hands ? { ...S, P0: P, P: withHands(S, P) } : { ...S, P }, Q = hand(P), own = hand(P2); h = hits(own, beats, sub); /* the second look weighs the third listener itself */ if (CH.dump) CH.dump({ ...views(own, beats, sub, h, steps), sub, h }); const was = hits(Q, beats, sub), better = finer(own, beats, sub, h, steps, was); h = spare(look(Q, beats, sub, was, steps), beats, sub); if (better) spare(better, beats, sub); if (better) for (const r in h) if (h[r] && r !== 'n' && !(CH.fine || FINE).includes(r)) better[r] = h[r]; bars = gather(h, Q); if (better) collect(better).forEach((b, i) => { bars[i].fine = b; }); built = build(bars, steps, sub, meter); if (better) for (const b of bars) { b.soft = b.fine; delete b.fine; } }
+    if (S.mind && bars.length > 7) { const P2 = both(S, relearn(S, gridOf(beats, sub), { bars, steps, parts: built.parts })), P = led(S, P2), hand = P => S.hands ? { ...S, P0: P, P: withHands(S, P) } : { ...S, P }, Q = hand(P), own = hand(P2); h = hits(own, beats, sub); /* the second look weighs the third listener itself */ if (CH.dump) CH.dump({ ...views(own, beats, sub, h, steps), sub, h }); const was = hits(Q, beats, sub), better = finer(own, beats, sub, h, steps, was); h = spare(look(Q, beats, sub, was, steps), beats, sub); if (better) spare(better, beats, sub); if (better && S.skin) { const keen = { ...S, lean: S.skin }, P = led(keen, P2), K = { ...Q, lean: S.skin, P: S.hands ? withHands(S, P) : P }, k = look(K, beats, sub, hits(K, beats, sub), steps); for (const r of TOMTOMS) better[r] = k[r]; } if (better) for (const r in h) if (h[r] && r !== 'n' && !(CH.fine || FINE).includes(r)) better[r] = h[r]; bars = gather(h, Q); if (better) collect(better).forEach((b, i) => { bars[i].fine = b; }); built = build(bars, steps, sub, meter); if (better) for (const b of bars) { b.soft = b.fine; delete b.fine; } }
     // One swing for the whole style: a fill or a part that swings differently from the next sounds like a slip.
     const pace = best.steady ? null : speeds(bars, meter * unit, built.parts.label), bpm = pace ? pace.fast : rate * (unit === 1.5 ? 1.5 : 1), swing = sub === 3 ? 0 : lilt(S, bars, steps);
     const start = pace ? (pace.list.find(q => q.held) || pace.list[0]).bpm : bpm; if (CH.chimes && Math.min(start, start / unit) < 70 && !halved(bars, sub, steps)) for (const m of new Set([built.sections['Intro A'], ...built.swaps.intro])) chimes(m);
@@ -1100,10 +1104,11 @@
     out.back = new Float32Array(n); for (let i = 0; i < n; i++) out.back[i] = Math.max(out.snare[i], out.clap[i], out.rim[i]); return out;
   }
   /* The first look was taught before the third listener came. It still judges kicks and snares best, and where the parts of the
-     song lie is settled by it. The newer one weighs all three listeners, and hears the cymbals, the shaker and the rim better. */
-  const FINE = ['hat', 'open', 'ride', 'shaker', 'rim'];
+     song lie is settled by it. The newer one weighs all three listeners, and hears the cymbals, the shaker and the rim better.
+     The toms come in the same way: what was taught about them later is only asked once the parts are found. */
+  const TOMTOMS = ['tomh', 'toml'], FINE = ['hat', 'open', 'ride', 'shaker', 'rim', ...TOMTOMS];
   function finer(own, beats, sub, h, steps, was) {
-    if (!root.BeatModel.sight || !own.lean || !CH.sight) return null; const b = look(own, beats, sub, h, steps, was, 'sight', CH.sight), o = { ...was }; if (b === h) return null; for (const r of CH.fine || FINE) o[r] = b[r]; return o;
+    if (!root.BeatModel.sight || !own.lean || !CH.sight) return null; const b = look(own, beats, sub, h, steps, was, 'sight', CH.sight), o = { ...was }; if (b === h) return null; for (const r of CH.fine || FINE) if (!TOMTOMS.includes(r)) o[r] = b[r]; return o;
   }
   const AIR = 30; // the band where cymbals begin, about 2.5 kHz
   // The drums a made-up fill may use: toms only if the song has them, its congas if it has those instead.
