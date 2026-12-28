@@ -8,7 +8,9 @@ for (const f of ['song.flac', 'song.mp3']) { await p.setInputFiles('#file', path
 await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, out);
 await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.find(i => /File/.test(i.label)).submenu.items.find(i => /Save/.test(i.label)).click());
 for (let i = 0; i < 50 && !(fs.existsSync(out) && fs.statSync(out).size); i++) await new Promise(r => setTimeout(r, 100)); assert.equal(fs.readFileSync(out).subarray(0, 4).toString(), 'MThd'); console.log('ok save');
-await p.keyboard.press('Digit3'); assert.equal(await p.textContent('#tabs [aria-selected=true]'), 'Main C'); await p.click('#faster'); assert.equal(await p.textContent('#bpm'), '129'); await p.waitForTimeout(800);
+await p.keyboard.press('Digit3'); assert.equal(await p.textContent('#tabs [aria-selected=true]'), 'Main C'); await p.click('#faster'); assert.equal(await p.textContent('#bpm'), '129'); // One drum turned into another keeps its hits, in every section.
+const hits = r => p.evaluate(r => [...document.querySelectorAll(`.cell.h[data-r=${r}]`)].map(c => c.dataset.i).join(), r), snare = await hits('snare'); assert.ok(snare); await p.click('[data-to=snare]'); await p.click('[data-into=chime]'); assert.equal(await hits('chime'), snare); assert.equal(await hits('snare'), ''); await p.click('#toast button'); assert.equal(await hits('snare'), snare); assert.equal(await p.locator('.lane[data-row=chime]').count(), 0); console.log('ok change a drum');
+await p.waitForTimeout(800);
 // Every word fits its button, and Save is in view, in a big window and in the smallest one.
 for (const [w, h] of [[1270, 700], [860, 600]]) {
   await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows()[0]; b.unmaximize(); b.setSize(w, h); }, [w, h]); await p.waitForTimeout(600);

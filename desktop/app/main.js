@@ -22,7 +22,7 @@ function menu() {
     { label: '&Play', submenu: [key('Play or stop', 'Space', 'play'), { type: 'separator' }, { label: 'Drums', click: send('mode', 'drums') }, { label: 'Song', click: send('mode', 'song') }, { label: 'Both', click: send('mode', 'both') }, { type: 'separator' }, key('Faster', 'Plus', 'faster'), key('Slower', '-', 'slower')] },
     { label: '&Section', submenu: [...parts.map(([l, k, a]) => key(l, a, 'tab', k)), { type: 'separator' }, key('Earlier bar', '[', 'prev'), key('Later bar', ']', 'next')] },
     { label: '&View', submenu: [{ label: 'Songs panel', click: send('panel', 'l') }, { label: 'Settings panel', click: send('panel', 'r') }, { label: 'Light or dark', click: send('theme') }, { type: 'separator' }, { label: 'Zoom in', accelerator: 'CmdOrCtrl+Plus', click: () => zoom('in') }, { label: 'Zoom in', accelerator: 'CmdOrCtrl+=', visible: false, acceleratorWorksWhenHidden: true, click: () => zoom('in') }, { label: 'Zoom out', accelerator: 'CmdOrCtrl+-', click: () => zoom('out') }, { label: 'Actual size', accelerator: 'CmdOrCtrl+0', click: () => zoom('reset') }, { type: 'separator' }, { role: 'togglefullscreen' }] },
-    { label: '&Help', submenu: [{ label: 'Shortcuts', click: send('keys') }] },
+    { label: '&Help', submenu: [{ label: 'Shortcuts', click: send('keys') }, { label: 'Check for updates…', click: send('updates') }] },
   ]));
 }
 function open() {
@@ -50,7 +50,8 @@ ipcMain.handle('saveAll', async (_, files) => {
 ipcMain.on('show', (_, file) => { if (saved.has(file)) shell.showItemInFolder(file); });
 ipcMain.on('theme', (_, t) => { if (['light', 'dark'].includes(t)) { nativeTheme.themeSource = prefs.theme = t; remember(); } });
 ipcMain.on('view', (_, how) => { if (['in', 'out', 'reset', 'full'].includes(how)) zoom(how); }); nativeTheme.on('updated', paint);
-ipcMain.on('update', () => updater.now());
+ipcMain.on('update', () => updater.now()); ipcMain.on('check', () => updater.check()); ipcMain.on('update-state', e => e.sender.send('update-state', updater.state()));
+updater.watch(s => { if (win && !win.isDestroyed()) win.webContents.send('update-state', s); });
 ipcMain.on('edit', (e, what) => { if (['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll'].includes(what)) e.sender[what](); });
 
 if (!app.requestSingleInstanceLock()) app.quit();

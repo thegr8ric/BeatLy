@@ -95,7 +95,7 @@
     const s = sec(), n = s.bars * steps(), sub = st.sub; page = Math.min(page, s.bars - 1);
     two = $('view').clientWidth >= 560; $('board').classList.toggle('two', two);
     all('[data-tab]').forEach(b => { b.disabled = !st.sections[b.dataset.tab]; const on = b.dataset.tab === st.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }); slide($('tabs'));
-    const R = rows(); if ($('lanes').dataset.rows !== R.join()) { $('lanes').dataset.rows = R.join(); $('board').style.setProperty('--rows', R.length); $('lanes').innerHTML = R.map(r => `<div class="lane" data-row="${r}"><button data-lane="${r}" aria-label="${NAMES[r]}"><i data-icon="${r}"></i><span>${NAMES[r]}</span></button><button class="part" data-part="${r}"></button></div>`).join(''); draw($('lanes')); }
+    const R = rows(); if ($('lanes').dataset.rows !== R.join()) { $('lanes').dataset.rows = R.join(); $('board').style.setProperty('--rows', R.length); $('lanes').innerHTML = R.map(r => `<div class="lane" data-row="${r}"><button data-lane="${r}" aria-label="${NAMES[r]}"><i data-icon="${r}"></i><span>${NAMES[r]}</span></button>${r === 'kick' ? '<span></span>' : `<button class="to" data-to="${r}" aria-label="Change ${NAMES[r].toLowerCase()} to another drum" title="Change to another drum"><i data-icon="Down"></i></button>`}<button class="part" data-part="${r}"></button></div>`).join(''); draw($('lanes')); }
     let html = ''; for (let b = 0; b < s.bars; b++) { html += '<div class="barp">'; for (let q = 0; q < st.meter; q++) { html += '<div class="beat">'; for (let k = 0; k < sub; k++) { const i = b * steps() + q * sub + k; for (const r of R) html += `<button class="cell" data-r="${r}" data-i="${i}" tabindex="-1" style="--x:${i}"></button>`; } html += '</div>'; } html += '</div>'; }
     $('board').style.setProperty('--sub', sub); const t = $('track'); t.innerHTML = html + '<div id="head"></div>'; t.classList.toggle('single', s.bars === 1); cells = {}; for (const r of R) cells[r] = []; all('.cell', t).forEach(c => { cells[c.dataset.r][c.dataset.i] = c; paint(c); }); cells.kick[0].tabIndex = 0;
     if (pop) again(t, 'pop'); else t.classList.remove('pop');
@@ -373,7 +373,7 @@
   const off = r => !!(st.mute && st.mute[r]);
   const lanes = () => all('[data-lane]').forEach(b => { const o = off(b.dataset.lane); b.classList.toggle('off', o); b.setAttribute('aria-pressed', !o); cells[b.dataset.lane].forEach(c => c.classList.toggle('mute', o)); }), parts = () => all('[data-part]').forEach(b => { const p = Y.partOf(b.dataset.part, st.part); const on = p === 3 ? 'Own part, plays with a chord held' : 'Rhythm ' + p; b.textContent = p; b.classList.toggle('one', p === 2); b.title = on; b.setAttribute('aria-label', `${NAMES[b.dataset.part]}: ${on}`); });
   const movePart = p => { const r = p.dataset.part, was = Y.partOf(r, st.part), n = was === 1 ? 2 : 1; if (r === 'kick' && was === 2 && !st.style) return say('The kick keeps Rhythm 2 to itself'); if (!Y.choices(r, Y.kitOf(n, st)).length) return say(`That kit has no ${NAMES[r].toLowerCase()}`); st.part = { ...st.part, [r]: n }; if (was === 3) { st.sounds = { ...st.sounds }; delete st.sounds[r]; if (!Y.partsOf(st).includes(3)) delete st.kit3; } st.moved = true; parts(); voices(); again(p, 'hit'); ready(); if (!playing) hit(r, 110); say(`${NAMES[r]} on Rhythm ${n}`); keep(); };
-  $('lanes').onclick = e => { const p = e.target.closest('[data-part]'); if (p) return movePart(p);
+  $('lanes').onclick = e => { const to = e.target.closest('[data-to]'); if (to) return changeList(to.dataset.to); const p = e.target.closest('[data-part]'); if (p) return movePart(p);
     const b = e.target.closest('[data-lane]'); if (!b) return; const r = b.dataset.lane; st.mute = { ...st.mute, [r]: !off(r) }; ready(); if (!off(r)) { if (!playing) hit(r, 110); again(b, 'hit'); } buzz(8); lanes(); say(NAMES[r] + (off(r) ? ' off' : ' on')); keep(); };
 
   // ---------- buttons ----------
@@ -396,6 +396,18 @@
   const drumList = () => { $('drumSet').innerHTML = EXTRA.map(r => `<button class="pill" data-add="${r}" aria-pressed="${shown1(r)}"><i data-icon="${r}"></i><span>${NAMES[r]}</span></button>`).join(''); draw($('drumSet')); };
   $('drumsAll').onclick = $('addDrum').onclick = () => { $('moreS').close(); drumList(); const d = $('drumS'); if (!d.open) d.showModal(); };
   $('drumSet').onclick = e => { const b = e.target.closest('[data-add]'); if (!b) return; const r = b.dataset.add, on = shown1(r); if (on && played(r)) return say(`${NAMES[r]} is playing in this style`); st.rows = on ? (st.rows || []).filter(q => q !== r) : [...(st.rows || []), r]; b.setAttribute('aria-pressed', !on); ready(); if (!on && !playing) hit(r, 110); section(false); keep(); };
+  /* Changes one drum into another in every section: the hits and their loudness move to the other drum's row. The kick stays
+     what it is, alone on Rhythm 2. */
+  let changing = null;
+  const changeList = r => { changing = r; $('changeS').querySelector('h2').textContent = `Change ${NAMES[r].toLowerCase()} to`; $('changeSet').innerHTML = E.ROWS.filter(q => q !== r && q !== 'kick').map(q => `<button class="pill" data-into="${q}"><i data-icon="${q}"></i><span>${NAMES[q]}</span></button>`).join(''); draw($('changeSet')); const d = $('changeS'); if (!d.open) d.showModal(); };
+  function change(r, q) {
+    if (!played(r)) return say(`${NAMES[r]} has no hits to change`); if (keyOf(q) == null) return say(`That kit has no ${NAMES[q].toLowerCase()}`);
+    const was = { rows: st.rows, mute: st.mute }; markAll(); for (const k in st.sections) { const s = st.sections[k]; if (!s.grid[r].some(Boolean)) continue; touch(k); s.grid[q] = s.grid[q].map((v, i) => Math.max(v, s.grid[r][i])); s.grid[r] = s.grid[r].map(() => 0); if (s.doubt) { delete s.doubt[r]; delete s.doubt[q]; } s.edited = true; }
+    st.rows = [...(st.rows || []).filter(o => o !== r && o !== q), ...(EXTRA.includes(q) ? [q] : [])]; if (off(q)) st.mute = { ...st.mute, [q]: false };
+    $('changeS').close(); ready(); section(false); voices(); if (!playing) hit(q, 110); done(); const mine = undo[undo.length - 1]; say(`${NAMES[r]} is now ${NAMES[q].toLowerCase()}`, 'Undo', () => { if (undo[undo.length - 1] !== mine) return say('Use undo to go back step by step'); Object.assign(st, was); swap(undo, redo); voices(); });
+  }
+  $('changeSet').onclick = e => { const b = e.target.closest('[data-into]'); if (b) change(changing, b.dataset.into); };
+  $('otherSound').onclick = () => { const r = changing; $('changeS').close(); $('toSounds').click(); document.querySelector(`#sounds [data-play="${r}"]`)?.click(); };
   $('copy').onclick = () => { clip = clone(sec().grid); buttons(); $('moreS').close(); say(TABS[st.tab] + ' copied'); };
   $('paste').onclick = () => { mark(); const s = sec(), n = s.bars * steps(); for (const r of E.ROWS) s.grid[r] = Array.from({ length: n }, (_, i) => clip[r][i % clip[r].length]); $('moreS').close(); section(); done(); };
   $('clear').onclick = () => { mark(); sec().grid = E.blank(sec().bars * steps()); all('.cell').forEach(paint); done(); $('moreS').close(); say(TABS[st.tab] + ' cleared', 'Undo', () => swap(undo, redo)); };

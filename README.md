@@ -36,6 +36,7 @@ Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the 
 - **The song's own beat.** Main A plays the snare if the song does there, and the rim if not. Every part has a kick, so it can be muted with Rhythm 2 on the keyboard. Exact adds no snare the song doesn't have.
 - **Two kits, and a third.** The kick has Rhythm 2 to itself and everything else plays on Rhythm 1, each with its own kit. A drum borrowed from a third kit gets a part of its own (channel 16), which the keyboard plays while a chord is held.
 - **Drum voices.** Under Sounds, tap a kit or a drum's sound to see them all: the PSR-SX600's drum kits and its African, Latin, Cuban, Indian and Chinese ones. Any drum can play any sound of any kit, such as finger snaps for the snare, and keeps its pattern. Tap a sound to hear it. BeatLy plays its own recordings, close to the keyboard's; over USB you hear the keyboard's.
+- **Change a drum.** The arrow beside a drum turns it into another, such as a conga into chimes, in every section. Its hits stay the same.
 - **Fills.** Rolls come from the song. When it has none that work, BeatLy makes one in its style. Every roll ends in a cymbal on the next one.
 - **Volume.** Sets how loud the drums sit on the keyboard. Open a style made for your keyboard and press Match to copy its level.
 - **Open a style.** A `.sty` opens too. Change its drums and save: everything else in the file stays as it was.
@@ -44,7 +45,7 @@ Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the 
 - **Eye button.** Walks through the hits BeatLy wasn't sure of. Your answers help with songs that use much the same drums, on this computer only.
 - **Build A to D.** Makes Main A to D grow from light to full.
 - **Star.** Keeps a beat to use in any other song.
-- **Updates.** The Windows and Mac programs fetch new versions by themselves and change over when you close them.
+- **Updates.** The Windows and Mac programs fetch new versions by themselves and change over when you close them. The version number at the bottom right opens Updates, which shows progress and what changed.
 
 ## Work on it
 
@@ -60,6 +61,6 @@ npm run package      # make the program for this computer
 - `src/drums.js` holds the recorded snares and toms you hear in BeatLy, from MuseScore General (MIT licence).
 - `src/sty.js` writes the style file, `src/open.js` reads one.
 - `src/app.html`, `src/app.js`, `src/icons.js` are the screen, and `src/window.js` its menus, panels and status bar.
-- `desktop/` is the Windows and Mac program. A new version number in both `package.json` files, pushed to main, becomes a release that installed copies pick up.
+- `desktop/` is the Windows and Mac program. Write what changed at the top of `CHANGES.md`. A new version number in both `package.json` files, pushed to main, becomes a release that installed copies pick up.
 
 The icons come from the Notely design system. BeatLy learned drum sounds from the [Expanded Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/e-gmd) by Google Magenta (CC BY 4.0), and from the open drum kits and percussion that come with Hydrogen, LMMS, Sonic Pi, MuseScore, FreePats, Csound and the OPL-3 sound set. It practised African rhythms on songs made for that, not on commercial recordings. It learned congas under a full band from the congas of [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios (CC0). It learned to pick snares out of a band with music by Kevin MacLeod ([incompetech.com](https://incompetech.com), CC BY 4.0) played over the drums.

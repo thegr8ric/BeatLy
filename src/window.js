@@ -34,7 +34,7 @@
     Play: () => [press('Play or stop', 'Space', 'play'), gap, press('Drums', '', '[data-mode=drums]', true), press('Song', '', '[data-mode=song]', true), press('Both', '', '[data-mode=both]', true), gap, ...($('feelOf').hidden ? [] : [press('Exact', '', '[data-free=""]', true), press('Creative', '', '[data-free="1"]', true), gap]), press('Faster', '+', 'faster'), press('Slower', '−', 'slower'), ...($('keys').hidden ? [] : [gap, press('Play on the keyboard', '', 'keys', true)])],
     Section: () => [part('Intro', '', 'Intro A'), ...['A', 'B', 'C', 'D'].map((l, i) => part('Main ' + l, i + 1 + '', 'Main ' + l)), gap, ...['A', 'B', 'C', 'D'].map((l, i) => part('Fill ' + l, 'Shift+' + (i + 1), `Fill In ${l}${l}`)), part('Break', '', 'Fill In BA'), part('Ending', '', 'Ending A'), gap, press('Another from this song', 'X', 'swap'), press('Earlier bar', '[', 'prev'), press('Later bar', ']', 'next'), press('Next hit to check', '', 'doubts')],
     View: () => [{ ...act('Songs panel', '', () => side('l'), () => now.l), off: () => !editing() }, { ...act('Settings panel', '', () => side('r'), () => now.r), off: () => !editing() }, gap, act('Dark theme', '', theme, dark), ...(shell?.view ? [gap, act('Zoom in', ctrl('+'), () => shell.view('in')), act('Zoom out', ctrl('−'), () => shell.view('out')), act('Actual size', ctrl('0'), () => shell.view('reset')), gap, act('Full screen', 'F11', () => shell.view('full'))] : [])],
-    Help: () => [act('Shortcuts', 'F1', keys)],
+    Help: () => [act('Shortcuts', 'F1', keys), act(shell ? 'Check for updates…' : 'What’s new', '', updates)],
   };
   const KEYS = [['Space', 'Play or stop'], ['1 to 4', 'Main A to D'], ['Shift+1 to 4', 'Fill A to D'], ['X', 'Another one from this song'], ['[ and ]', 'Earlier or later bar'], ['+ and −', 'Tempo'], ['Click or drag', 'Draw hits'], ['Right-click a hit', 'Remove it'], ['Scroll on a hit', 'Softer or louder'], ['Del', 'Clear the section'], [ctrl('Z'), 'Undo'], [ctrl('S'), 'Save style']];
   function keys() { $('keyList').replaceChildren(...KEYS.flatMap(([k, t]) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = t; return [a, b]; })); const d = $('keyS'); if (!d.open && !document.querySelector('dialog[open]')) d.showModal(); }
@@ -59,12 +59,26 @@
     if (e.target.matches?.('input')) return; e.preventDefault(); const at = q => e.target.closest?.(q); let b;
     if (b = at('.song:not(.wait)')) { const [use, gone] = b.querySelectorAll('button'); return pop([act(b.matches('.groove') ? 'Use here' : 'Open', '', () => use.click()), act('Remove', '', () => gone.click())], e.clientX, e.clientY); }
     if ((b = at('#tabs button')) && !b.disabled) { b.click(); return pop([press('Copy', ctrl('C'), 'copy'), press('Paste', ctrl('V'), 'paste'), press('Clear', 'Del', 'clear'), gap, press('Another from this song', 'X', 'swap'), press('Keep this beat', '', 'star')], e.clientX, e.clientY); }
-    if (b = at('.lane')) { const [mute, part] = b.querySelectorAll('button'), r = b.dataset.row; return pop([act('Play this drum', '', () => mute.click(), () => mute.getAttribute('aria-pressed') === 'true'), act(`Move to Rhythm ${part.textContent === '1' ? 2 : 1}`, '', () => part.click()), gap, act('Sound…', '', () => { $('toSounds').click(); document.querySelector(`#sounds [data-play="${r}"]`)?.click(); })], e.clientX, e.clientY); }
+    if (b = at('.lane')) { const mute = b.querySelector('[data-lane]'), part = b.querySelector('.part'), to = b.querySelector('.to'), r = b.dataset.row; return pop([...(to ? [act('Change to…', '', () => to.click())] : []), act('Sound…', '', () => { $('toSounds').click(); document.querySelector(`#sounds [data-play="${r}"]`)?.click(); }), gap, act('Play this drum', '', () => mute.click(), () => mute.getAttribute('aria-pressed') === 'true'), act(`Move to Rhythm ${part.textContent === '1' ? 2 : 1}`, '', () => part.click())], e.clientX, e.clientY); }
   });
+
+  // ---------- updates ----------
+  // The program looks for a new version by itself. This window shows where that stands, and what changed.
+  const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((v, i) => v !== y[i]); return i >= 0 && x[i] > y[i]; };
+  let up = { state: 'idle' };
+  function tellUpdate() {
+    const { state, version, p, notes } = up, go = $('upGo'), text = { idle: '', checking: 'Looking for a new version', latest: 'You have the newest version', loading: `Getting ${version}, ${Math.round(p * 100)}%`, ready: `${version} is ready. It also installs when you close BeatLy`, failed: 'Couldn’t check. Are you online?', stuck: `${version} is out, but couldn’t be installed here`, off: 'Updates work in the installed program' };
+    $('upName').textContent = 'BeatLy ' + BeatNews.version; $('upText').textContent = shell ? text[state] : 'Browser copy'; $('upBar').hidden = state !== 'loading'; $('upBar').style.setProperty('--p', p || 0);
+    go.hidden = !shell || state === 'off'; go.disabled = state === 'checking' || state === 'loading'; go.textContent = state === 'ready' ? 'Restart now' : 'Check now'; go.classList.toggle('main', state === 'ready'); $('ver').textContent = state === 'ready' ? 'Update ready' : state === 'loading' ? `Updating ${Math.round(p * 100)}%` : BeatNews.version; $('ver').classList.toggle('new', state === 'ready');
+    const list = BeatNews.notes.filter(n => !newer(n.v, BeatNews.version)); if (version && notes?.length) list.unshift({ v: version, list: notes });
+    $('news').replaceChildren(...list.flatMap(n => { const h = document.createElement('h3'), u = document.createElement('ul'); h.textContent = 'New in ' + n.v; u.append(...n.list.map(t => { const l = document.createElement('li'); l.textContent = t; return l; })); return [h, u]; }));
+  }
+  function updates() { tellUpdate(); const d = $('updS'); if (!d.open && !document.querySelector('dialog[open]')) d.showModal(); if (shell?.check && /idle|latest|failed/.test(up.state)) shell.check(); }
+  $('ver').onclick = updates; $('upGo').onclick = () => up.state === 'ready' ? $('update').click() : shell.check(); shell?.onUpdateState?.(s => { up = s; tellUpdate(); }); tellUpdate();
 
   // ---------- status bar ----------
   // Says what the thing under the pointer does.
   const tip = $('tip'); addEventListener('pointerover', e => { const b = e.target.closest?.('[title]'); tip.textContent = b ? b.title : ''; });
   $('wave').title = 'Click to take the drums from there';
-  shell?.onCommand((n, arg) => { if (n === 'panel') side(arg); if (n === 'theme') theme(); if (n === 'keys') keys(); });
+  shell?.onCommand((n, arg) => { if (n === 'panel') side(arg); if (n === 'theme') theme(); if (n === 'keys') keys(); if (n === 'updates') updates(); });
 }
