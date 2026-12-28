@@ -95,7 +95,7 @@
     const s = sec(), n = s.bars * steps(), sub = st.sub; page = Math.min(page, s.bars - 1);
     two = $('view').clientWidth >= 560; $('board').classList.toggle('two', two);
     all('[data-tab]').forEach(b => { b.disabled = !st.sections[b.dataset.tab]; const on = b.dataset.tab === st.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }); slide($('tabs'));
-    const R = rows(); if ($('lanes').dataset.rows !== R.join()) { $('lanes').dataset.rows = R.join(); $('board').style.setProperty('--rows', R.length); $('lanes').innerHTML = R.map(r => `<div class="lane" data-row="${r}"><button data-lane="${r}" aria-label="${NAMES[r]}"><i data-icon="${r}"></i><span>${NAMES[r]}</span></button>${r === 'kick' ? '<span></span>' : `<button class="to" data-to="${r}" aria-label="Change ${NAMES[r].toLowerCase()} to another drum" title="Change to another drum"><i data-icon="Down"></i></button>`}<button class="part" data-part="${r}"></button></div>`).join(''); draw($('lanes')); }
+    const R = rows(); if ($('lanes').dataset.rows !== R.join()) { $('lanes').dataset.rows = R.join(); $('board').style.setProperty('--rows', R.length); $('lanes').innerHTML = R.map(r => `<div class="lane" data-row="${r}"><button data-lane="${r}" aria-label="${NAMES[r]}"><i data-icon="${r}"></i><span>${NAMES[r]}</span></button><button class="to" data-to="${r}" aria-haspopup="menu" aria-label="${NAMES[r]}: copy, change or sound" title="Copy, change or sound"><i data-icon="Down"></i></button><button class="part" data-part="${r}"></button></div>`).join(''); draw($('lanes')); }
     let html = ''; for (let b = 0; b < s.bars; b++) { html += '<div class="barp">'; for (let q = 0; q < st.meter; q++) { html += '<div class="beat">'; for (let k = 0; k < sub; k++) { const i = b * steps() + q * sub + k; for (const r of R) html += `<button class="cell" data-r="${r}" data-i="${i}" tabindex="-1" style="--x:${i}"></button>`; } html += '</div>'; } html += '</div>'; }
     $('board').style.setProperty('--sub', sub); const t = $('track'); t.innerHTML = html + '<div id="head"></div>'; t.classList.toggle('single', s.bars === 1); cells = {}; for (const r of R) cells[r] = []; all('.cell', t).forEach(c => { cells[c.dataset.r][c.dataset.i] = c; paint(c); }); cells.kick[0].tabIndex = 0;
     if (pop) again(t, 'pop'); else t.classList.remove('pop');
@@ -373,7 +373,7 @@
   const off = r => !!(st.mute && st.mute[r]);
   const lanes = () => all('[data-lane]').forEach(b => { const o = off(b.dataset.lane); b.classList.toggle('off', o); b.setAttribute('aria-pressed', !o); cells[b.dataset.lane].forEach(c => c.classList.toggle('mute', o)); }), parts = () => all('[data-part]').forEach(b => { const p = Y.partOf(b.dataset.part, st.part); const on = p === 3 ? 'Own part, plays with a chord held' : 'Rhythm ' + p; b.textContent = p; b.classList.toggle('one', p === 2); b.title = on; b.setAttribute('aria-label', `${NAMES[b.dataset.part]}: ${on}`); });
   const movePart = p => { const r = p.dataset.part, was = Y.partOf(r, st.part), n = was === 1 ? 2 : 1; if (r === 'kick' && was === 2 && !st.style) return say('The kick keeps Rhythm 2 to itself'); if (!Y.choices(r, Y.kitOf(n, st)).length) return say(`That kit has no ${NAMES[r].toLowerCase()}`); st.part = { ...st.part, [r]: n }; if (was === 3) { st.sounds = { ...st.sounds }; delete st.sounds[r]; if (!Y.partsOf(st).includes(3)) delete st.kit3; } st.moved = true; parts(); voices(); again(p, 'hit'); ready(); if (!playing) hit(r, 110); say(`${NAMES[r]} on Rhythm ${n}`); keep(); };
-  $('lanes').onclick = e => { const to = e.target.closest('[data-to]'); if (to) return changeList(to.dataset.to); const p = e.target.closest('[data-part]'); if (p) return movePart(p);
+  $('lanes').onclick = e => { const to = e.target.closest('[data-to]'); if (to) return; const p = e.target.closest('[data-part]'); if (p) return movePart(p);
     const b = e.target.closest('[data-lane]'); if (!b) return; const r = b.dataset.lane; st.mute = { ...st.mute, [r]: !off(r) }; ready(); if (!off(r)) { if (!playing) hit(r, 110); again(b, 'hit'); } buzz(8); lanes(); say(NAMES[r] + (off(r) ? ' off' : ' on')); keep(); };
 
   // ---------- buttons ----------
@@ -408,6 +408,27 @@
   }
   $('changeSet').onclick = e => { const b = e.target.closest('[data-into]'); if (b) change(changing, b.dataset.into); };
   $('otherSound').onclick = () => { const r = changing; $('changeS').close(); $('toSounds').click(); document.querySelector(`#sounds [data-play="${r}"]`)?.click(); };
+  // Copies one drum, or all of them, from this section into any others. What was there before is replaced.
+  let copying = null, into = new Set();
+  const SETS = [['Mains', /^Main/], ['Fills', /^Fill In (AA|BB|CC|DD)/], ['All', /./]], copyable = () => KEYS.filter(k => k !== st.tab && st.sections[k]);
+  function copyList(r) {
+    copying = { r, one: !!r }; into = new Set(); $('copyWhat').parentElement.hidden = !r; $('copyWhat').innerHTML = r ? `<button data-one="1">${NAMES[r]}</button><button data-one="">All drums</button>` : ''; $('copyWhat').querySelector('.thumb')?.remove();
+    $('copySets').innerHTML = SETS.map(([n], i) => `<button class="pill" data-set="${i}">${n}</button>`).join(''); $('copyTo').innerHTML = KEYS.map(k => `<button class="pill" data-part-to="${k}"${copyable().includes(k) ? '' : ' disabled'}>${TABS[k]}</button>`).join(''); const d = $('copyS'); if (!d.open) d.showModal(); copyShow();
+  }
+  function copyShow() {
+    $('copyS').querySelector('h2').textContent = `Copy ${copying.one ? NAMES[copying.r].toLowerCase() : 'all drums'} from ${TABS[st.tab]} to`; if (copying.r) press($('copyWhat'), b => !!b.dataset.one === copying.one);
+    all('#copyTo button').forEach(b => b.setAttribute('aria-pressed', into.has(b.dataset.partTo))); all('#copySets button').forEach(b => { const l = copyable().filter(k => SETS[b.dataset.set][1].test(k)); b.disabled = !l.length; b.setAttribute('aria-pressed', !!l.length && l.every(k => into.has(k))); }); $('copyGo').disabled = !into.size;
+  }
+  $('copyWhat').onclick = e => { const b = e.target.closest('[data-one]'); if (b) { copying.one = !!b.dataset.one; copyShow(); } };
+  $('copyTo').onclick = e => { const b = e.target.closest('[data-part-to]'); if (b) { const k = b.dataset.partTo; into.has(k) ? into.delete(k) : into.add(k); copyShow(); } };
+  $('copySets').onclick = e => { const b = e.target.closest('[data-set]'); if (!b) return; const l = copyable().filter(k => SETS[b.dataset.set][1].test(k)), full = l.every(k => into.has(k)); for (const k of l) full ? into.delete(k) : into.add(k); copyShow(); };
+  $('copyGo').onclick = () => {
+    const from = sec().grid, l = copying.one ? [copying.r] : E.ROWS, n = into.size, only = [...into][0]; markAll();
+    // A longer section repeats the pattern; a shorter one takes its start.
+    for (const k of into) { const s = st.sections[k], len = s.bars * steps(); for (const r of l) { s.grid[r] = Array.from({ length: len }, (_, i) => from[r][i % from[r].length]); if (s.doubt) delete s.doubt[r]; } s.edited = true; touch(k); }
+    $('copyS').close(); done(); voices(); const mine = undo[undo.length - 1]; say(`${copying.one ? NAMES[copying.r] : 'All drums'} copied to ${n > 1 ? n + ' parts' : TABS[only]}`, 'Undo', () => undo[undo.length - 1] === mine ? swap(undo, redo) : say('Use undo to go back step by step'));
+  };
+  addEventListener('beatly-drum', e => { const { what, r } = e.detail; if (!st) return; if (what === 'change') changeList(r); if (what === 'copy') copyList(r); if (what === 'sound') { changing = r; $('otherSound').click(); } });
   $('copy').onclick = () => { clip = clone(sec().grid); buttons(); $('moreS').close(); say(TABS[st.tab] + ' copied'); };
   $('paste').onclick = () => { mark(); const s = sec(), n = s.bars * steps(); for (const r of E.ROWS) s.grid[r] = Array.from({ length: n }, (_, i) => clip[r][i % clip[r].length]); $('moreS').close(); section(); done(); };
   $('clear').onclick = () => { mark(); sec().grid = E.blank(sec().bars * steps()); all('.cell').forEach(paint); done(); $('moreS').close(); say(TABS[st.tab] + ' cleared', 'Undo', () => swap(undo, redo)); };

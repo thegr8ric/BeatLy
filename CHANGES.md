@@ -5,6 +5,7 @@ The newest version comes first. Its lines become the release notes, and BeatLy s
 ## 1.4.0
 - A new desktop look: menus in the title bar, one toolbar, side panels you can resize or hide.
 - Change one drum into another, such as a conga into chimes, with the arrow beside it.
+- Copy one drum, or all of them, to any other parts in one go.
 - See and install updates inside BeatLy.
 - Right-click a song, a section or a drum for more.
 
