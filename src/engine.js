@@ -115,7 +115,7 @@
   }
 
   // ---------- telling the drums apart ----------
-  const ROWS = ['chime', 'shaker', 'tamb', 'cowbell', 'timbh', 'timbl', 'bongoh', 'bongol', 'congah', 'congal', 'congam', 'clap', 'crash', 'ride', 'open', 'hat', 'rim', 'tomh', 'toml', 'snare', 'kick'];
+  const ROWS = ['chime', 'shaker', 'tamb', 'glass', 'cowbell', 'timbh', 'timbl', 'bongoh', 'bongol', 'congah', 'congal', 'congam', 'clap', 'crash', 'ride', 'open', 'hat', 'rim', 'tomh', 'toml', 'snare', 'kick'];
   /* A small network that has heard thousands of recorded drum hits under music. It looks at a fifth of a second
      around every moment and gives the chance that each drum starts there. The weights are in model.js. */
   let net = null, ears = null;
@@ -681,7 +681,7 @@
   // Every drum has one loudness, so no hit jumps out. Hits only differ when someone changes them by hand.
   const HANDSET = ['congah', 'congal', 'congam'], SLAP = 54, loud = (r, v) => !v ? 0 : v === 2 ? SLAP : LEVEL[r]; // on the conga's muted key a soft touch is a tap, a hard one a slap
   // In real bands the snare lies 2 to 5 dB above the kick to the ear, and BeatLy sits at the soft end of that.
-  const LEVEL = { kick: 112, snare: 84, clap: 80, rim: 66, tomh: 90, toml: 92, hat: 62, open: 68, ride: 58, crash: 104, shaker: 62, cowbell: 72, congah: 44, congal: 46, congam: 28, bongoh: 74, bongol: 76, chime: 74, tamb: 68, timbh: 88, timbl: 90 };
+  const LEVEL = { kick: 112, snare: 84, clap: 80, rim: 66, tomh: 90, toml: 92, hat: 62, open: 68, ride: 58, crash: 104, shaker: 62, cowbell: 72, congah: 44, congal: 46, congam: 28, bongoh: 74, bongol: 76, chime: 74, tamb: 68, glass: 72, timbh: 88, timbl: 90 };
   /* Until a style is finished, a hit from a triplet beat carries a quarter in its strength, so that it is known for one wherever
      it is copied to. Then its beats are taken off the grid. */
   const MARK = .25, marked = v => v % 1 === MARK, triple = g => ROWS.some(r => g[r].some(marked)), mark = g => { for (const r of ROWS) g[r] = g[r].map(v => v ? Math.floor(v) + MARK : 0); };

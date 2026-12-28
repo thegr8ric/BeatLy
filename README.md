@@ -38,6 +38,7 @@ Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the 
 - **Two kits, and a third.** The kick has Rhythm 2 to itself and everything else plays on Rhythm 1, each with its own kit. A drum borrowed from a third kit gets a part of its own (channel 16), which the keyboard plays while a chord is held.
 - **Drum voices.** Under Sounds, tap a kit or a drum's sound to see them all: the PSR-SX600's drum kits and its African, Latin, Cuban, Indian and Chinese ones. Any drum can play any sound of any kit, such as finger snaps for the snare, and keeps its pattern. Tap a sound to hear it. BeatLy plays its own recordings, close to the keyboard's; over USB you hear the keyboard's.
 - **Copy to.** The arrow beside a drum copies it to any other parts, or all of them. Right-click a section to copy all its drums.
+- **Glass.** A tapped glass, from the keyboard's Analog T8 kit. It has a part of its own, heard while a chord is held.
 - **Change a drum.** The same arrow turns it into another, such as a conga into chimes, in every section. Its hits stay the same.
 - **Fills.** Rolls come from the song. When it has none that work, BeatLy makes one in its style. Every roll ends in a cymbal on the next one.
 - **One drum's volume.** The slider beside each drum makes it softer or louder in every section, in playback and in the style. Double-click it for 100%.

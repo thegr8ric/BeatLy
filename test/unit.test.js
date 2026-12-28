@@ -73,7 +73,7 @@ test('fills are rolls without holes, and Main A has a snare because the song sta
 
 require('../src/open.js');
 const O = BeatOpen;
-const filled = (meter, sub, unit = 1) => { const S = {}; Y.ORDER.forEach((n, k) => { const bars = /Fill/.test(n) ? 1 : 2, grid = E.blank(meter * sub * bars); E.ROWS.forEach((r, i) => grid[r].forEach((_, s) => { if ((s * 7 + i + k) % 5 === 0) grid[r][s] = E.LEVEL[r]; })); S[n] = { bars, grid }; }); return { name: 'abc', bpm: 97, meter, unit, sub, kit: 8, sections: S }; };
+const filled = (meter, sub, unit = 1) => { const S = {}; Y.ORDER.forEach((n, k) => { const bars = /Fill/.test(n) ? 1 : 2, grid = E.blank(meter * sub * bars); E.ROWS.forEach((r, i) => grid[r].forEach((_, s) => { if ((s * 7 + i + k) % 5 === 0) grid[r][s] = E.LEVEL[r]; })); S[n] = { bars, grid }; }); return { name: 'abc', bpm: 97, meter, unit, sub, kit: 8, kit3: 58, part: { glass: 3 }, sounds: { glass: 67 }, sections: S }; };
 
 test('opens a style, and saving it again only changes the part that was edited', () => {
   for (const [meter, sub, unit, time] of [[4, 4, 1, '4/4'], [4, 3, 1, '4/4'], [3, 4, 1, '3/4'], [5, 4, 1, '5/4'], [2, 6, 1.5, '6/8'], [7, 2, .5, '7/8']]) {
@@ -237,4 +237,9 @@ test('hears a triplet answer on the snare in an otherwise straight part', () => 
   for (let b = 0; b < bars; b++) for (let q = 0; q < 4; q++) { const t = (b * 4 + q) * beat + .02, answer = b % 2 && q === 3; hit(q % 2 ? 'snare' : 'kick', t); if (answer) for (const p of [1 / 3, 2 / 3]) hit('snare', t + p * beat); if (q === 2) hit('kick', t + beat * .5); if (!answer) for (const p of [0, .25, .5, .75]) hit('hat', t + p * beat); }
   const { song } = E.listen(x, {}), odd = song.sections['Main B'].odd; assert.equal(song.sub, 4); assert.deepEqual(Object.keys(odd || {}).filter(r => ['kick', 'hat'].includes(r)), []);
   const l = Object.values(odd?.snare || {}); assert.equal(l.length, song.sections['Main B'].bars / 2); assert.ok(l.every(v => v.length === 3 && v.every(Boolean)));
+});
+
+test('glass plays the real glass of the one kit that has it, and opens as glass', () => {
+  assert.equal(Y.noteOf('glass', {}, 58), 67); assert.equal(Y.noteOf('glass', {}, 0), 80); const sections = { 'Main A': { bars: 1, grid: E.blank(16) } }; for (const r of ['kick', 'glass']) sections['Main A'].grid[r][4] = E.LEVEL[r];
+  const r = O.read(Y.write({ name: 'x', bpm: 100, meter: 4, sub: 4, sections, kit: 91, kit3: 58, part: { glass: 3 }, sounds: { glass: 68 } })); assert.ok(r.sections['Main A'].grid.glass[4]); assert.equal(r.sections['Main A'].grid.glass.filter(Boolean).length, 1);
 });
