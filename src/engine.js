@@ -455,25 +455,45 @@
     // One stroke can show up as two or three peaks close together. They count once, at their middle, for the drum heard best.
     const strokes = l => { const out = []; for (const h of l.slice().sort((a, b) => a.x - b.x)) { const o = out[out.length - 1]; if (o && h.x - o.end < .07) { o.x = (o.x * o.w + h.x * h.p) / (o.w + h.p); o.w += h.p; o.end = h.x; if (h.p > o.p) { o.p = h.p; o.c = h.c; } } else out.push({ ...h, w: h.p, end: h.x }); } return out; };
     const lean = (l, i) => strokes(l).map(h => { const x = h.x - offs[i], wide = Math.max(.035, 1.5 / h.len), d = [PLACES[0], PLACES[1], late || PLACES[1]].map(p => Math.min(3, gap(x, p) / wide) ** 2 / 2); return { ...h, x, i, three: Math.min(d[1], d[2]) - d[0], fit: Math.min(...d) }; }), near = (h, n) => Math.round(Math.max(0, h.x) * n) % n;
+    // Two strokes that split the beat evenly in three say it by their distance too: even steps are a quarter or a half apart.
+    const evenly = l => l.length === 2 && Math.abs((l[0].x + l[1].x) / 2 - .5) < CH.pairmid && Math.abs(l[1].x - l[0].x - .335) < CH.pairgap;
     const parts = new Set([...Object.keys(built.sections).filter(k => /^Main/.test(k)).map(k => built.sections[k]), ...built.swaps.main]), changes = [];
     for (const m of parts) {
-      if (!bars[m.from] || !m.used || m.bars > 2) continue; const base = bars[m.from].soft.three || sub === 3 ? 3 : 4, own = bars.map((_, i) => i).filter(i => label[i] === label[m.from] && !kind[i] && Math.abs(i - m.from) <= 24 && !!bars[i].soft.three === !!bars[m.from].soft.three);
+      if (!bars[m.from] || !m.used || m.bars > 4) continue; const base = bars[m.from].soft.three || sub === 3 ? 3 : 4, own = bars.map((_, i) => i).filter(i => label[i] === label[m.from] && !kind[i] && Math.abs(i - m.from) <= 24 && !!bars[i].soft.three === !!bars[m.from].soft.three);
       for (const f of PLAYER) {
         if (m.origin !== 'song' && f.length > 3) continue; const ids = f.map(r => D.indexOf(r)), count = r => hitsIn(m.grid, [r]), top = f.reduce((a, r) => count(r) > count(a) ? r : a); if (!count(top) || top === 'open') continue;
         for (let q = 0; q < m.bars * meter; q++) {
-          const mine = own.filter(i => (((i - m.from) % m.bars) + m.bars) % m.bars === Math.floor(q / meter)); if (mine.length < CH.fewfeel) continue;
+          const src = m.from + Math.floor(q / meter); if (kind[src] && f.length > 3 && base === 4 && !swing && hitsIn(m.grid, f, q * sub, q * sub + sub)) { // a turn at the end of a part is played once, like a roll
+            const all = lean(seen[src].filter(h => h.q === q % meter && ids.includes(h.c)), src), loud = Math.max(0, ...all.map(h => h.p)), l = all.filter(h => h.x > .1 && h.p >= loud * .75);
+            if (evenly(l)) changes.push([m, f, q, 3, [false, true, true], [null, ...l.map(h => f[ids.indexOf(h.c)])]]); continue;
+          }
+          const mine = own.filter(i => (((i - m.from) % m.bars) + m.bars) % m.bars === Math.floor(q / meter)); if (mine.length < CH.fewpair) continue;
+          if (!hitsIn(m.grid, f, q * sub, q * sub + sub)) continue;
           const l = mine.flatMap(i => lean(seen[i].filter(h => h.q === q % meter && ids.includes(h.c)), i)).filter(h => h.x > .1), sign = base === 3 ? -1 : 1, in3 = new Set(l.map(h => h.i)).size; if (in3 < mine.length * .5) continue;
-          const other = l.filter(h => h.three * sign > .5).length, mean = l.reduce((v, h) => v + h.three * sign, 0) / l.length; if (other < l.length * CH.agreefeel || mean < CH.surefeel) continue;
-          const n = 7 - base, share = SLOTS[n].map((_, k) => new Set(l.filter(h => near(h, n) === k).map(h => h.i)).size / mine.length); if (n === 3 && share[2] < CH.slotfeel && (swing || share[1] < .7)) continue; if (n === 4 && Math.max(share[1], share[2], share[3]) < CH.slotfeel) continue;
-          if (share.slice(1).filter(v => v >= CH.slotfeel).length < 2 && (mean < CH.surefeel * 2.5 || mine.length < 6)) continue; // one lone hit is easily a little early or late
+          const other = l.filter(h => h.three * sign > .5).length, mean = l.reduce((v, h) => v + h.three * sign, 0) / l.length;
+          const n = 7 - base, share = SLOTS[n].map((_, k) => new Set(l.filter(h => near(h, n) === k).map(h => h.i)).size / mine.length), slots = share.slice(1).filter(v => v >= CH.slotfeel).length;
+          const strong = i => { const v = l.filter(h => h.i === i), loud = Math.max(...v.map(h => h.p)); return v.filter(h => h.p >= loud * .75); }, pairs = n === 3 && !swing ? mine.filter(i => evenly(strong(i))).length : 0;
+          let agree = other >= l.length * CH.agreefeel && mean >= CH.surefeel && (n === 3 ? share[2] >= CH.slotfeel || !swing && share[1] >= .7 : slots > 0);
+          if (mine.length < CH.fewfeel || slots < 2 && (mean < CH.surefeel * 2.5 || mine.length < 6)) agree = false; // one lone hit is easily a little early or late
+          /* A single stroke can be too close to call between two thirds of a beat and three quarters. Over many bars it isn't: what
+             counts then is the middle of them all, and that they keep together. */
+          if (!agree && pairs >= CH.fewpair - (evenly(strong(src)) ? 1 : 0) && pairs >= in3 * CH.pairshare) { agree = true; share[1] = share[2] = 1; }
+          if (!agree) {
+            if (n !== 3 || mine.length < CH.manyfeel) continue; const at = (a, b) => { const v = l.filter(h => h.x >= a && h.x < b), x = v.map(h => h.x).sort((c, d) => c - d); return { share: new Set(v.map(h => h.i)).size / mine.length, mid: x.length ? pct(x, .5) : 0, wide: x.length ? pct(x, .8) - pct(x, .2) : 1, count: x.length }; };
+            const one = at(.2, .42), half = at(.42, .585), two = at(.585, .85), first = one.share >= CH.slotfeel && one.mid > .3 && one.mid < .38 && !swing;
+            if (two.share < CH.midfeel || two.count < 5 || two.mid < .6 || two.mid > CH.edgefeel || two.wide > .08 || half.share >= .25 || one.share >= .25 && !first) continue; share[1] = first ? 1 : 0; share[2] = 1;
+          }
           const by = SLOTS[n].map((_, k) => { const c = f.map((r, z) => l.filter(h => h.c === ids[z] && near(h, n) === k).length), best = c.indexOf(Math.max(...c)); return f.length > 3 ? f[best] : top; }); changes.push([m, f, q, n, share.map(v => v >= CH.slotfeel), by]);
         }
       }
     }
+    // A part made out of another one's bars answers the way that one does.
+    for (const [m, f, q, n, on, by] of changes.slice()) if (f.length > 3 && m.origin === 'song') for (const o of parts) if (o !== m && o.origin !== 'song' && o.from === m.from && o.bars === m.bars && by.every((r, k) => !k || !on[k] || hitsIn(o.grid, [r]))) changes.push([o, f, q, n, on, by]);
     for (const m of new Set([...Object.keys(built.sections).filter(k => /^Fill In (.)\1/.test(k)).map(k => built.sections[k]), ...built.swaps.fill])) {
       if (m.origin !== 'song' || !bars[m.from] || m.bars !== 1) continue; const base = bars[m.from].soft.three || sub === 3 ? 3 : 4, f = PLAYER[1], ids = f.map(r => D.indexOf(r)), n = 7 - base, sign = base === 3 ? -1 : 1;
       for (let q = 0; q < meter; q++) {
-        if (!hitsIn(m.grid, ['snare', 'tomh', 'toml'], q * sub, q * sub + sub)) continue; const all = lean(seen[m.from].filter(h => h.q === q && ids.includes(h.c)), m.from), loud = Math.max(0, ...all.map(h => h.p)), l = all.filter(h => h.x > .1 && h.p >= loud * .75), on = SLOTS[n].map((_, k) => l.some(h => near(h, n) === k)); if (l.length < 2 || !l.every(h => h.three * sign > .5) || l.reduce((v, h) => v + h.three * sign, 0) < l.length * CH.surefeel * 1.25 || n === 3 && !(on[1] && on[2]) || n === 4 && on.filter(Boolean).length < 2) continue;
+        if (!hitsIn(m.grid, ['snare', 'tomh', 'toml'], q * sub, q * sub + sub)) continue; const all = lean(seen[m.from].filter(h => h.q === q && ids.includes(h.c)), m.from), loud = Math.max(0, ...all.map(h => h.p)), l = all.filter(h => h.x > .1 && h.p >= loud * .75), on = SLOTS[n].map((_, k) => l.some(h => near(h, n) === k)), pair = n === 3 && !swing && evenly(l) && all.filter(h => h.x > .1 && h.p >= loud * CH.quietpair).length < 3;
+        if (l.length < 2 || !pair && (!l.every(h => h.three * sign > .5) || l.reduce((v, h) => v + h.three * sign, 0) < l.length * CH.surefeel * 1.25) || n === 3 && !(on[1] && on[2]) || n === 4 && on.filter(Boolean).length < 2) continue;
         changes.push([m, f, q, n, on, SLOTS[n].map((_, k) => { const c = l.filter(h => near(h, n) === k).sort((a, b) => b.p - a.p)[0]; return c ? f[ids.indexOf(c.c)] : null; })]);
       }
     }
@@ -623,7 +643,7 @@
   }
   /* A rim, a conga or a snare deep in a busy band never sounds certain on any one hit. But when it lands in the same places
      bar after bar and nowhere else, it is there. This looks for that over all the bars that share a beat. */
-  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ hearfeel: .5, fewfeel: 4, agreefeel: .7, surefeel: .8, slotfeel: .4, nod: 6, turnfeel: 8, spanfeel: 8, meanfeel: 2.5, partfeel: .08, second: .6, air: .42, metal: .65, look: .6, sight: .8, trace: .25, firm: .4, half: .5, nearly: .8, root: .5, hint: .4, husk: .25, husked: 1, entry: .4, loose: .025, kin: .3, real: .3, snares: .8, skins: .6, feet: 0, sn: 1.5, twice: .65, both: .6, sub: .6, answer: .7, wood: 290, k: 0, s: 0, level: .25, bare: .2, finest: .15, chimes: 1, slaps: 2, stray: 1.25, solid: .6, n: 6, ears: 1, lift: .1, times: 2.2, sure: 1.8, apart: 2.5, same: .6, hand: .16, skins: 1.3, deep: 1.9, leak: .5, ties: .5, sway: .8, plainly: .125, match: .7, enter: .35, spell: 8, habit: 2.2, heard: 0, most: .3, other: 2, keeps: .5, gap: .7, tapped: .3, palm: .7, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, tap: .7, taps: 1.3, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
+  const QUIET = ['rim', 'snare', 'clap', 'shaker', 'cowbell', 'congah', 'congal', 'bongoh', 'bongol'], CH = Object.assign({ quietpair: .5, fewpair: 3, pairshare: .6, manyfeel: 7, pairmid: .035, pairgap: .055, midfeel: .6, edgefeel: .688, hearfeel: .5, fewfeel: 4, agreefeel: .7, surefeel: .8, slotfeel: .4, nod: 6, turnfeel: 8, spanfeel: 8, meanfeel: 2.5, partfeel: .08, second: .6, air: .42, metal: .65, look: .6, sight: .8, trace: .25, firm: .4, half: .5, nearly: .8, root: .5, hint: .4, husk: .25, husked: 1, entry: .4, loose: .025, kin: .3, real: .3, snares: .8, skins: .6, feet: 0, sn: 1.5, twice: .65, both: .6, sub: .6, answer: .7, wood: 290, k: 0, s: 0, level: .25, bare: .2, finest: .15, chimes: 1, slaps: 2, stray: 1.25, solid: .6, n: 6, ears: 1, lift: .1, times: 2.2, sure: 1.8, apart: 2.5, same: .6, hand: .16, skins: 1.3, deep: 1.9, leak: .5, ties: .5, sway: .8, plainly: .125, match: .7, enter: .35, spell: 8, habit: 2.2, heard: 0, most: .3, other: 2, keeps: .5, gap: .7, tapped: .3, palm: .7, snare: 1.6, shade: .8, skin: .92, share: .3, faint: .25, split: .25, place: 1, hiss: .15, agree: .9, tap: .7, taps: 1.3, lone: .6, least: .3, hold: .55, signature: .65, lean: .1, plain: 1, bell: .85, wide: 2, odd: .2, firm: .55, back: 0, part: .31, flam: .55, dull: .3, steady: .85, alone: .62, shell: .35, sound: .8, twin: .5, pair: .6 }), FULL = { hat: .5, open: .7, ride: .5, shaker: .7 };
   /* Kicks, snares and toms throw a faint shadow on the rows of quieter drums, and it repeats just as neatly as a real part.
      A quiet drum that is really there is also heard between them, so that is where its place in the band is measured. */
   const PLACE = { rim: .06, shaker: .12, cowbell: .15, congah: .115, congal: .115, bongoh: .115, bongol: .115 }, SKINS = ['congah', 'congal', 'bongoh', 'bongol'];
