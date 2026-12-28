@@ -32,7 +32,7 @@
   const whole = s => { s.unit = s.unit || 1; s.time = s.time || s.meter + '/4'; for (const k in s.sections) { const g = s.sections[k].grid; for (const r of E.ROWS) g[r] = g[r] || g.kick.map(() => 0); } return s; };
   // Percussion only takes up space when this song has it.
   // Drums most songs don't use get a row when the song has them, or when they are added.
-  const EXTRA = ['congah', 'congal', 'congam', 'bongoh', 'bongol', 'timbh', 'timbl', 'shaker', 'tamb', 'chime', 'cowbell', 'clap'], played = r => Object.values(st.sections).some(s => s.grid[r].some(v => v)), shown1 = r => !EXTRA.includes(r) || (st.rows || []).includes(r) || played(r), rows = () => E.ROWS.filter(shown1);
+  const EXTRA = ['congah', 'congal', 'congam', 'bongoh', 'bongol', 'timbh', 'timbl', 'shaker', 'tamb', 'chime', 'cowbell', 'clap'], has = (s, r) => s.grid[r].some(Boolean) || Object.values(s.odd?.[r] || {}).some(l => l.some(Boolean)), played = r => Object.values(st.sections).some(s => has(s, r)), shown1 = r => !EXTRA.includes(r) || (st.rows || []).includes(r) || played(r), rows = () => E.ROWS.filter(shown1);
   const view = v => { if (v === 'edit' && document.body.dataset.view !== 'edit') again($('edit'), 'in'); document.body.dataset.view = v; $('hello').inert = v === 'edit'; $('edit').inert = v !== 'edit'; $('begin').inert = v !== 'start'; hero(v !== 'edit'); };
 
   // ---------- small parts ----------
@@ -74,7 +74,7 @@
   // ---------- drawing ----------
   $('tabs').innerHTML = KEYS.map(k => `<button role="tab" data-tab="${k}">${TABS[k]}</button>`).join('');
   draw(document);
-  let cells = {}, xs = [], cw = 0;
+  let cells = {}, odds = [], xs = [], cw = 0;
   function render(pop = true) {
     $('title').textContent = st.file ? st.file.replace(/\.[^.]+$/, '') : 'Demo'; tempo(); $('name').value = st.name; label();
     $('again').hidden = !!buffer || !!st.style; $('band').hidden = !!st.style; $('right').classList.toggle('styled', !!st.style); $('again').lastElementChild.textContent = st.file ? (loading ? 'Loading song' : 'Reopen song') : 'Open song or style'; $('again').disabled = loading; $('wave').style.visibility = buffer ? '' : 'hidden';
@@ -96,8 +96,10 @@
     two = $('view').clientWidth >= 480; $('board').classList.toggle('two', two);
     all('[data-tab]').forEach(b => { b.disabled = !st.sections[b.dataset.tab]; const on = b.dataset.tab === st.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }); slide($('tabs'));
     const R = rows(); if ($('lanes').dataset.rows !== R.join()) { $('lanes').dataset.rows = R.join(); $('board').style.setProperty('--rows', R.length); $('lanes').innerHTML = R.map(r => `<div class="lane" data-row="${r}"><button data-lane="${r}" aria-label="${NAMES[r]}"><i data-icon="${r}"></i><span>${NAMES[r]}</span></button><button class="to" data-to="${r}" aria-haspopup="menu" aria-label="${NAMES[r]}: copy, change or sound" title="Copy, change or sound"><i data-icon="Down"></i></button><input type="range" class="vol" data-vol="${r}" min="10" max="150" step="5" aria-label="${NAMES[r]} volume"><button class="part" data-part="${r}"></button></div>`).join(''); draw($('lanes')); }
-    let html = ''; for (let b = 0; b < s.bars; b++) { html += '<div class="barp">'; for (let q = 0; q < st.meter; q++) { html += '<div class="beat">'; for (let k = 0; k < sub; k++) { const i = b * steps() + q * sub + k; for (const r of R) html += `<button class="cell" data-r="${r}" data-i="${i}" tabindex="-1" style="--x:${i}"></button>`; } html += '</div>'; } html += '</div>'; }
-    $('board').style.setProperty('--sub', sub); const t = $('track'); t.innerHTML = html + '<div id="head"></div>'; t.classList.toggle('single', s.bars === 1); cells = {}; for (const r of R) cells[r] = []; all('.cell', t).forEach(c => { cells[c.dataset.r][c.dataset.i] = c; paint(c); }); cells.kick[0].tabIndex = 0;
+    // Twelve columns to a beat, so a drum can have four, three or six cells in it while its neighbours have others.
+    let html = ''; const cell = (r, row, n, k, what, x) => `<button class="cell" data-r="${r}" ${what} tabindex="-1" style="--x:${x};grid-row:${row + 2};grid-column:${k * 12 / n + 1}/span ${12 / n}"></button>`;
+    for (let b = 0; b < s.bars; b++) { html += '<div class="barp">'; for (let q = 0; q < st.meter; q++) { const at = b * st.meter + q; html += '<div class="beat">'; R.forEach((r, row) => { const odd = s.odd?.[r]?.[at]; if (odd) odd.forEach((_, k) => { html += cell(r, row, odd.length, k, `data-b="${at}" data-k="${k}"`, Math.round((at + k / odd.length) * sub)); }); else for (let k = 0; k < sub; k++) html += cell(r, row, sub, k, `data-i="${at * sub + k}"`, at * sub + k); }); html += '</div>'; } html += '</div>'; }
+    const t = $('track'); t.innerHTML = html + '<div id="head"></div>'; t.classList.toggle('single', s.bars === 1); cells = {}; odds = []; for (const r of R) cells[r] = []; all('.cell', t).forEach(c => { if (c.dataset.b == null) cells[c.dataset.r][c.dataset.i] = c; else { c.classList.add('odd'); odds.push(c); } paint(c); }); t.querySelector('.cell').tabIndex = 0;
     if (pop) again(t, 'pop'); else t.classList.remove('pop');
     $('pages').className = 'tray' + (s.bars === 1 ? ' one' : s.bars > 2 ? ' many' : ''); $('pages').style.setProperty('--n', s.bars); $('pages').innerHTML = Array.from({ length: s.bars }, (_, i) => `<button data-page="${i}">Bar ${i + 1}</button>`).join(''); turn(page); measure();
     const src = s.origin === 'song' && st.bars.length; $('origin').textContent = src ? 'Bar ' + (s.from + 1) : st.style ? 'Style' : st.file ? 'Added' : 'Demo'; $('origin').classList.toggle('alone', !st.bars.length); $('prev').hidden = $('next').hidden = !st.bars.length; $('swap').hidden = !swaps().length; $('prev').disabled = src && s.from <= 0; $('next').disabled = s.from >= st.bars.length - s.bars;
@@ -106,13 +108,15 @@
   }
   const unsure = () => { const l = []; for (const k of KEYS) { const d = st.sections[k]?.origin === 'song' && st.sections[k].doubt; if (d) for (const r of E.ROWS) if (d[r] && !off(r)) for (const i of d[r]) l.push([k, r, i]); } return l; };
   const buttons = () => { const n = unsure().length; $('doubts').hidden = !n; $('doubts').lastElementChild.textContent = n; $('doubts').title = 'Unsure hits'; $('doubts').setAttribute('aria-label', n + ' unsure hits. Show the next one'); $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('paste').disabled = !clip; };
-  function measure() { const t = $('track'), L = cells.kick; if (!L) return; const o = t.getBoundingClientRect().left; xs = L.map(c => c.getBoundingClientRect().left - o); cw = L[0].getBoundingClientRect().width; $('head').style.width = cw + 'px'; }
+  function measure() { const t = $('track'), L = [...all('.beat', t)]; if (!L.length) return; const o = t.getBoundingClientRect().left; xs = []; for (const b of L) { const q = b.getBoundingClientRect(); for (let k = 0; k < st.sub; k++) xs.push(q.left - o + k * q.width / st.sub); } cw = L[0].getBoundingClientRect().width / st.sub; $('head').style.width = cw + 'px'; }
   // A wide window shows two bars side by side, a narrow one shows one.
   const lead = p => two ? p - p % 2 : p;
   function turn(p) { page = p; $('track').style.transform = two ? `translateX(${-lead(p) * 50}%)` : `translateX(${-p * 100}%)`; press($('pages'), b => +b.dataset.page === p); }
+  // A cell is a step of the main grid, or one of the evenly spaced hits of a beat with its own feel.
+  const oddOf = c => sec().odd[c.dataset.r][c.dataset.b], valueOf = c => c.dataset.b == null ? sec().grid[c.dataset.r][c.dataset.i] : oddOf(c)[c.dataset.k], placeOf = c => c.dataset.b == null ? c.dataset.i / st.sub : +c.dataset.b + c.dataset.k / oddOf(c).length, rowOf = r => [...all(`.cell[data-r="${r}"]`, $('track'))];
   function paint(c) {
-    const v = sec().grid[c.dataset.r][c.dataset.i], i = +c.dataset.i; c.style.setProperty('--c', v ? clamp(100 - (v - 20) * .95, 0, 78) + '%' : '100%'); c.classList.toggle('h', !!v); c.classList.toggle('doubt', !!sec().doubt?.[c.dataset.r]?.includes(i));
-    c.setAttribute('aria-label', `${NAMES[c.dataset.r]}, bar ${1 + Math.floor(i / steps())} beat ${1 + Math.floor(i % steps() / st.sub)} step ${1 + i % st.sub}, ${!v ? 'off' : v < 75 ? 'soft' : v < 108 ? 'normal' : 'loud'}`);
+    const v = valueOf(c), i = +c.dataset.i; c.style.setProperty('--c', v ? clamp(100 - (v - 20) * .95, 0, 78) + '%' : '100%'); c.classList.toggle('h', !!v); c.classList.toggle('doubt', !!sec().doubt?.[c.dataset.r]?.includes(i));
+    c.setAttribute('aria-label', `${NAMES[c.dataset.r]}, bar ${1 + Math.floor(placeOf(c) / st.meter)} beat ${1 + Math.floor(placeOf(c) % st.meter)} step ${1 + (c.dataset.b == null ? i % st.sub : +c.dataset.k)}, ${!v ? 'off' : v < 75 ? 'soft' : v < 108 ? 'normal' : 'loud'}`);
   }
   // The song strip. Bars grow in when a song opens, and the marked part glides to its new place.
   let grow = 1, mk = null, colors = null, waveRAF = 0;
@@ -198,10 +202,10 @@
   async function grooves() {
     const list = (await db.all('grooves')).sort((a, b) => b.at - a.at); $('beatsH').classList.toggle('none', !list.length);
     $('grooves').replaceChildren(...list.map(g => { const d = document.createElement('div'); d.className = 'song groove'; d.innerHTML = `<button class="menu"><span class="mini">${['hat', 'snare', 'kick'].map(r => Array.from({ length: 16 }, (_, i) => { const n = g.meter * g.sub, k = Math.floor(i * n / 16), on = r === 'hat' ? g.grid.hat[k] || g.grid.open[k] || g.grid.ride[k] : r === 'snare' ? g.grid.snare[k] || g.grid.clap[k] || g.grid.rim[k] : g.grid.kick[k]; return `<b${on ? ' class="x"' : ''}></b>`; }).join('')).join('')}</span><span><b></b></span></button><button class="round"><i data-icon="Trash"></i></button>`; d.querySelector('span b,span:last-child b').textContent = ''; d.querySelector('.menu>span:last-child>b').textContent = g.name; d.firstElementChild.setAttribute('aria-label', 'Use ' + g.name); d.lastElementChild.setAttribute('aria-label', 'Remove ' + g.name); draw(d);
-      d.firstElementChild.onclick = () => { if (!st) return; if ((g.time || g.meter + '/4') !== st.time) return say(`That beat is in ${g.time || g.meter + '/4'}`); mark(); const s = sec(), n = steps(), per = g.meter * g.sub, o = E.blank(s.bars * n); for (const r of E.ROWS) (g.grid[r] || []).forEach((v, i) => { if (v) for (let b = Math.floor(i / per); b < s.bars; b += g.bars) o[r][b * n + Math.min(n - 1, Math.round(i % per * st.sub / g.sub))] = v; }); st.sections[st.tab] = { grid: o, bars: s.bars, from: s.from, used: 0, origin: 'kept' }; $('songS').close(); ready(); section(); carry(); done(); say(g.name + ' in ' + TABS[st.tab], 'Undo', () => swap(undo, redo)); };
+      d.firstElementChild.onclick = () => { if (!st) return; if ((g.time || g.meter + '/4') !== st.time) return say(`That beat is in ${g.time || g.meter + '/4'}`); mark(); const s = sec(), n = steps(), per = g.meter * g.sub, o = E.blank(s.bars * n); for (const r of E.ROWS) (g.grid[r] || []).forEach((v, i) => { if (v) for (let b = Math.floor(i / per); b < s.bars; b += g.bars) o[r][b * n + Math.min(n - 1, Math.round(i % per * st.sub / g.sub))] = v; }); const made = st.sections[st.tab] = { grid: o, bars: s.bars, from: s.from, used: 0, origin: 'kept' }; for (const r in g.odd || {}) for (const b in g.odd[r]) for (let at = +b; at < s.bars * st.meter; at += g.bars * g.meter) beatOf(made, r, at, g.odd[r][b]); $('songS').close(); ready(); section(); carry(); done(); say(g.name + ' in ' + TABS[st.tab], 'Undo', () => swap(undo, redo)); };
       d.lastElementChild.onclick = async () => { await db.del('grooves', g.id); grooves(); say(g.name + ' removed', 'Undo', async () => { await db.put('grooves', g); grooves(); }); }; return d; }));
   }
-  $('star').onclick = async () => { if (!st) return; const s = sec(); if (!E.ROWS.some(r => s.grid[r].some(v => v))) return say('This part is empty'); const g = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), at: Date.now(), name: `${st.file ? title({ name: st.file }) : 'Demo'}, ${TABS[st.tab]}`, meter: st.meter, time: st.time, sub: st.sub, bars: s.bars, grid: clone(s.grid) }; await db.put('grooves', g); $('star').firstElementChild.innerHTML = Icons.StarOn; again($('star'), 'hit'); setTimeout(() => { $('star').firstElementChild.innerHTML = Icons.Star; }, 900); await grooves(); say('Beat kept'); };
+  $('star').onclick = async () => { if (!st) return; const s = sec(); if (!E.ROWS.some(r => has(s, r))) return say('This part is empty'); const g = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), at: Date.now(), name: `${st.file ? title({ name: st.file }) : 'Demo'}, ${TABS[st.tab]}`, meter: st.meter, time: st.time, sub: st.sub, bars: s.bars, grid: clone(s.grid), odd: s.odd && clone(s.odd) }; await db.put('grooves', g); $('star').firstElementChild.innerHTML = Icons.StarOn; again($('star'), 'hit'); setTimeout(() => { $('star').firstElementChild.innerHTML = Icons.Star; }, 900); await grooves(); say('Beat kept'); };
   async function retime(o) {
     if (busy || !buffer) return; const was = !!playing, before = clone(st); stop(); busy = true; all('#feel button,#beats button,#half,#dbl,#earlier,#later').forEach(b => { b.disabled = true; }); shown = 0; progress('', .05);
     try { const cold = heard !== st.id; heard = st.id; const song = await listen(cold ? mono(buffer) : null, { bpm: st.tracked, sub: st.sub, time: st.time, shift: st.shift, ...o }); if (!song || !song.bars.length) say('That doesn’t fit this song'); else { put(song); mind = song.mind; db.get('files', st.id).then(f => f && db.put('files', { ...f, mind: song.mind })); undo = []; redo = []; render(); keep(); if (was) start(); say('Timing changed', 'Undo', () => { stop(); st = before; render(); keep(); }); } } catch (e) { console.error(e); say('That doesn’t fit this song'); }
@@ -314,6 +318,7 @@
     const frame = () => {
       if (playing !== me) return; const el = Math.max(0, ac.currentTime - me.lag - me.t0) % dur, f = el / dur * n, i = Math.min(n - 1, Math.floor(f)); me.i = i;
       const nx = i + 1 < n && Math.floor((i + 1) / steps()) === Math.floor(i / steps()) ? xs[i + 1] : xs[i] + cw; $('head').style.transform = `translateX(${xs[i] + (nx - xs[i]) * (f - i)}px)`; $('ring').style.strokeDashoffset = 100 - f / n * 100;
+      if (odds.length) { const was = me.f ?? -1; for (const c of odds) { const at = placeOf(c) * st.sub; if (valueOf(c) && !off(c.dataset.r) && (f >= was ? at > was && at <= f : at <= f)) again(c, 'hit'); } me.f = f; }
       if (i !== me.shown) { me.shown = i; $('pos').textContent = 1 + Math.floor(i / steps()) + '.' + (1 + Math.floor(i % steps() / st.sub)); const g = sec().grid; for (const r in cells) if (g[r][i] && !off(r)) { again(cells[r][i], 'hit'); again(document.querySelector(`[data-lane=${r}]`), 'hit'); } const pg = Math.floor(i / steps()); if (lead(pg) !== lead(page) && performance.now() - touched > 2500) turn(pg); }
       if (p && m !== 'drums') drawWave(p.t0 + el); requestAnimationFrame(frame);
     };
@@ -327,7 +332,7 @@
   /* ---------- the drummer ----------
      Exact is the song's own beat. Creative is the same beat played by a skilled drummer. Each keeps its own edits: `exact` holds
      the song's while the creative one shows, and `kept` holds the creative one while the song's shows. */
-  const perform = () => BeatDrummer.play(st.exact, st), sum = l => { let h = 7; for (const k in l) for (const r of E.ROWS) for (const v of l[k].grid[r] || []) h = (h * 31 + v) % 2147483647; return h; };
+  const perform = () => BeatDrummer.play(st.exact, st), sum = l => { let h = 7; for (const k in l) for (const r of E.ROWS) for (const v of l[k].grid[r] || []) h = (h * 31 + v) % 2147483647; for (const k in l) for (const c of l[k].odd ? JSON.stringify(l[k].odd) : '') h = (h * 31 + c.charCodeAt(0)) % 2147483647; return h; };
   function drummer(free) {
     if (!!st.free === free || st.style) return; const mine = st.sections;
     if (free) { const id = sum(mine), old = st.kept; st.exact = mine; st.sections = old && old.of === id ? old.sections : perform(); delete st.kept; } else { st.kept = { of: sum(st.exact), sections: mine }; st.sections = st.exact; delete st.exact; }
@@ -341,35 +346,35 @@
   const mark = () => { undo.push({ tab: st.tab, s: clone(sec()) }); touch(st.tab); if (undo.length > 200) undo.shift(); redo = []; };
   const touch = (...tabs) => { if (st.style) st.changed = [...new Set([...(st.changed || []), ...tabs])]; };
   const markAll = () => { undo.push({ tab: st.tab, whole: clone(st.sections) }); redo = []; };
-  const swap = (a, b) => { const u = a.pop(); if (!u) return; if ('level' in u) { b.push({ level: st.level }); st.level = u.level; if (!u.level) delete st.level; faders(); buttons(); return keep(); } if (u.whole) { b.push({ tab: st.tab, whole: clone(st.sections) }); st.sections = u.whole; st.tab = u.tab; section(); carry(); return keep(); } b.push({ tab: u.tab, s: clone(st.sections[u.tab]) }); const same = u.tab === st.tab && u.s.bars === sec().bars && u.s.from === sec().from, was = same && sec().grid; if (was) for (const r of E.ROWS) u.s.grid[r].forEach((v, i) => { if (!v !== !was[r][i]) teach(r, i, v); }); st.tab = u.tab; st.sections[u.tab] = u.s; touch(u.tab); if (same) { all('.cell').forEach(paint); buttons(); } else { section(); carry(); } keep(); };
+  const swap = (a, b) => { const u = a.pop(); if (!u) return; if ('level' in u) { b.push({ level: st.level }); st.level = u.level; if (!u.level) delete st.level; faders(); buttons(); return keep(); } if (u.whole) { b.push({ tab: st.tab, whole: clone(st.sections) }); st.sections = u.whole; st.tab = u.tab; section(); carry(); return keep(); } b.push({ tab: u.tab, s: clone(st.sections[u.tab]) }); const same = u.tab === st.tab && u.s.bars === sec().bars && u.s.from === sec().from, was = same && sec().grid, was2 = JSON.stringify(sec().odd); if (was) for (const r of E.ROWS) u.s.grid[r].forEach((v, i) => { if (!v !== !was[r][i]) teach(r, i, v); }); st.tab = u.tab; st.sections[u.tab] = u.s; touch(u.tab); if (same && was2 === JSON.stringify(sec().odd)) { all('.cell').forEach(paint); buttons(); } else if (same) section(false); else { section(); carry(); } keep(); };
   // Changing a step, or stepping past it, settles it.
   const settle = (r, i) => { const l = sec().doubt?.[r]; if (l && l.includes(+i)) { sec().doubt[r] = l.filter(k => k !== +i); if (!sec().doubt[r].length) delete sec().doubt[r]; } };
-  const set = (c, v) => { settle(c.dataset.r, c.dataset.i); const g = sec().grid[c.dataset.r]; if (g[c.dataset.i] === v) return; if (!g[c.dataset.i] !== !v) teach(c.dataset.r, +c.dataset.i, v); g[c.dataset.i] = v; paint(c); };
+  const set = (c, v) => { if (c.dataset.b != null) { oddOf(c)[c.dataset.k] = v; return paint(c); } settle(c.dataset.r, c.dataset.i); const g = sec().grid[c.dataset.r]; if (g[c.dataset.i] === v) return; if (!g[c.dataset.i] !== !v) teach(c.dataset.r, +c.dataset.i, v); g[c.dataset.i] = v; paint(c); };
   const done = () => { sec().edited = true; buttons(); keep(); };
   let g = null; const LOUD = E.LEVEL;
   const bubble = (c, v) => { const b = $('bub'), r = c.getBoundingClientRect(); b.textContent = v < 75 ? 'Soft' : v < 108 ? 'Normal' : 'Loud'; b.classList.add('on'); b.style.transform = `translate(${clamp(r.left + r.width / 2 - b.offsetWidth / 2, 8, innerWidth - b.offsetWidth - 8)}px,${Math.max(8, r.top - 52)}px)`; };
   $('view').onpointerdown = e => {
     const c = e.target.closest('.cell'); if (!c || g || e.button) return; c.focus({ preventScroll: true }); $('track').classList.remove('pop'); touched = performance.now(); $('view').setPointerCapture(e.pointerId); mark(); ready();
-    const had = sec().grid[c.dataset.r][c.dataset.i]; g = { c, had, id: e.pointerId, y: e.clientY, erase: !!had, moved: false }; if (!had) { set(c, LOUD[c.dataset.r]); buzz(6); if (!playing) hit(c.dataset.r, LOUD[c.dataset.r]); }
+    const had = valueOf(c); g = { c, had, id: e.pointerId, y: e.clientY, erase: !!had, moved: false }; if (!had) { set(c, LOUD[c.dataset.r]); buzz(6); if (!playing) hit(c.dataset.r, LOUD[c.dataset.r]); }
     // hold a step, then slide up or down for loudness
-    g.t = setTimeout(() => { if (!g || g.moved) return; g.loud = sec().grid[c.dataset.r][c.dataset.i]; g.v0 = g.loud; c.classList.add('hold'); buzz(14); bubble(c, g.loud); }, 300);
+    g.t = setTimeout(() => { if (!g || g.moved) return; g.loud = valueOf(c); g.v0 = g.loud; c.classList.add('hold'); buzz(14); bubble(c, g.loud); }, 300);
   };
   $('view').onpointermove = e => {
     if (!g || e.pointerId !== g.id) return; if (g.loud) { const v = Math.round(clamp(g.v0 + (g.y - e.clientY) * .9, 45, 124)); if (v !== g.loud) { g.loud = v; set(g.c, v); bubble(g.c, v); } return; }
     // draws along one drum's row
-    const row = cells[g.c.dataset.r], x = e.clientX, q = row.find(c => { const r = c.getBoundingClientRect(); return x >= r.left - 2 && x <= r.right + 2; }); if (!q || (q === g.c && !g.moved)) return;
-    if (!g.moved) { g.moved = true; clearTimeout(g.t); if (g.erase) set(g.c, 0); } if (q !== g.last) { g.last = q; set(q, g.erase ? 0 : sec().grid[q.dataset.r][q.dataset.i] || LOUD[q.dataset.r]); buzz(4); }
+    const row = rowOf(g.c.dataset.r), x = e.clientX, q = row.find(c => { const r = c.getBoundingClientRect(); return x >= r.left - 2 && x <= r.right + 2; }); if (!q || (q === g.c && !g.moved)) return;
+    if (!g.moved) { g.moved = true; clearTimeout(g.t); if (g.erase) set(g.c, 0); } if (q !== g.last) { g.last = q; set(q, g.erase ? 0 : valueOf(q) || LOUD[q.dataset.r]); buzz(4); }
   };
   const up = e => { if (!g || e.pointerId !== g.id) return; clearTimeout(g.t); touched = performance.now(); if (g.loud) { g.c.classList.remove('hold'); $('bub').classList.remove('on'); if (!playing) hit(g.c.dataset.r, g.loud); } else if (g.erase && !g.moved && e.type === 'pointerup') set(g.c, 0); g = null; done(); };
   $('view').onpointerup = up; $('view').onpointercancel = up;
-  $('view').oncontextmenu = e => { e.preventDefault(); const c = e.target.closest('.cell'); if (c && !g && sec().grid[c.dataset.r][c.dataset.i]) { mark(); set(c, 0); done(); } };
-  let spun = 0; $('view').addEventListener('wheel', e => { const c = e.target.closest('.cell'), v = c && sec().grid[c.dataset.r][c.dataset.i]; if (!v || g) return; e.preventDefault(); $('track').classList.remove('pop'); if (performance.now() - spun > 700) mark(); spun = performance.now(); const n = clamp(v - Math.sign(e.deltaY) * 6, 45, 124); set(c, n); bubble(c, n); clearTimeout(g0); g0 = setTimeout(() => $('bub').classList.remove('on'), 700); done(); }, { passive: false }); let g0;
-  const flip = c => { mark(); const v = sec().grid[c.dataset.r][c.dataset.i]; set(c, v ? 0 : LOUD[c.dataset.r]); done(); };
+  $('view').oncontextmenu = e => { e.preventDefault(); const c = e.target.closest('.cell'); if (c && !g && valueOf(c)) { e.gone = true; mark(); set(c, 0); done(); } };
+  let spun = 0; $('view').addEventListener('wheel', e => { const c = e.target.closest('.cell'), v = c && valueOf(c); if (!v || g) return; e.preventDefault(); $('track').classList.remove('pop'); if (performance.now() - spun > 700) mark(); spun = performance.now(); const n = clamp(v - Math.sign(e.deltaY) * 6, 45, 124); set(c, n); bubble(c, n); clearTimeout(g0); g0 = setTimeout(() => $('bub').classList.remove('on'), 700); done(); }, { passive: false }); let g0;
+  const flip = c => { mark(); const v = valueOf(c); set(c, v ? 0 : LOUD[c.dataset.r]); done(); };
   $('view').onclick = e => { const c = e.target.closest('.cell'); if (c && e.detail === 0 && e.pointerType === '') flip(c); };
   $('view').onkeydown = e => {
     const c = e.target.closest('.cell'); if (!c) return; if (e.key === 'Enter') { e.preventDefault(); return flip(c); }
-    if ('+=-'.includes(e.key)) { const v = sec().grid[c.dataset.r][c.dataset.i]; if (v) { mark(); set(c, clamp(v + (e.key === '-' ? -12 : 12), 45, 124)); done(); } return; }
-    const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key]; if (!d) return; e.preventDefault(); const R = rows(), q = cells[R[R.indexOf(c.dataset.r) + d[0]]]?.[+c.dataset.i + d[1]]; if (q) { c.tabIndex = -1; q.tabIndex = 0; const p = Math.floor(q.dataset.i / steps()); if (lead(p) !== lead(page)) turn(p); q.focus({ preventScroll: true }); }
+    if ('+=-'.includes(e.key)) { const v = valueOf(c); if (v) { mark(); set(c, clamp(v + (e.key === '-' ? -12 : 12), 45, 124)); done(); } return; }
+    const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key]; if (!d) return; e.preventDefault(); const R = rows(), here = placeOf(c), mine = rowOf(c.dataset.r), next = R[R.indexOf(c.dataset.r) + d[0]], q = d[1] ? mine[mine.indexOf(c) + d[1]] : next && rowOf(next).filter(o => placeOf(o) <= here + .001).pop(); if (q) { c.tabIndex = -1; q.tabIndex = 0; const p = Math.floor(placeOf(q) / st.meter); if (lead(p) !== lead(page)) turn(p); q.focus({ preventScroll: true }); }
   };
   // Tap a drum to switch it off everywhere: it goes quiet here and is left out of the saved file.
   const off = r => !!(st.mute && st.mute[r]);
@@ -395,7 +400,7 @@
   const takeFrom = i => { const s = sec(), from = clamp(i, 0, Math.max(0, st.bars.length - s.bars)); st.sections[st.tab] = { grid: E.take({ bars: st.bars, steps: steps() }, from, s.bars), bars: s.bars, from, used: s.bars, origin: 'song' }; seat(st.tab); section(); carry(); keep(); };
   const move = d => { mark(); const s = sec(); takeFrom(s.origin === 'song' ? s.from + d : s.from); }; 
   // Another intro, fill, beat or ending from the same song.
-  const swaps = () => st.swaps?.[{ M: 'main', B: 'brk', I: 'intro', E: 'ending', F: 'fill' }[st.tab === 'Fill In BA' ? 'B' : st.tab[0]]] || [], same = (a, b) => a.bars === b.bars && E.ROWS.every(r => a.grid[r].every((v, i) => !v === !(b.grid[r] || [])[i]));
+  const swaps = () => st.swaps?.[{ M: 'main', B: 'brk', I: 'intro', E: 'ending', F: 'fill' }[st.tab === 'Fill In BA' ? 'B' : st.tab[0]]] || [], same = (a, b) => a.bars === b.bars && JSON.stringify(a.odd || {}) === JSON.stringify(b.odd || {}) && E.ROWS.every(r => a.grid[r].every((v, i) => !v === !(b.grid[r] || [])[i]));
   $('swap').onclick = () => { const l = swaps(), s = sec(); if (!l.length) return; let at = l.findIndex(o => same(o, s)); if (at < 0) at = l.findIndex(o => o.from === s.from && o.bars === s.bars); const next = l.slice(at + 1).concat(l.slice(0, at + 1)).find(o => !same(o, s)); again($('swap'), 'turn'); if (!next) return say('This is the only one'); mark(); st.sections[st.tab] = whole({ sections: { a: clone(next) } }).sections.a; seat(st.tab); page = 0; section(); carry(); done(); };
   $('prev').onclick = () => move(-1); $('next').onclick = () => move(1);
   // Tap or drag along the song to take the drums from there.
@@ -413,12 +418,19 @@
   const changeList = r => { changing = r; $('changeS').querySelector('h2').textContent = `Change ${NAMES[r].toLowerCase()} to`; $('changeSet').innerHTML = E.ROWS.filter(q => q !== r && q !== 'kick').map(q => `<button class="pill" data-into="${q}"><i data-icon="${q}"></i><span>${NAMES[q]}</span></button>`).join(''); draw($('changeSet')); const d = $('changeS'); if (!d.open) d.showModal(); };
   function change(r, q) {
     if (!played(r)) return say(`${NAMES[r]} has no hits to change`); if (keyOf(q) == null) return say(`That kit has no ${NAMES[q].toLowerCase()}`);
-    const was = { rows: st.rows, mute: st.mute, level: st.level }; if (!played(q) && level(q) !== level(r)) st.level = { ...st.level, [q]: level(r) }; markAll(); for (const k in st.sections) { const s = st.sections[k]; if (!s.grid[r].some(Boolean)) continue; touch(k); s.grid[q] = s.grid[q].map((v, i) => Math.max(v, s.grid[r][i])); s.grid[r] = s.grid[r].map(() => 0); if (s.doubt) { delete s.doubt[r]; delete s.doubt[q]; } s.edited = true; }
+    const was = { rows: st.rows, mute: st.mute, level: st.level }; if (!played(q) && level(q) !== level(r)) st.level = { ...st.level, [q]: level(r) }; markAll(); for (const k in st.sections) { const s = st.sections[k]; if (!has(s, r)) continue; touch(k); for (const b of new Set([...Object.keys(s.odd?.[r] || {}), ...Object.keys(s.odd?.[q] || {})])) { const n = (s.odd[r]?.[b] || s.odd[q]?.[b]).length; for (const o of [r, q]) if (s.odd?.[o]?.[b]?.length !== n) E.turn(s, o, +b, n, st.sub); const x = s.odd[r]?.[b] || [], y = s.odd[q]?.[b] || []; beatOf(s, q, +b, Array.from({ length: n }, (_, i) => Math.max(x[i] || 0, y[i] || 0))); } if (s.odd) delete s.odd[r]; s.grid[q] = s.grid[q].map((v, i) => Math.max(v, s.grid[r][i])); s.grid[r] = s.grid[r].map(() => 0); if (s.doubt) { delete s.doubt[r]; delete s.doubt[q]; } s.edited = true; }
     st.rows = [...(st.rows || []).filter(o => o !== r && o !== q), ...(EXTRA.includes(q) ? [q] : [])]; if (off(q)) st.mute = { ...st.mute, [q]: false };
     $('changeS').close(); ready(); section(false); voices(); if (!playing) hit(q, 110); done(); const mine = undo[undo.length - 1]; say(`${NAMES[r]} is now ${NAMES[q].toLowerCase()}`, 'Undo', () => { if (undo[undo.length - 1] !== mine) return say('Use undo to go back step by step'); Object.assign(st, was); for (const k in was) if (was[k] === undefined) delete st[k]; swap(undo, redo); voices(); });
   }
   $('changeSet').onclick = e => { const b = e.target.closest('[data-into]'); if (b) change(changing, b.dataset.into); };
   $('otherSound').onclick = () => { const r = changing; $('changeS').close(); $('toSounds').click(); document.querySelector(`#sounds [data-play="${r}"]`)?.click(); };
+  // Puts one drum's hits from another section here. A longer section repeats the pattern; a shorter one takes its start.
+  function lay(s, r, from) {
+    s.grid[r] = Array.from({ length: s.bars * steps() }, (_, i) => from.grid[r][i % from.grid[r].length]); if (s.odd) delete s.odd[r];
+    for (const b in from.odd?.[r] || {}) for (let at = +b; at < s.bars * st.meter; at += from.grid[r].length / st.sub) beatOf(s, r, at, from.odd[r][b]);
+    if (s.odd && !Object.keys(s.odd).length) delete s.odd;
+  }
+  const beatOf = (s, r, at, l) => { s.grid[r].fill(0, at * st.sub, (at + 1) * st.sub); if (l.length === st.sub) l.forEach((v, k) => { s.grid[r][at * st.sub + k] = v; }); else ((s.odd = s.odd || {})[r] = s.odd[r] || {})[at] = [...l]; };
   // Copies one drum, or all of them, from this section into any others. What was there before is replaced.
   let copying = null, into = new Set();
   const SETS = [['Mains', /^Main/], ['Fills', /^Fill In (AA|BB|CC|DD)/], ['All', /./]], copyable = () => KEYS.filter(k => k !== st.tab && st.sections[k]);
@@ -434,15 +446,17 @@
   $('copyTo').onclick = e => { const b = e.target.closest('[data-part-to]'); if (b) { const k = b.dataset.partTo; into.has(k) ? into.delete(k) : into.add(k); copyShow(); } };
   $('copySets').onclick = e => { const b = e.target.closest('[data-set]'); if (!b) return; const l = copyable().filter(k => SETS[b.dataset.set][1].test(k)), full = l.every(k => into.has(k)); for (const k of l) full ? into.delete(k) : into.add(k); copyShow(); };
   $('copyGo').onclick = () => {
-    const from = sec().grid, l = copying.one ? [copying.r] : E.ROWS, n = into.size, only = [...into][0]; markAll();
-    // A longer section repeats the pattern; a shorter one takes its start.
-    for (const k of into) { const s = st.sections[k], len = s.bars * steps(); for (const r of l) { s.grid[r] = Array.from({ length: len }, (_, i) => from[r][i % from[r].length]); if (s.doubt) delete s.doubt[r]; } s.edited = true; touch(k); }
+    const from = sec(), l = copying.one ? [copying.r] : E.ROWS, n = into.size, only = [...into][0]; markAll();
+    for (const k of into) { const s = st.sections[k]; for (const r of l) { lay(s, r, from); if (s.doubt) delete s.doubt[r]; } s.edited = true; touch(k); }
     $('copyS').close(); done(); voices(); const mine = undo[undo.length - 1]; say(`${copying.one ? NAMES[copying.r] : 'All drums'} copied to ${n > 1 ? n + ' parts' : TABS[only]}`, 'Undo', () => undo[undo.length - 1] === mine ? swap(undo, redo) : say('Use undo to go back step by step'));
   };
+  // Switches one beat of one drum, or all of its beats here, between straight and triplet.
+  addEventListener('beatly-feel', e => { const { r, b, n } = e.detail, s = sec(); mark(); for (const q of b === 'part' ? E.ROWS.filter(q => has(s, q)) : [r]) for (const at of typeof b === 'number' ? [b] : Array.from({ length: s.bars * st.meter }, (_, i) => i)) E.turn(s, q, at, n, st.sub); section(false); done(); });
+  $('view').addEventListener('contextmenu', e => { const c = e.target.closest('.cell'); if (!c || e.gone || !E.turn || st.sub > 4) return; e.feel = { r: c.dataset.r, b: Math.floor(placeOf(c) + .001), n: c.dataset.b == null ? st.sub : oddOf(c).length }; });
   addEventListener('beatly-drum', e => { const { what, r } = e.detail; if (!st) return; if (what === 'change') changeList(r); if (what === 'copy') copyList(r); if (what === 'sound') { changing = r; $('otherSound').click(); } });
-  $('copy').onclick = () => { clip = clone(sec().grid); buttons(); $('moreS').close(); say(TABS[st.tab] + ' copied'); };
-  $('paste').onclick = () => { mark(); const s = sec(), n = s.bars * steps(); for (const r of E.ROWS) s.grid[r] = Array.from({ length: n }, (_, i) => clip[r][i % clip[r].length]); $('moreS').close(); section(); done(); };
-  $('clear').onclick = () => { mark(); sec().grid = E.blank(sec().bars * steps()); all('.cell').forEach(paint); done(); $('moreS').close(); say(TABS[st.tab] + ' cleared', 'Undo', () => swap(undo, redo)); };
+  $('copy').onclick = () => { clip = clone({ grid: sec().grid, bars: sec().bars, odd: sec().odd }); buttons(); $('moreS').close(); say(TABS[st.tab] + ' copied'); };
+  $('paste').onclick = () => { mark(); for (const r of E.ROWS) lay(sec(), r, clip); $('moreS').close(); section(); done(); };
+  $('clear').onclick = () => { mark(); sec().grid = E.blank(sec().bars * steps()); if (sec().odd) { delete sec().odd; section(false); } else all('.cell').forEach(paint); done(); $('moreS').close(); say(TABS[st.tab] + ' cleared', 'Undo', () => swap(undo, redo)); };
   $('choose').onclick = $('again').onclick = $('add').onclick = pickFile; $('open').onclick = library; $('file').onchange = e => { openAll([...e.target.files]); e.target.value = ''; };
   $('demo').onclick = () => { ready(); st = example(); view('edit'); render(); start(); };
   for (const t of ['dragover', 'dragleave', 'drop']) addEventListener(t, e => { e.preventDefault(); document.body.classList.toggle('drag', t === 'dragover'); if (t === 'drop') openAll([...e.dataTransfer.files]); });
@@ -458,7 +472,7 @@
   const DANDIA = [36, 'Dandia', 370];
   const kitName = n => (k => (Y.ALL.find(q => q[1] === k) || ['Kit ' + (k + 1)])[0])(Y.kitOf(n, st)), picks = r => { const l = Y.choices(r, kitFor(r)); return r !== 'rim' || st.style || Y.isPerc(st.kit) ? l : kitFor(r) === DANDIA[2] ? [...Y.choices(r, st.kit).map(k => [...k, st.kit]), DANDIA] : [...l, DANDIA]; }, pickName = r => (picks(r).find(k => k[0] === keyOf(r)) || ['', (Y.every(kitFor(r)).find(k => k[0] === keyOf(r)) || [])[1] || 'Key ' + keyOf(r)])[1];
   function voices() {
-    $('kit').textContent = Y.kitOf(1, st) === Y.kitOf(2, st) ? kitName(1) : 'Mixed'; $('kitA').textContent = kitName(1); $('kitB').textContent = kitName(2); $('matched').hidden = !st.match || st.kit === st.match.kit && Y.kitOf(2, st) === st.match.kit && E.ROWS.every(r => keyOf(r) === Y.noteOf(r, st.match.notes)); const used = E.ROWS.slice().reverse().filter(r => Object.values(st.sections).some(s => s.grid[r].some(Boolean)));
+    $('kit').textContent = Y.kitOf(1, st) === Y.kitOf(2, st) ? kitName(1) : 'Mixed'; $('kitA').textContent = kitName(1); $('kitB').textContent = kitName(2); $('matched').hidden = !st.match || st.kit === st.match.kit && Y.kitOf(2, st) === st.match.kit && E.ROWS.every(r => keyOf(r) === Y.noteOf(r, st.match.notes)); const used = E.ROWS.slice().reverse().filter(played);
     if ($('sounds').dataset.rows !== used.join()) { $('sounds').dataset.rows = used.join(); $('sounds').innerHTML = used.map(r => `<div class="opt" data-row="${r}"><i data-icon="${r}"></i><span>${NAMES[r]}</span><button class="part" data-part="${r}"></button><div class="step"><button class="round" data-pick="${r}" data-d="-1" aria-label="${NAMES[r]}: sound before"><i data-icon="Back"></i></button><button class="now" data-play="${r}" aria-label="${NAMES[r]}: every sound"></button><button class="round" data-pick="${r}" data-d="1" aria-label="${NAMES[r]}: next sound"><i data-icon="Next"></i></button></div></div>`).join(''); draw($('sounds')); }
     all('[data-play]').forEach(b => { b.textContent = pickName(b.dataset.play); }); parts(); shelf();
   }
@@ -532,7 +546,7 @@
   const saver = hosted ? Promise.resolve(window.claude.use('downloads')).catch(() => null) : null;
   const nameOf = st => Y.plain(st.name, 24).replace(/^\.+/, '') || 'BeatLy';
   async function bytes(st) {
-    const sections = Object.fromEntries(Object.entries(st.sections).map(([k, s]) => [k, { bars: s.bars, land: s.land, grid: Object.fromEntries(E.ROWS.filter(r => !(st.mute && st.mute[r])).map(r => [r, Array.from(s.grid[r], v => loud(r, v))])) }]));
+    const sections = Object.fromEntries(Object.entries(st.sections).map(([k, s]) => [k, { bars: s.bars, land: s.land, grid: Object.fromEntries(E.ROWS.filter(r => !(st.mute && st.mute[r])).map(r => [r, Array.from(s.grid[r], v => loud(r, v))])), ...(s.odd ? { odd: Object.fromEntries(Object.entries(s.odd).filter(([r]) => !off(r)).map(([r, l]) => [r, Object.fromEntries(Object.entries(l).map(([b, q]) => [b, q.map(v => loud(r, v))]))])) } : {}) }]));
     if (!st.style) return Y.write({ name: nameOf(st), bpm: st.bpm, meter: st.meter, unit: st.unit, sub: st.sub, swing: st.swing, kit: st.kit, kit2: st.kit2, kit3: st.kit3, volume: volume(st), part: st.part, sounds: st.sounds, sections });
     const f = (await db.get('files', st.id))?.file; if (!f) throw Error('the original style is gone'); return BeatOpen.patch(await f.arrayBuffer(), { ...st, sections }, st.mute || st.moved || st.level ? Object.keys(sections) : st.changed || []);
   }

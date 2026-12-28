@@ -62,6 +62,7 @@
     if (e.target.matches?.('input')) return; e.preventDefault(); const at = q => e.target.closest?.(q); let b;
     if (b = at('.song:not(.wait)')) { const [use, gone] = b.querySelectorAll('button'); return pop([act(b.matches('.groove') ? 'Use here' : 'Open', '', () => use.click()), act('Remove', '', () => gone.click())], e.clientX, e.clientY); }
     if ((b = at('#tabs button')) && !b.disabled) { b.click(); return pop([act('Copy to…', '', () => ask('copy')), gap, press('Copy', ctrl('C'), 'copy'), press('Paste', ctrl('V'), 'paste'), press('Clear', 'Del', 'clear'), gap, press('Another from this song', 'X', 'swap'), press('Keep this beat', '', 'star')], e.clientX, e.clientY); }
+    if (e.feel) { const { r, b, n } = e.feel, turn = (at, n) => dispatchEvent(new CustomEvent('beatly-feel', { detail: { r, b: at, n } })); return pop([act('Straight beat', '', () => turn(b, 4), () => n === 4), act('Triplet beat', '', () => turn(b, 3), () => n === 3), act('Fast triplets', '', () => turn(b, 6), () => n === 6), gap, act('Whole row straight', '', () => turn(null, 4)), act('Whole row triplet', '', () => turn(null, 3)), gap, act('Whole part straight', '', () => turn('part', 4)), act('Whole part triplet', '', () => turn('part', 3))], e.clientX, e.clientY); }
     if (b = at('.lane')) return lane(b, e.clientX, e.clientY);
   });
 

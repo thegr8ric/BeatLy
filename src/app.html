@@ -137,10 +137,10 @@ body:not([data-view=edit]) #doc{display:none}
 #track{position:relative;display:flex;height:100%;counter-reset:bar;transition:transform .28s var(--out)}
 .barp{flex:0 0 100%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);counter-reset:beat;counter-increment:bar;border-right:1px solid var(--bar)}
 .two .barp{flex-basis:50%}.two #track.single .barp{flex-basis:100%}#edit:has(.two) #pages:not(.many),#pages.one{display:none}
-.beat{grid-auto-flow:column;grid-template-columns:repeat(var(--sub,4),minmax(0,1fr));counter-increment:beat;border-left:1px solid var(--beat)}.beat:first-child{border-left:0}
+.beat{grid-auto-flow:column;grid-template-columns:repeat(12,minmax(0,1fr));counter-increment:beat;border-left:1px solid var(--beat)}.beat:first-child{border-left:0}
 .beat::before{content:counter(bar) "." counter(beat);grid-row:1;grid-column:1/-1;padding-left:5px;font-size:11px;line-height:21px;color:var(--faint);background:var(--panel);border-bottom:1px solid var(--beat);font-variant-numeric:tabular-nums}.beat:first-child::before{content:counter(bar);color:var(--ink);font-weight:600}
 .cell{position:relative;border-radius:0;border-right:1px solid var(--step);border-bottom:1px solid var(--step);transition:none}.beat:nth-child(even) .cell{background:var(--shade)}
-.cell:hover{background:var(--hover)!important}
+.cell.odd{box-shadow:inset 0 -2px var(--n)}.cell:hover{background:var(--hover)!important}
 .cell::before{content:"";position:absolute;inset:2px 1px 1px;border-radius:4px;background:var(--n);clip-path:inset(var(--c,100%) 0 0 0 round 4px);transition:clip-path .16s var(--out)}
 :is(.cell,.lane){--n:var(--perc)}:is([data-r=kick],[data-row=kick]){--n:var(--kick)}:is([data-r=snare],[data-r=rim],[data-r=clap],[data-row=snare],[data-row=rim],[data-row=clap]){--n:var(--snare)}:is([data-r=hat],[data-r=open],[data-r=ride],[data-r=crash],[data-row=hat],[data-row=open],[data-row=ride],[data-row=crash]){--n:var(--hats)}:is([data-r=tomh],[data-r=toml],[data-row=tomh],[data-row=toml]){--n:var(--toms)}
 #track.pop .cell.h::before{animation:pop .2s calc(var(--x)*5ms) var(--out) backwards}.cell.hit::before{animation:flash .3s ease-out}
