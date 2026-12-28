@@ -39,6 +39,7 @@ Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the 
 - **Copy to.** The arrow beside a drum copies it to any other parts, or all of them. Right-click a section to copy all its drums.
 - **Change a drum.** The same arrow turns it into another, such as a conga into chimes, in every section. Its hits stay the same.
 - **Fills.** Rolls come from the song. When it has none that work, BeatLy makes one in its style. Every roll ends in a cymbal on the next one.
+- **One drum's volume.** The slider beside each drum makes it softer or louder in every section, in playback and in the style. Double-click it for 100%.
 - **Volume.** Sets how loud the drums sit on the keyboard. Open a style made for your keyboard and press Match to copy its level.
 - **Open a style.** A `.sty` opens too. Change its drums and save: everything else in the file stays as it was.
 - **Several songs.** Open many at once, then Save all.
