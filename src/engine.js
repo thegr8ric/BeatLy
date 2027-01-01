@@ -1237,7 +1237,7 @@
     // Every other fill in the song, rolled out the same way, for the swap button.
     return { sections: out, rolls: p.fg.slice(0, 8).map(f => real(f, (M.slice(1).find(m => triple(m.grid) === triple(f.grid)) || M[1]).grid, steps, 1)) };
   }
-  const MOST = 8; // bars in the longest intro or ending
+  const MOST = 8; // bars in the longest intro, main part or ending
   // Puts bars from any parts in a row, each given as [part, bar], and keeps the beats that have a feel of their own.
   function chain(list, sub, meter) {
     const steps = sub * meter, grid = blank(steps * list.length), odd = {};
@@ -1269,6 +1269,21 @@
     for (const r in doubt || {}) { const l = doubt[r].map(i => i + d * steps).filter(i => i >= 0); if (l.length) out.doubt[r] = l; }
     if (!ending) { if (d > 0 && list[0][0] !== s) for (const r of HANDSET) { out.grid[r].fill(0, 0, steps); for (let q = 0; q < meter; q++) if (out.odd && out.odd[r]) delete out.odd[r][q]; } const at = d * steps, v = grid.chime[0]; if (v) { if (d > 0) out.grid.chime[at] = 0; out.grid.chime[0] = v; } } // the chimes open the intro, wherever it starts
     return out;
+  }
+  /* A main part goes round and round, so it grows and shrinks at its end. A new bar is the next one of the song when the same
+     beat goes on there, with whatever the drummer varies in it. If not, the pattern goes on. */
+  function lengthen(s, d, song, sub, meter) {
+    const steps = sub * meter, n = s.bars, all = Array.from({ length: n }, (_, b) => [s, b]), { doubt, odd, grid, bars, before, ...rest } = s; if (d < 0 && n < 2) return s; let list = all.slice(0, -1);
+    if (d > 0) {
+      const at = n - (n >= 4 ? 4 : n >= 2 ? 2 : 1), due = chain([[s, at]], sub, meter); let next = due;
+      if (s.origin === 'song' && song.bars[s.from + n]) {
+        const own = { ...piece({ bars: song.bars, steps }, s.from + n, 1), bars: 1 }, on = (m, r, q) => m.grid[r][q] > 60 || !!(m.odd && m.odd[r] && m.odd[r][q / sub | 0]?.[0] && q % sub === 0); let both = 0, any = 0; for (const r of ['kick', 'snare', 'clap', 'rim']) for (let q = 0; q < steps; q++) { const a = on(due, r, q), b = on(own, r, q); both += a && b; any += a || b; }
+        // the crash of a new part doesn't belong in a loop, and the congas keep their own pattern
+        if (any && both >= any * .7) { silence(own, ['crash', ...HANDSET]); for (const r of HANDSET) { own.grid[r] = due.grid[r]; if (due.odd && due.odd[r]) (own.odd = own.odd || {})[r] = due.odd[r]; } next = own; }
+      }
+      list = [...all, [next, 0]];
+    }
+    const out = { ...rest, ...chain(list, sub, meter), doubt: {}, edited: true }; for (const r in doubt || {}) { const l = doubt[r].filter(i => i < out.bars * steps); if (l.length) out.doubt[r] = l; } return out;
   }
   /* The conga player plays on while the drummer rolls. They leave out the break and the last hit, and are in an opening or a
      close only if the song has them there. */
@@ -1306,6 +1321,6 @@
     for (const r in s.doubt || {}) { const l = s.doubt[r].filter(i => i % sub === 0 || sub === n).map(i => i / sub * n); if (l.length) out.doubt[r] = l; } return out;
   }
 
-  root.BeatEngine = { MOST, ends, stretch, notes: hitsOf, turn: turnBeat, recast, VIEW, views, look, turns, airy, footing, husk, single, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, piece, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
+  root.BeatEngine = { MOST, ends, stretch, lengthen, notes: hitsOf, turn: turnBeat, recast, VIEW, views, look, turns, airy, footing, husk, single, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, piece, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
 if (typeof module !== 'undefined') module.exports = globalThis.BeatEngine;
