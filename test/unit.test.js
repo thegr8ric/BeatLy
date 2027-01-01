@@ -116,7 +116,7 @@ test('any drum can play any sound of any kit, and keeps its hits', () => {
   for (const [, kit] of Y.ALL) assert.ok(Y.every(kit).length > 15, kit + ' has sounds');
 });
 test('slow songs open with one long chime sweep, and the congas stay out of the intro', () => {
-  const S = E.listen(song(), {}).S, slow = E.arrange(S, { bpm: 60 }); for (const k in slow.sections) if (k !== 'Intro A') assert.ok(!slow.sections[k].grid.chime.some(Boolean), k); assert.ok(slow.sections['Intro A'].grid.chime.filter(Boolean).length <= 1);
+  const S = E.listen(song(), {}).S, slow = E.arrange(S, { bpm: 60 }); for (const k in slow.sections) if (!/^Intro/.test(k)) assert.ok(!slow.sections[k].grid.chime.some(Boolean), k); for (const k of ['Intro A', 'Intro B', 'Intro C']) assert.ok(slow.sections[k].grid.chime.filter(Boolean).length <= 1, k);
   assert.equal(Y.ringing(100), 1); assert.ok(Y.ringing(55) > Y.ringing(65)); for (const k in s.sections) assert.ok(!s.sections[k].grid.chime.some(Boolean));
 });
 test('a drum from a third kit gets its own part, the kick stays on Rhythm 2, and the file opens again', () => {
@@ -147,6 +147,13 @@ test("the song's own intro is told from the drummer's: only the lead-in goes int
   // eight seconds of slow chords, then four bars of hats alone, then the beat
   for (let i = 0; i < sr * 8; i++) x[i] = .1 * Math.sin(2 * Math.PI * 220 * i / sr) * Math.sin(Math.PI * (i / sr % 2.7) / 2.7); for (let e = 0; e < 32; e++) { let last = 0; for (let i = 0; i < sr * .05; i++) { const n = rnd(), h = n - last; last = n; x[Math.round((8.5 + e * .25) * sr) + i] += h * .16 * Math.exp(-i / sr * 80); } } for (let i = 0; i < one.length; i++) x[sr * 16 + i] += one[i];
   const { song: q } = E.listen(x, {}), at = i => q.bars[i].t0; assert.ok(Math.abs(at(q.parts.g0) - 16.5) < 1.2, 'beat ' + at(q.parts.g0)); assert.ok(Math.abs(at(q.parts.start) - 8.5) < 2.2, 'lead-in ' + at(q.parts.start)); assert.ok(q.parts.intro && at(q.parts.intro.from) > 7);
+});
+test("the song's own intro and ending go into the style whole, up to eight bars", () => {
+  // twelve bars of hats, the beat, four bars of something else, and one last hit
+  const plan = [[12, 'hat'], [24, 'beat'], [4, 'out'], [1, 'hit']], sr = E.SR, x = new Float32Array(sr * 85), add = (t, len, f) => { const s = Math.round(t * sr); for (let i = 0; i < len * sr; i++) x[s + i] += f(i / sr); }; let seed = 1, b = 0; const rnd = () => { seed = seed * 16807 % 2147483647; return seed / 1073741824 - 1; };
+  const kick = t => add(t, .25, u => .8 * Math.sin(2 * Math.PI * (50 * u + 2.5 * (1 - Math.exp(-u * 40)))) * Math.exp(-u * 14)), snare = t => add(t, .2, u => (rnd() * .4 + .3 * Math.sin(2 * Math.PI * 190 * u)) * Math.exp(-u * 20)), ON = { hat: [[], []], beat: [[0, 8], [4, 12]], out: [[0, 3, 6, 10, 14], [4, 7, 12, 15]], hit: [[0], [0]] };
+  for (const [n, kind] of plan) for (let k = 0; k < n; k++, b++) { const at = s => .5 + b * 2 + s * .125; if (kind !== 'hit') for (let s = 0; s < 16; s += 2) { let last = 0; add(at(s), .05, u => { const n = rnd(), h = n - last; last = n; return h * .14 * Math.exp(-u * 80); }); } ON[kind][0].forEach(s => kick(at(s))); ON[kind][1].forEach(s => snare(at(s))); }
+  const { sections: q } = E.listen(x, {}).song, { bars, origin, from } = q['Intro A']; assert.deepEqual({ bars, origin, from }, { bars: 8, origin: 'song', from: 4 }); assert.deepEqual([q['Ending A'].bars, q['Ending A'].origin, q['Ending A'].from], [5, 'song', 36]); assert.ok([0, 3, 6, 10, 14].every(i => q['Ending A'].grid.kick[i]));
 });
 test('Main A plays the snare when the song does, and a part without a kick borrows the right one', () => {
   const make = (o, sure) => { const g = E.blank(32), soft = E.blank(16); for (const r in o) for (const i of o[r]) { g[r][i] = E.LEVEL[r]; soft[r][i % 16] = sure; } return [g, soft]; }, A = { snare: [4, 12, 20, 28], hat: [0, 4, 8, 12, 16, 20, 24, 28] }, B = { kick: [0, 7, 8, 16, 26], snare: [4, 12, 20, 28], hat: [0, 4, 8, 12, 16, 20, 24, 28] };
@@ -249,4 +256,27 @@ test('listens to rolls a second time without touching the main parts', () => {
   const S = Object.assign(E.hear(E.spectrum(x)), { foot: E.footing(x) }), after = E.arrange(S, {}), was = E.CH.rolls; E.CH.rolls = 0; let before; try { before = E.arrange(S, {}); } finally { E.CH.rolls = was; }
   for (const n of ['Main A', 'Main B', 'Main C', 'Main D']) assert.deepEqual(after.sections[n].grid, before.sections[n].grid); assert.ok(after.bars.every(b => !b.roll));
   const g = after.sections['Fill In DD'].grid, at = [8, 9, 10, 11, 12, 13, 14, 15].filter(s => g.snare[s] || g.tomh[s] || g.toml[s]); assert.ok(at.length >= 6, 'the roll is there: ' + at);
+});
+
+test('Main B and C have an intro and an ending of their own, up to eight bars long', () => {
+  const S = s.sections, bar = (k, b) => E.ROWS.map(r => S[k].grid[r].slice(b * 16, b * 16 + 16).map(v => v ? 1 : 0).join('')).join(), T = ['snare', 'tomh', 'toml'];
+  for (const [c, n] of [['B', 4], ['C', 8]]) {
+    const i = S['Intro ' + c], e = S['Ending ' + c], f = S['Fill In ' + c + c]; assert.deepEqual([i.bars, e.bars], [n, n]); assert.ok(i.land && !e.land);
+    for (const r of T) { assert.deepEqual(i.grid[r].slice(-16), f.grid[r], r); assert.deepEqual(e.grid[r].slice(-32, -16), f.grid[r], r); } assert.equal(bar('Intro ' + c, n / 2), bar('Main ' + c, 0)); assert.equal(bar('Ending ' + c, 0), bar('Main ' + c, 0));
+    for (const r of E.ROWS) assert.deepEqual(e.grid[r].slice(-16).map((v, q) => v ? q : -1).filter(q => q >= 0), ['kick', 'snare', 'crash'].includes(r) ? [0] : [], r);
+  }
+  for (const k in S) if (/^(Intro|Ending)/.test(k)) assert.ok(S[k].bars <= 8, k);
+});
+test('songs saved before get the missing intros and endings, and nothing else changes', () => {
+  const old = JSON.parse(JSON.stringify(s.sections)); for (const k of ['Intro B', 'Intro C', 'Ending B', 'Ending C']) delete old[k]; const was = JSON.stringify(old); E.ends(old, s.sub, s.meter); assert.deepEqual(Object.keys(old).sort(), Y.ORDER.slice().sort()); for (const k in JSON.parse(was)) assert.deepEqual(old[k], JSON.parse(was)[k], k);
+  const mix = { 'Main B': mixedPart(), 'Fill In BB': { ...E.recast({ grid: E.blank(12), bars: 1 }, 3, 4), land: 1 } }; E.ends(mix, 4, 4); assert.deepEqual(Object.keys(mix['Ending B'].odd.hat), ['1', '5'], 'a beat with a feel of its own keeps it');
+});
+test('an intro or ending grows and shrinks at its start, and the roll and last hit stay', () => {
+  const steps = 16; for (const k of ['Intro A', 'Intro B', 'Intro C', 'Ending A', 'Ending B', 'Ending C']) {
+    const end = k[0] === 'E', main = s.sections['Main ' + k.slice(-1)], fit = (q, d) => E.stretch(q, d, main, s, s.sub, s.meter, end); let q = s.sections[k]; const before = JSON.stringify(q);
+    while (q.bars > 1) { const p = q; q = fit(q, -1); assert.equal(q.bars, p.bars - 1); for (const r of E.ROWS) assert.deepEqual(q.grid[r], p.grid[r].slice(steps), k + ' ' + r); }
+    while (q.bars < 8) { const p = q; q = fit(q, 1); assert.equal(q.bars, p.bars + 1); for (const r of E.ROWS) { assert.equal(q.grid[r].length, q.bars * steps); assert.deepEqual(q.grid[r].slice(steps), p.grid[r], k + ' ' + r); } assert.ok(E.ROWS.some(r => q.grid[r].slice(0, steps).some(Boolean)), k + ' has no empty bar'); if (!end) assert.ok(!['congah', 'congal', 'congam'].some(r => q.grid[r].some(Boolean))); }
+    assert.equal(JSON.stringify(s.sections[k]), before, 'the part itself is left as it is'); const d = Y.write({ name: 'x', bpm: 120, meter: 4, sub: 4, kit: 0, sections: { ...s.sections, [k]: q } }); assert.equal(O.read(d).sections[k].bars, 8); assert.deepEqual(O.read(d).sections[k].grid.snare, q.grid.snare);
+  }
+  const g = E.blank(32); g.chime[0] = 70; g.kick[0] = g.kick[16] = 110; const c = E.stretch({ grid: g, bars: 2, from: 0, origin: 'made', doubt: {} }, 1, s.sections['Main A'], s, 4, 4, false); assert.deepEqual(c.grid.chime.map((v, i) => v ? i : -1).filter(i => i >= 0), [0], 'the chimes still open it');
 });

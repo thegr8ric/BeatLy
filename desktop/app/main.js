@@ -13,7 +13,7 @@ function zoom(how) { if (!win) return; if (how === 'full') return win.setFullScr
 function menu() {
   // The page handles these keys itself, so the menu only shows them. A Mac always handles them here.
   const item = (label, accelerator, name, arg) => ({ label, accelerator, registerAccelerator: false, click: send(name, arg) });
-  const parts = [['Intro', 'Intro A'], ['Main A', 'Main A', '1'], ['Main B', 'Main B', '2'], ['Main C', 'Main C', '3'], ['Main D', 'Main D', '4'], ['Fill A', 'Fill In AA', 'Shift+1'], ['Fill B', 'Fill In BB', 'Shift+2'], ['Fill C', 'Fill In CC', 'Shift+3'], ['Fill D', 'Fill In DD', 'Shift+4'], ['Break', 'Fill In BA'], ['Ending', 'Ending A']];
+  const parts = [['Intro A', 'Intro A'], ['Intro B', 'Intro B'], ['Intro C', 'Intro C'], ['Main A', 'Main A', '1'], ['Main B', 'Main B', '2'], ['Main C', 'Main C', '3'], ['Main D', 'Main D', '4'], ['Fill A', 'Fill In AA', 'Shift+1'], ['Fill B', 'Fill In BB', 'Shift+2'], ['Fill C', 'Fill In CC', 'Shift+3'], ['Fill D', 'Fill In DD', 'Shift+4'], ['Break', 'Fill In BA'], ['Ending A', 'Ending A'], ['Ending B', 'Ending B'], ['Ending C', 'Ending C']];
   const key = (label, accelerator, name, arg) => mac || !accelerator ? { label, click: send(name, arg) } : item(label, accelerator, name, arg);
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(mac ? [{ role: 'appMenu' }] : []),

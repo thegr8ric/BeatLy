@@ -4,7 +4,7 @@ Turns an MP3 or FLAC into a drum style (`.sty`) for Yamaha arranger keyboards. R
 
 ## Use it
 
-1. Open a song. BeatLy finds the tempo and the drums, and fills Intro, Main A to D, the fills, Break and Ending.
+1. Open a song. BeatLy finds the tempo and the drums, and fills Intro A to C, Main A to D, the fills, Break and Ending A to C.
 2. Play it next to the song and fix what's off. Click or drag to draw hits, scroll on a hit for loudness, right-click to remove it or to switch between straight and triplet.
 3. Save the style to a USB stick and open it on the keyboard.
 
@@ -21,11 +21,12 @@ Turns an MP3 or FLAC into a drum style (`.sty`) for Yamaha arranger keyboards. R
 
 The panels on both sides can be hidden or dragged wider. Right-click a song, a section or a drum for more.
 
-Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the other drums on Rhythm 1 (channel 9). Click the 1 or 2 beside a drum to move it. Styles have not been tried on a real keyboard yet.
+Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the other drums on Rhythm 1 (channel 9). Click the 1 or 2 beside a drum to move it. Styles have been tried on a real Yamaha, and the drums sounded right.
 
 ## More
 
 - **Swap (X).** Tries another intro, fill, beat, break or ending from the same song.
+- **Intros and endings.** Main A, B and C each have their own, up to 8 bars long. Intro A and Ending A are the song's own when it has them. B and C are made from the beat and roll of their main part: 4 bars for B, 8 for C. − and + above the drums change the length. In an opened style the file sets the length.
 - **Beats.** 2/4 to 7/4, 5/8, 6/8, 7/8 and 9/8. BeatLy picks one, and you can change it.
 - **Changing tempo.** Songs that speed up, slow down or jump to another tempo are followed. A strip under the song shows where it is slow and where it is fast. The style gets one tempo, the fast one; change it on the keyboard while you play.
 - **Chimes.** Songs slower than 70 open with one sweep of chimes, longer the slower the song.
