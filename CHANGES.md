@@ -2,6 +2,12 @@
 
 The newest version comes first. Its lines become the release notes, and BeatLy shows them under Help, Updates.
 
+## 1.5.0
+- Main A, B and C each have an intro and an ending of their own. Songs you already have get the new ones too, and your edits stay.
+- Intros and endings can have up to 8 bars. Make them longer or shorter with − and + above the drums.
+- Intro A and Ending A take up to 8 bars of the song's own opening and close.
+- Swap no longer gets stuck when a song offers the same part twice.
+
 ## 1.4.2
 - Hears drum rolls as a whole, and picks real rolls first for the fills.
 

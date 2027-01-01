@@ -8,7 +8,7 @@
   // chord. The keyboard's own editor allows drum kits on the rhythm parts only, but plays files made this way. Like every
   // phrase part, it is heard once a chord is held.
   const partOf = (r, own) => (own && own[r]) || (r === 'kick' ? 2 : 1), kitOf = (n, st) => (n === 3 && st.kit3 != null ? st.kit3 : n === 2 && st.kit2 != null ? st.kit2 : st.kit) | 0, CHANNEL = { 1: 8, 2: 9, 3: 15 }, partsOf = st => [1, 2, ...(st.kit3 != null && Object.values(st.part || {}).includes(3) ? [3] : [])], kitFor = (r, st) => kitOf(partOf(r, st.part), st);
-  const ORDER = ['Intro A', 'Main A', 'Main B', 'Main C', 'Main D', 'Fill In AA', 'Fill In BB', 'Fill In CC', 'Fill In DD', 'Fill In BA', 'Ending A'];
+  const ORDER = ['Intro A', 'Intro B', 'Intro C', 'Main A', 'Main B', 'Main C', 'Main D', 'Fill In AA', 'Fill In BB', 'Fill In CC', 'Fill In DD', 'Fill In BA', 'Ending A', 'Ending B', 'Ending C'];
   // The PSR-SX600's drum kits, from its data list: bank 127 and these programs. Kits from 86 up are its own. A keyboard without
   // one plays another kit in its place.
   const KITS = [['Standard', 0], ['Standard 2', 1], ['Real', 91], ['Acoustic', 89], ['Studio', 86], ['Power', 87], ['Power 2', 88], ['Rock live', 90], ['Rock', 16], ['Room', 8], ['Hit', 4], ['Jazz', 32], ['Brush', 40], ['Orchestra', 48], ['Break', 57], ['Electro', 24], ['Analog', 25], ['Dance', 27], ['House', 60], ['Analog T8', 58], ['Analog T9', 59],

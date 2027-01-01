@@ -407,8 +407,8 @@
     if (S.mind && bars.length > 7) { const P2 = both(S, relearn(S, gridOf(beats, sub), { bars, steps, parts: built.parts })), P = led(S, P2), hand = P => S.hands ? { ...S, P0: P, P: withHands(S, P) } : { ...S, P }, Q = hand(P), own = hand(P2), h1 = h = hits(own, beats, sub); /* the second look weighs the third listener itself */ if (CH.dump) CH.dump({ ...views(own, beats, sub, h, steps), sub, h }); const was = hits(Q, beats, sub), better = finer(own, beats, sub, h, steps, was); h = spare(look(Q, beats, sub, was, steps), beats, sub); if (better) spare(better, beats, sub); if (better && S.skin) { const keen = { ...S, lean: S.skin }, P = led(keen, P2), K = { ...Q, lean: S.skin, P: S.hands ? withHands(S, P) : P }, k = look(K, beats, sub, hits(K, beats, sub), steps); for (const r of TOMTOMS) better[r] = k[r]; } if (better) for (const r in h) if (h[r] && r !== 'n' && !(CH.fine || FINE).includes(r)) better[r] = h[r]; bars = gather(h, Q); if (better) collect(better).forEach((b, i) => { bars[i].fine = b; }); const rolled = rollsOf(S, own, beats, sub, h1, steps); if (rolled) for (const b of bars) b.roll = Object.fromEntries(Object.entries(rolled).map(([r, l]) => [r, l.slice(b.at, b.at + steps)])); built = build(bars, steps, sub, meter); for (const b of bars) { if (better) { b.soft = b.fine; delete b.fine; } if (!CH.keeproll) delete b.roll; } }
     // One swing for the whole style: a fill or a part that swings differently from the next sounds like a slip.
     const pace = best.steady ? null : speeds(bars, meter * unit, built.parts.label), bpm = pace ? pace.fast : rate * (unit === 1.5 ? 1.5 : 1), swing = sub === 3 ? 0 : lilt(S, bars, steps);
-    const start = pace ? (pace.list.find(q => q.held) || pace.list[0]).bpm : bpm; if (CH.chimes && Math.min(start, start / unit) < 70 && !halved(bars, sub, steps)) for (const m of new Set([built.sections['Intro A'], ...built.swaps.intro])) chimes(m);
-    const manner = detail(S, gridOf(beats, sub), bars, steps, built); const other = CH.fewfeel && unit === 1 && (!opts.sub || opts.own) && aside(S, beats, bars, built, meter, sub, swing); if (beats.three) apart(built, sub); if (other) other();
+    const start = pace ? (pace.list.find(q => q.held) || pace.list[0]).bpm : bpm; if (CH.chimes && Math.min(start, start / unit) < 70 && !halved(bars, sub, steps)) for (const m of new Set([built.sections['Intro A'], ...built.swaps.intro])) chimes(m); // Intro B and C take theirs from Intro A
+    const manner = detail(S, gridOf(beats, sub), bars, steps, built); const other = CH.fewfeel && unit === 1 && (!opts.sub || opts.own) && aside(S, beats, bars, built, meter, sub, swing); if (beats.three) apart(built, sub); if (other) other(); ends(built.sections, sub, meter);
     return { mixed: !!beats.three, swing, bpm: Math.round(bpm * 100) / 100, tracked: unit === 1.5 ? rate : best.bpm, steady: best.steady, tempos: pace ? pace.list : [{ from: 0, to: bars.length, t0: bars[0].t0, t1: bars[bars.length - 1].t1, bpm, held: true }], mind: S.mind && notes(S, gridOf(beats, sub), bars, steps), sub, meter, unit, time, steps, shift: half, bars, clarity: clear(h, sub), sounds: sounds(S, gridOf(beats, sub), bars, steps), detail: manner, ...built };
   }
   /* How the band really plays it, for the creative drummer: which hits of a part are strong and which are light, where the snare
@@ -800,7 +800,7 @@
       // A roll or a pick-up right before the beat is an intro too, if nothing else is.
       if (!lead && g0 > 0 && !free(g0 - 1) && count(soft[g0 - 1], ['snare', 'tomh', 'toml', 'kick', 'clap']) >= 3) { start = g0 - 1; lead = { from: start, bars: 1 }; }
     }
-    const intro = lead && { from: lead.from + Math.max(0, lead.bars - 4), bars: Math.min(4, lead.bars) };
+    const intro = lead && { from: lead.from + Math.max(0, lead.bars - MOST), bars: Math.min(MOST, lead.bars) };
     /* Many songs open on one thin pattern, tapped on a rim or a shell for bars on end. Any single bar of it looks almost
        empty, but together they say clearly what is played. */
     let own = null; const metal = (list, least = CH.air) => {
@@ -829,6 +829,8 @@
     // The close: a last hit that rings on its own, with the bar that leads into it.
     let close = null; const end = (() => { let e = n - 1; while (e >= 0 && !(soft[e].kick[0] >= .5 || soft[e].crash[0] >= .5 || all[e] >= 3)) e--; return e; })();
     if (end > 0 && all[end] <= Math.max(4, full * .35) && (soft[end].kick[0] >= .5 || soft[end].crash[0] >= .5) && (all[end - 1] >= 3 || all[end - 2] >= 3) && !soft[end].hat.slice(sub * 2).some(v => v >= .5)) close = all[end - 1] >= 3 ? { from: end - 1, bars: 2 } : { from: end - 2, bars: 3 }; // sometimes the band stops for a bar before the last hit
+    // When the song plays one last thing before that hit, and it is short enough for a button, all of it is the ending.
+    let outro = null; if (close) { const k = label[close.from - 1]; let i = close.from; while (i > 0 && (label[i - 1] === k || kind[i - 1])) i--; while (i < close.from && kind[i]) i++; /* the roll into it belongs to what came before */ if (i > Math.max(0, g0) && i < close.from && end - i < MOST) outro = { from: i, bars: end - i + 1 }; }
 
     const calmBar = i => !kind[i] && i !== (close ? end : -1) && !(intro && i < (g0 < 0 ? 0 : g0));
     let picks = groups.map(g => g.m.filter(calmBar).sort((a, b) => a - b)).filter(m => m.length >= 3); if (!picks.length) picks = groups.slice(0, 1).map(g => g.m.slice().sort((a, b) => a - b)); picks = picks.flatMap(m => strands(m, bars, steps)).filter((g, _, l) => g.l.length >= 3 || l.length === 1).sort((a, b) => b.l.length - a.l.length).slice(0, 8);
@@ -899,7 +901,7 @@
     // Everything else the song offers for each kind of part, best first, for swapping with one click.
     const piece = (from, bars) => from >= 0 && from + bars <= n ? cut({ from, bars }) : null, opening = Math.max(0, first), swaps = {
       main: every, fill: fg.concat(kind.map((k, i) => !k && turnsAt(i) ? piece(i, 1) : null).filter(Boolean).slice(0, 4)), brk: order('break').slice(0, 8).map(i => piece(i, 1)).filter(Boolean),
-      intro: [intro && cut(intro), ...[1, 2, 4].map(b => piece(opening, b))].filter(Boolean), ending: [close && cut(close), piece(end - 1, 2), piece(end, 1), piece(end - 3, 4)].filter(Boolean) };
+      intro: [intro && cut(intro), ...[1, 2, 4, MOST].map(b => piece(opening, b))].filter(Boolean), ending: [outro && cut(outro), close && cut(close), piece(end - 1, 2), piece(end, 1), piece(end - 3, 4), piece(end - MOST + 1, MOST)].filter(Boolean) };
     // A kick is kept where the song hits as deep as its other kicks do there, over the part's own stretch of the song.
     if (bars.deep) for (const m of every) {
       const K = m.grid.kick, N = K.length, near = [...soft.keys()].filter(i => label[i] === label[m.from] && !kind[i] && Math.abs(i - m.from) < 48).sort((a, b) => Math.abs(a - m.from - 4) - Math.abs(b - m.from - 4)).slice(0, 24); if (near.length < 6) continue;
@@ -931,7 +933,7 @@
     const player = some && every.filter(m => m.hands).sort((a, b) => b.hands.lift * Math.sqrt(b.hands.bars) * b.hands.same - a.hands.lift * Math.sqrt(a.hands.bars) * a.hands.same)[0];
     for (const m of every) { m.hands = player ? player.hands : null; lay(m.grid, m.hands, 0); }
     const opens = soft.filter((_, i) => label[i] >= 0).slice(0, 16).filter(b => b.three).length, three = feels[0].length && feels[1].length ? opens >= 8 : null;
-    const made = finish({ three, slots: three ? slots : 4 - slots, tap, mains, own: roll(soft), fg, first, intro: cut(intro), ending: cut(close), brk: br == null || !all[br] ? null : cut({ from: br, bars: 1 }) }, bars, steps, sub, meter); swaps.fill = made.rolls; delete made.rolls;
+    const made = finish({ three, slots: three ? slots : 4 - slots, tap, mains, own: roll(soft), fg, first, intro: cut(intro), outro: cut(outro), ending: cut(close), brk: br == null || !all[br] ? null : cut({ from: br, bars: 1 }) }, bars, steps, sub, meter); swaps.fill = made.rolls; delete made.rolls;
     under(made.sections, swaps, player && player.hands, steps);
     return { swaps, parts: { playing: some ? second.playing : null, kind, label: Array.from(label), g0, start, first, intro, close, br: br == null ? -1 : br }, ...made };
   }
@@ -1225,15 +1227,48 @@
     // What comes before the kick gets the kick it leads into: the one of Main A, bar for bar.
     const footless = p.tap && !hitsIn(p.tap.grid, ['kick']); for (const k of ['intro', 'tap', 'brk']) if (p[k]) p = { ...p, [k]: feet(p[k]) };
     let intro = null; const taps = p.tap && (p.tap.hats || hitsIn(p.tap.grid, ['rim']) > 2); /* four bars or more on the rim or the hats are clearest taken together */ if (p.intro && !taps) { const b = busy(p.intro.grid), keep = b.map((c, i) => c >= meter * 1.25 ? i : -1).filter(i => i >= 0), from = keep.length ? keep[0] : -1; if (from >= 0 && keep.length >= (b.length - from) * .6) { const l = []; for (let i = from; i < b.length; i++) l.push(barOf(p.intro.grid, i)); const end = l[l.length - 1]; if (hitsIn(end, ['snare', 'clap', 'tomh', 'toml'], steps - sub * 2) < sub) l[l.length - 1] = roll(1, end).grid; if (l.length === 1) l.unshift(barOf(out['Main A'].grid, 0)); const e = l[l.length - 1]; e.crash = e.crash.slice(); e.crash[steps - 1] = L.crash; intro = { ...p.intro, land: 1, grid: join(...l), bars: l.length, from: p.intro.from + from, doubt: {} }; } }
-    if (!intro && p.tap) intro = { ...p.tap, grid: join(p.tap.grid, p.tap.grid, p.tap.grid, p.tap.grid), bars: 4, doubt: {} }; if (intro && p.tap && footless && intro.used === p.tap.used && kicked.length) for (let s = 0; s < steps * 4; s++) intro.grid.kick[s] = M[0].grid.kick[s % M[0].grid.kick.length];
+    if (!intro && p.tap) { const n = Math.max(4, Math.min(MOST, p.tap.used)); intro = { ...p.tap, grid: join(...new Array(n).fill(p.tap.grid)), bars: n, from: Math.max(0, p.tap.from + 4 - n), doubt: {} }; } if (intro && p.tap && footless && intro.used === p.tap.used && kicked.length) for (let s = 0; s < steps * intro.bars; s++) intro.grid.kick[s] = M[0].grid.kick[s % M[0].grid.kick.length];
     out['Intro A'] = intro || { grid: join(barOf(out['Main A'].grid, 0), (triple(out['Main A'].grid) === triple(out['Fill In CC'].grid) ? out['Fill In CC'] : out['Fill In AA']).grid), bars: 2, land: 1, from: 0, used: 0, origin: 'made' };
     // The last bar is one hit, and a roll leads up to it.
     const upTo = g => { const o = barOf(g, 0); o.crash = blank(steps).crash; return o; };
     const hit = blank(steps); hit.kick[0] = L.kick; hit.crash[0] = L.crash; hit.snare[0] = L.snare;
-    if (p.ending && p.ending.bars > 1 && busy(p.ending.grid)[0] >= meter * 1.5) { const l = Array.from({ length: p.ending.bars }, (_, i) => barOf(p.ending.grid, i)); l[l.length - 2] = upTo(hitsIn(l[l.length - 2], ['snare', 'clap', 'tomh', 'toml'], steps - sub * 2) >= sub ? l[l.length - 2] : roll(1, l[l.length - 2]).grid); l[l.length - 1] = hit; out['Ending A'] = { ...p.ending, grid: join(...l), doubt: {} }; }
+    const last = [p.outro, p.ending].find(q => q && q.bars > 1 && busy(q.grid)[0] >= meter * 1.5); if (last) { const l = Array.from({ length: last.bars }, (_, i) => barOf(last.grid, i)); l[l.length - 2] = upTo(hitsIn(l[l.length - 2], ['snare', 'clap', 'tomh', 'toml'], steps - sub * 2) >= sub ? l[l.length - 2] : roll(1, l[l.length - 2]).grid); l[l.length - 1] = hit; out['Ending A'] = { ...last, grid: join(...l), doubt: {} }; }
     else out['Ending A'] = { grid: join(upTo(out['Fill In DD'].grid), hit), bars: 2, from: out['Fill In DD'].from, used: 0, origin: 'made' };
     // Every other fill in the song, rolled out the same way, for the swap button.
     return { sections: out, rolls: p.fg.slice(0, 8).map(f => real(f, (M.slice(1).find(m => triple(m.grid) === triple(f.grid)) || M[1]).grid, steps, 1)) };
+  }
+  const MOST = 8; // bars in the longest intro or ending
+  // Puts bars from any parts in a row, each given as [part, bar], and keeps the beats that have a feel of their own.
+  function chain(list, sub, meter) {
+    const steps = sub * meter, grid = blank(steps * list.length), odd = {};
+    list.forEach(([m, b], at) => { const from = b % m.bars; for (const r of ROWS) { for (let s = 0; s < steps; s++) grid[r][at * steps + s] = (m.grid[r] || [])[from * steps + s] || 0; for (let q = 0; q < meter; q++) { const l = m.odd && m.odd[r] && m.odd[r][from * meter + q]; if (l) (odd[r] = odd[r] || {})[at * meter + q] = l.slice(); } } });
+    return { grid, bars: list.length, ...(Object.keys(odd).length ? { odd } : {}) };
+  }
+  const silence = (m, rows) => { for (const r of rows) { m.grid[r].fill(0); if (m.odd) delete m.odd[r]; } if (m.odd && !Object.keys(m.odd).length) delete m.odd; return m; };
+  /* Main B and C get an intro and an ending of their own, made from their own beat and roll: four bars for B, eight for C.
+     Intro A and Ending A are the song's. Only what is missing is added, so songs saved before these parts existed get them too. */
+  function ends(sections, sub, meter) {
+    for (const [c, n] of [['B', 4], ['C', MOST]]) {
+      const main = sections['Main ' + c], fill = sections['Fill In ' + c + c]; if (!main || !fill) continue; const made = { from: main.from || 0, used: 0, doubt: {}, origin: 'made' }, row = (k, f) => Array.from({ length: k }, (_, i) => f(i));
+      // It starts light, the whole beat comes in halfway, and the roll leads into the main part.
+      if (!sections['Intro ' + c]) { const light = lighter(main, sub), m = silence(chain([...row(n / 2, i => [light, i]), ...row(n / 2 - 1, i => [main, i]), [fill, fill.bars - 1]], sub, meter), HANDSET), a = sections['Intro A']; if (a && a.grid.chime[0]) m.grid.chime[0] = a.grid.chime[0]; sections['Intro ' + c] = { ...made, ...m, ...(fill.land ? { land: 1 } : {}) }; }
+      // The beat goes on, the roll leads to the last hit, and that hit has the last bar to itself.
+      if (!sections['Ending ' + c]) { const hit = { grid: blank(sub * meter), bars: 1 }; for (const r of ['kick', 'snare', 'crash']) hit.grid[r][0] = LEVEL[r]; const roll = chain([[fill, fill.bars - 1]], sub, meter); if (fill.land) silence(roll, ['crash']); sections['Ending ' + c] = { ...made, ...chain([...row(n - 2, i => [main, i]), [roll, 0], [hit, 0]], sub, meter) }; }
+    }
+    return sections;
+  }
+  /* Makes an intro or ending one bar longer or shorter. That happens at its start, so the roll into the beat, or the last hit,
+     stays where it is. A new bar is the one the song has there; without one, the part's own pattern goes on. */
+  function stretch(s, d, main, song, sub, meter, ending) {
+    const steps = sub * meter, tail = ending ? 2 : 1, all = Array.from({ length: s.bars }, (_, b) => [s, b]), ours = s.origin === 'song', { doubt, odd, grid, bars, before, ...rest } = s; let list = all.slice(1), from = s.from + 1;
+    if (d > 0) {
+      from = s.from - 1; const own = ours && from >= 0 && song.bars[from] ? { ...piece({ bars: song.bars, steps }, from, 1), bars: 1 } : null, full = own && Array.from({ length: steps }, (_, q) => ROWS.some(r => own.grid[r][q])).filter(Boolean).length >= meter * 1.5, body = s.bars - tail;
+      list = [full ? [own, 0] : body >= 2 ? [s, 1] : [main, Math.max(0, main.bars - 1 - Math.max(0, body))], ...all];
+    }
+    if (!list.length) return s; const out = { ...rest, ...chain(list, sub, meter), from: ours ? Math.max(0, from) : s.from, doubt: {}, edited: true }; if (ours && from < 0) out.origin = 'made';
+    for (const r in doubt || {}) { const l = doubt[r].map(i => i + d * steps).filter(i => i >= 0); if (l.length) out.doubt[r] = l; }
+    if (!ending) { if (d > 0 && list[0][0] !== s) for (const r of HANDSET) { out.grid[r].fill(0, 0, steps); for (let q = 0; q < meter; q++) if (out.odd && out.odd[r]) delete out.odd[r][q]; } const at = d * steps, v = grid.chime[0]; if (v) { if (d > 0) out.grid.chime[at] = 0; out.grid.chime[0] = v; } } // the chimes open the intro, wherever it starts
+    return out;
   }
   /* The conga player plays on while the drummer rolls. They leave out the break and the last hit, and are in an opening or a
      close only if the song has them there. */
@@ -1271,6 +1306,6 @@
     for (const r in s.doubt || {}) { const l = s.doubt[r].filter(i => i % sub === 0 || sub === n).map(i => i / sub * n); if (l.length) out.doubt[r] = l; } return out;
   }
 
-  root.BeatEngine = { notes: hitsOf, turn: turnBeat, recast, VIEW, views, look, turns, airy, footing, husk, single, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, piece, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
+  root.BeatEngine = { MOST, ends, stretch, notes: hitsOf, turn: turnBeat, recast, VIEW, views, look, turns, airy, footing, husk, single, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, piece, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
 if (typeof module !== 'undefined') module.exports = globalThis.BeatEngine;
