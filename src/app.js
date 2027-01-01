@@ -13,8 +13,8 @@
     const two = (o, sub = 4) => { const g = E.blank(32); for (const r in o) [...(o[r] + o[r]).slice(0, 32)].forEach((c, i) => { g[r][i] = c === '.' ? 0 : E.LEVEL[r]; }); return g; };
     const main = (g, i) => ({ grid: two(g), bars: 2, from: 0, used: 0, origin: 'example' });
     const mains = [main({ hat: 'x...x...x...x...', kick: 'X.......X.......', snare: '....x.......x...' }), main({ hat: 'x.x.x.x.x.x.x.x.', kick: 'X.....x.X.......', snare: '....X.......X...' }), main({ ride: 'x.x.x.x.x.x.x.x.', kick: 'X.....x.X.x.....', snare: '....X.......X...' }), main({ open: '..x...x...x...x.', hat: 'x...x...x...x...', kick: 'X..x..x.X.x...x.', snare: '....X.......X...' })];
-    const s = E.finish({ mains, fg: [] }, [], 16, 4, 4).sections; E.ends(s, 4, 4); for (const k in s) s[k].origin = 'example';
-    return { v: 1, file: '', dur: 0, name: 'Example beat', bpm: 112, kit: 0, sub: 4, meter: 4, unit: 1, time: '4/4', shift: 0, tracked: 112, clarity: 1, bars: [], sections: s, tab: 'Main B' };
+    const s = E.finish({ mains, fg: [] }, [], 16, 4, 4).sections; E.long(s, { bars: [] }, 4, 4); E.ends(s, 4, 4); for (const k in s) s[k].origin = 'example';
+    return { v: 1, long: 1, file: '', dur: 0, name: 'Example beat', bpm: 112, kit: 0, sub: 4, meter: 4, unit: 1, time: '4/4', shift: 0, tracked: 112, clarity: 1, bars: [], sections: s, tab: 'Main B' };
   }
   const volume = st => { let v = st.volume; if (!v) try { v = +localStorage.getItem('beatly-volume'); } catch { } return v || Y.VOLUME; };
   const steps = () => st.meter * st.sub, sec = () => st.sections[st.tab];
@@ -28,8 +28,9 @@
   })();
   let keepT; const keep = () => { clearTimeout(keepT); keepT = setTimeout(() => { if (st) try { localStorage.setItem('beatly', JSON.stringify(st)); } catch { } if (st && st.id) db.put('songs', { id: st.id, at: Date.now(), st }).then(songs); }, 300); window.claude?.hot?.snapshot(() => st || {}); };
   const good = s => s && s.v === 1 && KEYS.includes(s.tab) && s.sections && s.sections[s.tab] && Array.isArray(s.bars) && !!ended(whole(s));
+  // Songs saved before the main parts had eight bars get them once, after the bars they have.
   // Songs saved before every main part had an intro and an ending of its own get the missing ones. Edits stay, in both versions of the beat.
-  const ended = s => { if (s.style || KEYS.every(k => s.sections[k])) return s; const kept = s.kept && s.kept.of === sum(s.sections); for (const l of [s.sections, s.exact, s.kept?.sections]) if (l) E.ends(l, s.sub, s.meter); if (kept) s.kept.of = sum(s.sections); return s; };
+  const ended = s => { if (s.style || s.long && KEYS.every(k => s.sections[k])) return s; const kept = s.kept && s.kept.of === sum(s.sections); for (const l of [s.sections, s.exact, s.kept?.sections]) if (l) { if (!s.long) E.long(l, l === (s.exact || s.sections) ? s : { bars: [] }, s.sub, s.meter); E.ends(l, s.sub, s.meter); } if (!s.long && s.swaps?.main) s.swaps.main = s.swaps.main.map(m => E.filled(whole({ sections: { m } }).sections.m, s, s.sub, s.meter)); s.long = 1; if (kept) s.kept.of = sum(s.sections); return s; };
   // Songs saved before BeatLy knew every drum get empty rows for the new ones.
   const whole = s => { s.unit = s.unit || 1; s.time = s.time || s.meter + '/4'; for (const l of [s.sections, s.exact, s.kept?.sections]) for (const k in l) for (const q of [l[k], l[k].before?.s]) if (q) for (const r of E.ROWS) q.grid[r] = q.grid[r] || q.grid.kick.map(() => 0); return s; };
   // Percussion only takes up space when this song has it.
@@ -421,7 +422,7 @@
   // Mains, intros and endings can have up to eight bars. In an opened style the file sets the length, and it stays.
   const sized = () => /^(Main|Intro|Ending)/.test(st.tab) && !st.style, size = () => { const n = sec().bars; $('len').hidden = !sized(); $('bars').textContent = n + (n > 1 ? ' bars' : ' bar'); $('fewer').disabled = n < 2; $('longer').disabled = n >= E.MOST; };
   // The exact beat and the creative one get the same length.
-  const resize = d => { const n = sec().bars + d, k = st.tab; if (!sized() || n < 1 || n > E.MOST) return; markAll(); for (const l of [st.sections, st.exact]) if (l?.[k]) { let s = l[k]; while (s.bars !== n) { const way = Math.sign(n - s.bars); s = k[0] === 'M' ? E.lengthen(s, way, st, st.sub, st.meter) : E.stretch(s, way, l['Main ' + k.slice(-1)], st, st.sub, st.meter, k[0] === 'E'); } l[k] = s.lock ? even(s, s.lock) : s; } page = k[0] === 'M' && d > 0 ? n - 1 : 0; section(false); carry(); done(); };
+  const resize = d => { const n = sec().bars + d, k = st.tab; if (!sized() || n < 1 || n > E.MOST) return; markAll(); for (const l of [st.sections, st.exact]) if (l?.[k]) { let s = l[k]; while (s.bars !== n) { const way = Math.sign(n - s.bars); s = k[0] === 'M' ? E.lengthen(s, way, l === (st.exact || st.sections) ? st : { bars: [] }, st.sub, st.meter) : E.stretch(s, way, l['Main ' + k.slice(-1)], st, st.sub, st.meter, k[0] === 'E'); } l[k] = s.lock ? even(s, s.lock) : s; } page = k[0] === 'M' && d > 0 ? n - 1 : 0; section(false); carry(); done(); };
   $('fewer').onclick = () => resize(-1); $('longer').onclick = () => resize(1);
   // Another intro, fill, beat or ending from the same song.
   const swaps = () => st.swaps?.[{ M: 'main', B: 'brk', I: 'intro', E: 'ending', F: 'fill' }[st.tab === 'Fill In BA' ? 'B' : st.tab[0]]] || [], played2 = s => E.ROWS.map(r => Object.entries(s.odd?.[r] || {}).filter(([, l]) => l.some((v, k) => v && k)).join('|')).join(), first = (s, r, i) => s.grid[r]?.[i] || (i % st.sub ? 0 : s.odd?.[r]?.[i / st.sub]?.[0]), same = (a, b) => a.bars === b.bars && played2(a) === played2(b) && E.ROWS.every(r => a.grid[r].every((v, i) => !first(a, r, i) === !first(b, r, i)));
@@ -484,7 +485,7 @@
   const NOTE = { Straight: 4, Triplet: 3 }, feelNow = k => NOTE[feelOf(st.sections[k])] || 0, print = s => JSON.stringify([s.grid, s.odd || {}]), bare = s => { const q = clone(s); delete q.before; return q; };
   const heardPart = k => { const s = (st.exact || st.sections)[k]; return st.id && !st.style && s.origin === 'song' && !s.edited && !st.sections[k].edited; }, before = (k, n) => { const s = (st.exact || st.sections)[k], old = s.before; return old && old.n === n && old.of === print(s) ? old.s : null; };
   // The song heard in one feel throughout, on the same bars. It is worked out once, soon after the song, and kept with it.
-  let alts = {}; const altKey = () => [EAR, st.id, st.tracked, st.time, st.shift].join('|'), altsNow = () => { const key = altKey(); if (alts.key !== key) alts = { key, got: {}, wait: {} }; return alts; };
+  let alts = {}; const altKey = () => [EAR, 'long', st.id, st.tracked, st.time, st.shift].join('|'), altsNow = () => { const key = altKey(); if (alts.key !== key) alts = { key, got: {}, wait: {} }; return alts; };
   function inFeel(n) {
     const a = altsNow(), mine = st, id = st.id, opts = { bpm: st.tracked, sub: n, own: false, time: st.time, shift: st.shift };
     return a.wait[n] = a.wait[n] || (async () => {
@@ -494,10 +495,12 @@
     })().catch(e => { console.warn(e); delete a.wait[n]; return null; });
   }
   const ahead = () => { if (st.id && !st.style && st.unit === 1 && buffer && heard === st.id) for (const n of [3, 4]) if (n !== st.sub || st.mixed) inFeel(n); };
+  // A main part's two bars, and the ones after them while the same beat goes on.
+  const longer = (song, at, bars, n) => { let m = { ...E.piece(song, at, 2), bars: 2, from: at, origin: 'song', doubt: {} }; while (m.bars < bars) m = E.lengthen(m, 1, song, n, st.meter); delete m.edited; return m; };
   function fitted(k, n) {
     const song = altsNow().got[n], s = (st.exact || st.sections)[k], t = st.bars[s.from]?.t0; if (!song || t == null) return null;
     const near = i => Math.abs((song.bars[i]?.t0 ?? 1e9) - t), at = song.bars.reduce((b, _, i) => near(i) < near(b) ? i : b, 0), own = song.sections[k], full = own && own.origin === 'song' && own.bars === s.bars && own.from === at; if (near(at) > .25) return null;
-    let made = clone({ ...bare(s), ...(full ? own : E.piece(song, at, s.bars)), bars: s.bars, from: s.from, origin: 'song' }); delete made.doubt; if (!full || !own.odd) delete made.odd;
+    let made = clone({ ...bare(s), ...(full ? own : /^Main/.test(k) && s.bars > 2 ? bare(longer(song, at, s.bars, n)) : E.piece(song, at, s.bars)), bars: s.bars, from: s.from, origin: 'song' }); delete made.doubt; if (!full || !own.odd) delete made.odd;
     made = whole({ sections: { made } }).sections.made; if (n !== st.sub) made = E.recast(made, n, st.sub); return E.ROWS.some(r => has(made, r)) ? even(made, n) : null;
   }
   function lock(k, n) {

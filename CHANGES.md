@@ -2,6 +2,9 @@
 
 The newest version comes first. Its lines become the release notes, and BeatLy shows them under Help, Updates.
 
+## 1.5.2
+- Main A to D now have 8 bars from the start, taken from the song. Songs you already have get them too, and your edits stay.
+
 ## 1.5.1
 - Main A to D can have up to 8 bars too. Make them longer or shorter with − and + above the drums.
 
