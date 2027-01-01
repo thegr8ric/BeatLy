@@ -33,11 +33,11 @@
       for (const r of SNARES) if (g[r][s] > 60) g[r][s] = put(g[r][s] * level * own('snare', s) * (on(r, s + 1) ? .86 : 1.02));
     }
   }
-  /* A main part becomes a phrase of four bars. The third bar is the first again; the fourth answers it with a short lead into the
+  /* A main part of one or two bars becomes a phrase of four; a longer one keeps its length. The third bar is the first again; the fourth answers it with a short lead into the
      next round. From A to D the touches grow in number and the hats open up. The touches go
      first where the song itself has something faint on the snare. */
   function main(m, lv, x, busier, heard) {
-    const { sub, steps } = x, rnd = chance(x.seed + lv * 977), bars = Math.max(4, m.bars), N = bars * steps, src = copy(m.grid), n = src.kick.length, g = E.blank(N); for (const r of E.ROWS) for (let s = 0; s < N; s++) g[r][s] = src[r][s % n] || 0;
+    const { sub, steps } = x, rnd = chance(x.seed + lv * 977), bars = m.bars > 2 ? m.bars : 4, N = bars * steps, src = copy(m.grid), n = src.kick.length, g = E.blank(N); for (const r of E.ROWS) for (let s = 0; s < N; s++) g[r][s] = src[r][s % n] || 0;
     // quiet verses are played on closed hats, and the ride waits for the bigger parts
     if (lv === 0 && busier) for (let s = 0; s < N; s++) if (g.ride[s]) { if (!g.open[s]) g.hat[s] = L.hat; g.ride[s] = 0; }
     const often = heard && heard.often, usual = (r, s) => often[r][s % often[r].length], beat = sub === 6 ? 3 : sub === 4 ? 2 : 1;

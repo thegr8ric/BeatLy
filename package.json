@@ -1,5 +1,5 @@
 {
-  "name": "beatly", "private": true, "version": "1.5.0", "description": "Turns songs into drum styles for Yamaha keyboards",
+  "name": "beatly", "private": true, "version": "1.5.1", "description": "Turns songs into drum styles for Yamaha keyboards",
   "scripts": { "build": "node build.js", "start": "node build.js && electron desktop/app", "test": "node --test test/unit.test.js", "package": "node build.js && node desktop/package.mjs", "test:app": "node test/app.mjs" },
   "devDependencies": { "@electron/packager": "20.3.1", "electron": "45.8.2", "playwright-core": "1.63.0" }
 }
