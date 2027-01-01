@@ -26,7 +26,7 @@ Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the 
 ## More
 
 - **Swap (X).** Tries another intro, fill, beat, break or ending from the same song.
-- **Up to 8 bars.** − and + above the drums set the length of Main A to D, the intros and the endings. A longer main part takes the song's next bars while the same beat goes on there, and repeats its pattern otherwise. In an opened style the file sets the length.
+- **8 bars.** Main A to D have 8 bars: the song's own, one after the other, while the same beat goes on there, and the pattern again where it doesn't. − and + above the drums make a main part, intro or ending shorter or longer, up to 8 bars. In an opened style the file sets the length.
 - **Intros and endings.** Main A, B and C each have their own, up to 8 bars long. Intro A and Ending A are the song's own when it has them. B and C are made from the beat and roll of their main part: 4 bars for B, 8 for C.
 - **Beats.** 2/4 to 7/4, 5/8, 6/8, 7/8 and 9/8. BeatLy picks one, and you can change it.
 - **Changing tempo.** Songs that speed up, slow down or jump to another tempo are followed. A strip under the song shows where it is slow and where it is fast. The style gets one tempo, the fast one; change it on the keyboard while you play.

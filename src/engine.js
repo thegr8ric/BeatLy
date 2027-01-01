@@ -408,7 +408,7 @@
     // One swing for the whole style: a fill or a part that swings differently from the next sounds like a slip.
     const pace = best.steady ? null : speeds(bars, meter * unit, built.parts.label), bpm = pace ? pace.fast : rate * (unit === 1.5 ? 1.5 : 1), swing = sub === 3 ? 0 : lilt(S, bars, steps);
     const start = pace ? (pace.list.find(q => q.held) || pace.list[0]).bpm : bpm; if (CH.chimes && Math.min(start, start / unit) < 70 && !halved(bars, sub, steps)) for (const m of new Set([built.sections['Intro A'], ...built.swaps.intro])) chimes(m); // Intro B and C take theirs from Intro A
-    const manner = detail(S, gridOf(beats, sub), bars, steps, built); const other = CH.fewfeel && unit === 1 && (!opts.sub || opts.own) && aside(S, beats, bars, built, meter, sub, swing); if (beats.three) apart(built, sub); if (other) other(); ends(built.sections, sub, meter);
+    const manner = detail(S, gridOf(beats, sub), bars, steps, built); const other = CH.fewfeel && unit === 1 && (!opts.sub || opts.own) && aside(S, beats, bars, built, meter, sub, swing); if (beats.three) apart(built, sub); if (other) other(); { const song = { bars: bars.map(b => ({ soft: b.soft, three: b.soft.three })) }; long(built.sections, song, sub, meter); built.swaps.main = built.swaps.main.map(m => filled(m, song, sub, meter)); } ends(built.sections, sub, meter);
     return { mixed: !!beats.three, swing, bpm: Math.round(bpm * 100) / 100, tracked: unit === 1.5 ? rate : best.bpm, steady: best.steady, tempos: pace ? pace.list : [{ from: 0, to: bars.length, t0: bars[0].t0, t1: bars[bars.length - 1].t1, bpm, held: true }], mind: S.mind && notes(S, gridOf(beats, sub), bars, steps), sub, meter, unit, time, steps, shift: half, bars, clarity: clear(h, sub), sounds: sounds(S, gridOf(beats, sub), bars, steps), detail: manner, ...built };
   }
   /* How the band really plays it, for the creative drummer: which hits of a part are strong and which are light, where the snare
@@ -1277,14 +1277,24 @@
     if (d > 0) {
       const at = n - (n >= 4 ? 4 : n >= 2 ? 2 : 1), due = chain([[s, at]], sub, meter); let next = due;
       if (s.origin === 'song' && song.bars[s.from + n]) {
-        const own = { ...piece({ bars: song.bars, steps }, s.from + n, 1), bars: 1 }, on = (m, r, q) => m.grid[r][q] > 60 || !!(m.odd && m.odd[r] && m.odd[r][q / sub | 0]?.[0] && q % sub === 0); let both = 0, any = 0; for (const r of ['kick', 'snare', 'clap', 'rim']) for (let q = 0; q < steps; q++) { const a = on(due, r, q), b = on(own, r, q); both += a && b; any += a || b; }
+        const own = { ...piece({ bars: song.bars, steps }, s.from + n, 1), bars: 1 }, plays = r => s.grid[r].some(Boolean) || !!(s.odd && s.odd[r]), on = (m, r, q) => m.grid[r][q] > 60 || !!(m.odd && m.odd[r] && m.odd[r][q / sub | 0]?.[0] && q % sub === 0); let both = 0, any = 0;
+        // a snare and a clap are easily taken for each other: the part says which one it is
+        for (const [r, o] of [['snare', 'clap'], ['clap', 'snare']]) if (plays(r) && !plays(o)) { own.grid[r] = own.grid[r].map((v, q) => v || (own.grid[o][q] ? LEVEL[r] : 0)); silence(own, [o]); }
+        for (const r of ['kick', 'snare', 'clap', 'rim', 'tomh', 'toml']) for (let q = 0; q < steps; q++) { const a = on(due, r, q), b = on(own, r, q); both += a && b; any += a || b; }
         // the crash of a new part doesn't belong in a loop, and the congas keep their own pattern
-        if (any && both >= any * .7) { silence(own, ['crash', ...HANDSET]); for (const r of HANDSET) { own.grid[r] = due.grid[r]; if (due.odd && due.odd[r]) (own.odd = own.odd || {})[r] = due.odd[r]; } next = own; }
+        if (any && both >= any * .75) { silence(own, ['crash', ...HANDSET, ...ROWS.filter(r => !plays(r))]); // no new drum comes in halfway through a loop
+          for (const r of HANDSET) { own.grid[r] = due.grid[r]; if (due.odd && due.odd[r]) (own.odd = own.odd || {})[r] = due.odd[r]; }
+          // cymbals are easily missed in a single bar, and a hole in them sounds like a slip
+          const C = ['hat', 'open', 'ride', 'shaker', 'tamb'], rings = (m, q) => C.some(r => m.grid[r][q] || m.odd && m.odd[r] && m.odd[r][q / sub | 0]?.[0] && q % sub === 0); let kept = 0, all = 0; for (let q = 0; q < steps; q++) { const a = rings(due, q), b = rings(own, q); kept += a && b; all += a || b; }
+          if (kept < all * .75) { silence(own, C); for (const r of C) { own.grid[r] = due.grid[r]; if (due.odd && due.odd[r]) (own.odd = own.odd || {})[r] = due.odd[r]; } } next = own; }
       }
       list = [...all, [next, 0]];
     }
     const out = { ...rest, ...chain(list, sub, meter), doubt: {}, edited: true }; for (const r in doubt || {}) { const l = doubt[r].filter(i => i < out.bars * steps); if (l.length) out.doubt[r] = l; } return out;
   }
+  // Gives a main part all its bars. It is still the song's own, unless it was edited before.
+  const filled = (m, song, sub, meter) => { const was = m.edited; while (m.bars < MOST) m = lengthen(m, 1, song, sub, meter); m = { ...m }; if (!was) delete m.edited; return m; };
+  const long = (sections, song, sub, meter) => { for (const c of 'ABCD') if (sections['Main ' + c]) sections['Main ' + c] = filled(sections['Main ' + c], song, sub, meter); return sections; };
   /* The conga player plays on while the drummer rolls. They leave out the break and the last hit, and are in an opening or a
      close only if the song has them there. */
   function under(sections, swaps, main, steps) {
@@ -1321,6 +1331,6 @@
     for (const r in s.doubt || {}) { const l = s.doubt[r].filter(i => i % sub === 0 || sub === n).map(i => i / sub * n); if (l.length) out.doubt[r] = l; } return out;
   }
 
-  root.BeatEngine = { MOST, ends, stretch, lengthen, notes: hitsOf, turn: turnBeat, recast, VIEW, views, look, turns, airy, footing, husk, single, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, piece, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
+  root.BeatEngine = { MOST, ends, stretch, lengthen, filled, long, notes: hitsOf, turn: turnBeat, recast, VIEW, views, look, turns, airy, footing, husk, single, ROWS, TOMS, CH, LEVEL, listen, hear, arrange, take, piece, blank, finish, ramp, tune, TIMES, guessTime, tempoCurve, followBeats, chances, handsOf, SR, HOP, FPS, NB, NF, EDGES, spectrum, onsetEnvelope, tempoCandidates, trackBeats, straighten };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
 if (typeof module !== 'undefined') module.exports = globalThis.BeatEngine;
