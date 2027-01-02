@@ -1,6 +1,8 @@
 # BeatLy
 
-Turns an MP3 or FLAC into a drum style (`.sty`) for Yamaha arranger keyboards. Runs on Windows and Mac, and works offline.
+Turns an MP3 or FLAC into a drum style (`.sty`) for Yamaha arranger keyboards. Runs on Windows and Mac, and works offline. Made by RiCreative.
+
+![BeatLy with a song open](docs/screen.png)
 
 ## Use it
 
@@ -54,6 +56,8 @@ Styles use Yamaha's SFF1 format. The kick goes on Rhythm 2 (channel 10) and the 
 - **Updates.** The Windows and Mac programs fetch new versions by themselves and change over when you close them. The version number at the bottom right opens Updates, which shows progress and what changed.
 
 ## Work on it
+
+[docs/DEVELOPING.md](docs/DEVELOPING.md) has the full guide: setup, where things are, common changes, tests and releases.
 
 ```
 npm install
