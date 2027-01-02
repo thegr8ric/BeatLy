@@ -166,6 +166,7 @@ aside>*{flex:none;align-self:flex-start;width:calc(var(--wide) - 1px)}#right{ali
 #drummer{border-bottom:1px solid var(--line);margin:0 -12px;padding:7px 12px}#drummer .tray{width:100%}#drummer:has([hidden]),.styled #volume{display:none}
 #toSounds{width:100%;margin:3px 0 0}
 #outbox{margin:auto -12px 0;padding:0 12px;border-top:1px solid var(--line)}#outbox h2{margin:0}#name{margin-bottom:8px}#save{width:100%;height:32px}#save.ok i{animation:kick .3s var(--out)}#hint{margin:6px 0 0;font-size:12px;line-height:16px;color:var(--soft);text-align:center}
+.credit{margin:0;font-size:12px;line-height:16px;color:var(--soft);text-align:center}#drop .credit{margin-top:-10px}#outbox .credit{margin-top:4px}
 .wink{animation:wink .9s var(--out)}
 
 /* ---- dialogs and messages ---- */
@@ -216,7 +217,7 @@ dialog h2{position:sticky;z-index:4;top:0;height:40px;line-height:39px;margin:0 
 <div class="load" id="load"></div>
 <div class="view" id="hello"><button class="round" id="theme0" aria-label="Theme"><i></i></button><div id="drop"><h1>BeatLy</h1><div id="hero" aria-hidden="true"></div>
   <div class="act"><div id="begin"><button class="pill main" id="choose"><i data-icon="Folder"></i>Open MP3 or FLAC</button><button class="pill" id="demo"><i data-icon="Play"></i>Demo</button></div>
-    <div id="prog" role="status"><span id="pct">0%</span><small id="what"></small></div></div></div></div>
+    <div id="prog" role="status"><span id="pct">0%</span><small id="what"></small></div></div><p class="credit">Made by RiCreative</p></div></div>
 
 <div class="view" id="edit">
   <header id="tools">
@@ -250,7 +251,7 @@ dialog h2{position:sticky;z-index:4;top:0;height:40px;line-height:39px;margin:0 
   <div class="opt" id="kits">Kit<div class="step"><button class="round" id="kitDn" aria-label="Kit before"><i data-icon="Back"></i></button><b id="kit"></b><button class="round" id="kitUp" aria-label="Next kit"><i data-icon="Next"></i></button></div></div>
   <div class="opt" id="volume">Volume<div class="step"><button class="round" id="softer" aria-label="Quieter"><i data-icon="Minus"></i></button><b id="vol"></b><button class="round" id="louder" aria-label="Louder"><i data-icon="Plus"></i></button></div></div>
   <button class="pill" id="toSounds" title="Choose the sound of every drum"><i data-icon="tomh"></i><span>Drum sounds</span></button>
-  <div id="outbox"><h2>Style</h2><input type="text" id="name" maxlength="24" autocomplete="off" spellcheck="false" aria-label="Style name"><button class="pill main" id="save"><i></i><span></span></button><p id="hint"></p></div></dialog>
+  <div id="outbox"><h2>Style</h2><input type="text" id="name" maxlength="24" autocomplete="off" spellcheck="false" aria-label="Style name"><button class="pill main" id="save"><i></i><span></span></button><p id="hint"></p><p class="credit">Made by RiCreative</p></div></dialog>
 <dialog id="soundS" tabindex="-1" aria-label="Drum sounds"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2>Drum sounds</h2><div id="twoKits"><div class="opt"><i data-icon="Cards"></i><span>Rhythm 1</span><div class="step"><button class="round" data-kit="1" data-d="-1" aria-label="Rhythm 1: kit before"><i data-icon="Back"></i></button><button class="now" id="kitA"></button><button class="round" data-kit="1" data-d="1" aria-label="Rhythm 1: next kit"><i data-icon="Next"></i></button></div></div><div class="opt"><i data-icon="kick"></i><span>Rhythm 2</span><div class="step"><button class="round" data-kit="2" data-d="-1" aria-label="Rhythm 2: kit before"><i data-icon="Back"></i></button><button class="now" id="kitB"></button><button class="round" data-kit="2" data-d="1" aria-label="Rhythm 2: next kit"><i data-icon="Next"></i></button></div></div></div><div id="sounds"></div><button class="pill" id="matched" hidden><i data-icon="Refresh"></i>Match song</button></dialog>
 <dialog id="drumS" tabindex="-1" aria-label="Drums"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2>Drums</h2><div id="drumSet"></div></dialog>
 <dialog id="changeS" tabindex="-1" aria-label="Change drum"><div class="grab"><button class="round" data-shut aria-label="Close"><i data-icon="Close"></i></button></div><h2></h2><div id="changeSet"></div><div class="foot"><button class="pill" id="otherSound"><i data-icon="tomh"></i>Other sounds</button></div></dialog>
